@@ -2,9 +2,11 @@ package com.github.markusbear.trailtrack.trail;
 
 import com.github.markusbear.trailtrack.report.ConditionReport;
 import com.github.markusbear.trailtrack.report.ConditionReportRepository;
+import com.github.markusbear.trailtrack.report.ConditionType;
 import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -95,16 +97,27 @@ public class TrailSearchService {
         return "%" + escaped + "%";
     }
 
+    /**
+     * Each trail's newest current condition: the first of its current
+     * conditions, so expired reports and reports before a CLEAR are skipped.
+     */
     private Map<Long, ReportResponse> latestReports(List<TrailSearchRow> rows) {
         Map<Long, ReportResponse> latest = new HashMap<>();
         if (rows.isEmpty()) {
             return latest;
         }
         List<Long> ids = rows.stream().map(TrailSearchRow::getId).toList();
-        Instant since = Instant.now().minus(TrailDetailService.RECENT_WINDOW);
-        for (ConditionReport report : reportRepository.findRecentForTrails(ids, since, ReportStatus.REMOVED)) {
-            latest.putIfAbsent(report.getTrail().getId(), ReportResponse.from(report));
+        Instant now = Instant.now();
+        Map<Long, List<ReportResponse>> byTrail = new HashMap<>();
+        for (ConditionReport report : reportRepository.findRecentForTrails(ids,
+                now.minus(ConditionType.LONGEST_LIFETIME), ReportStatus.REMOVED)) {
+            byTrail.computeIfAbsent(report.getTrail().getId(), id -> new ArrayList<>())
+                    .add(ReportResponse.from(report));
         }
+        byTrail.forEach((trailId, newestFirst) -> TrailDetailService.currentConditions(newestFirst, now)
+                .stream()
+                .findFirst()
+                .ifPresent(report -> latest.put(trailId, report)));
         return latest;
     }
 

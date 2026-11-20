@@ -15,6 +15,7 @@ import com.github.markusbear.trailtrack.report.ConditionReportRepository;
 import com.github.markusbear.trailtrack.report.ConditionType;
 import com.github.markusbear.trailtrack.report.ReportStatus;
 import com.github.markusbear.trailtrack.report.Severity;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,18 +80,23 @@ class TrailSearchServiceTest {
         assertThat(results.getFirst().distanceKm()).isEqualTo(1.234);
     }
 
+    private static ConditionReport stored(long id, long trailId, ConditionType type, Duration age) {
+        Trail trail = new Trail();
+        trail.setId(trailId);
+        ConditionReport report = new ConditionReport();
+        report.setId(id);
+        report.setTrail(trail);
+        report.setConditionType(type);
+        report.setSeverity(type == ConditionType.CLEAR ? null : Severity.HIGH);
+        report.setStatus(ReportStatus.OPEN);
+        report.setReportedAt(Instant.now().minus(age));
+        return report;
+    }
+
     @Test
     @DisplayName("each result carries its trail's newest report")
     void attachesLatestReport() {
-        Trail trail = new Trail();
-        trail.setId(9L);
-        ConditionReport mud = new ConditionReport();
-        mud.setId(3L);
-        mud.setTrail(trail);
-        mud.setConditionType(ConditionType.MUD);
-        mud.setSeverity(Severity.HIGH);
-        mud.setStatus(ReportStatus.OPEN);
-        mud.setReportedAt(Instant.now());
+        ConditionReport mud = stored(3L, 9L, ConditionType.MUD, Duration.ZERO);
         when(trails.searchByName("%")).thenReturn(List.of(
                 new Row(9L, "Glenbarrow - Waterfall Loop", "Moderate", 3.0, null, null),
                 new Row(10L, "Glenbarrow - Eco Walk", "Easy", 2.0, null, null)));
@@ -100,6 +106,25 @@ class TrailSearchServiceTest {
         List<TrailSearchResult> results = service.search(null, null, null, null);
 
         assertThat(results.get(0).latestReport().conditionType()).isEqualTo(ConditionType.MUD);
+        assertThat(results.get(1).latestReport()).isNull();
+    }
+
+    @Test
+    @DisplayName("a result skips expired reports and anything older than a CLEAR report")
+    void latestReportSkipsExpiredAndCleared() {
+        when(trails.searchByName("%")).thenReturn(List.of(
+                new Row(9L, "Glenbarrow - Waterfall Loop", "Moderate", 3.0, null, null),
+                new Row(10L, "Glenbarrow - Eco Walk", "Easy", 2.0, null, null)));
+        when(reports.findRecentForTrails(eq(List.of(9L, 10L)), any(), eq(ReportStatus.REMOVED)))
+                .thenReturn(List.of(
+                        stored(5L, 9L, ConditionType.FLOODING, Duration.ofDays(4)),
+                        stored(4L, 10L, ConditionType.CLEAR, Duration.ofDays(8)),
+                        stored(3L, 9L, ConditionType.CLOSURE, Duration.ofDays(10)),
+                        stored(2L, 10L, ConditionType.CLOSURE, Duration.ofDays(12))));
+
+        List<TrailSearchResult> results = service.search(null, null, null, null);
+
+        assertThat(results.get(0).latestReport().id()).isEqualTo(3L);
         assertThat(results.get(1).latestReport()).isNull();
     }
 

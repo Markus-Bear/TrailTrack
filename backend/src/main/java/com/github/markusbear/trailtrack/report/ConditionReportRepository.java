@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,7 +24,6 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
      * @param trailId the trail
      * @param since only reports received at or after this time
      * @param hidden a status whose reports are left out, e.g. REMOVED
-     * @param limit the most reports to return
      * @return the trail's reports, newest first
      */
     @Query("""
@@ -34,7 +32,7 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
             ORDER BY r.reportedAt DESC
             """)
     List<ConditionReport> findRecentForTrail(@Param("trailId") long trailId, @Param("since") Instant since,
-                                             @Param("hidden") ReportStatus hidden, Limit limit);
+                                             @Param("hidden") ReportStatus hidden);
 
     /**
      * @param trailIds the trails, must not be empty

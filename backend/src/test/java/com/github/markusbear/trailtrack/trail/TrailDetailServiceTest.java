@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 @DisplayName("TrailDetailService")
 class TrailDetailServiceTest {
 
+    private static final Instant NOW = Instant.parse("2026-10-24T10:00:00Z");
+
     private static ReportResponse report(long id, ConditionType type, String time) {
         return new ReportResponse(id, 9L, type, type == ConditionType.CLEAR ? null : Severity.LOW, null,
                 ReportStatus.OPEN, Instant.parse(time));
@@ -35,7 +37,7 @@ class TrailDetailServiceTest {
                 report(3, ConditionType.FALLEN_TREE, "2026-10-22T10:00:00Z"),
                 report(2, ConditionType.MUD, "2026-10-21T10:00:00Z"));
 
-        assertThat(TrailDetailService.currentConditions(newestFirst)).extracting(ReportResponse::id)
+        assertThat(TrailDetailService.currentConditions(newestFirst, NOW)).extracting(ReportResponse::id)
                 .containsExactly(4L, 3L);
     }
 
@@ -47,8 +49,29 @@ class TrailDetailServiceTest {
                 report(3, ConditionType.CLEAR, "2026-10-22T10:00:00Z"),
                 report(2, ConditionType.FLOODING, "2026-10-21T10:00:00Z"));
 
-        assertThat(TrailDetailService.currentConditions(newestFirst)).extracting(ReportResponse::id)
+        assertThat(TrailDetailService.currentConditions(newestFirst, NOW)).extracting(ReportResponse::id)
                 .containsExactly(4L, 3L);
+    }
+
+    @Test
+    @DisplayName("an expired report is left out, while an older report with a longer lifetime stays")
+    void expiredReportsAreLeftOut() {
+        List<ReportResponse> newestFirst = List.of(
+                report(3, ConditionType.FLOODING, "2026-10-20T10:00:00Z"),
+                report(2, ConditionType.CLOSURE, "2026-10-10T10:00:00Z"));
+
+        assertThat(TrailDetailService.currentConditions(newestFirst, NOW)).extracting(ReportResponse::id)
+                .containsExactly(2L);
+    }
+
+    @Test
+    @DisplayName("an expired CLEAR report still ends the conditions reported before it")
+    void expiredClearStillEndsOlderConditions() {
+        List<ReportResponse> newestFirst = List.of(
+                report(3, ConditionType.CLEAR, "2026-10-14T10:00:00Z"),
+                report(2, ConditionType.CLOSURE, "2026-10-10T10:00:00Z"));
+
+        assertThat(TrailDetailService.currentConditions(newestFirst, NOW)).isEmpty();
     }
 
     @Test
@@ -62,7 +85,7 @@ class TrailDetailServiceTest {
         trail.setDifficulty("Moderate");
         trail.setWaymarking("Blue arrow on white background");
         when(trails.findById(9L)).thenReturn(Optional.of(trail));
-        when(reports.findRecentForTrail(eq(9L), any(), eq(ReportStatus.REMOVED), any())).thenReturn(List.of());
+        when(reports.findRecentForTrail(eq(9L), any(), eq(ReportStatus.REMOVED))).thenReturn(List.of());
 
         TrailDetailResponse detail = new TrailDetailService(trails, reports).getTrailDetail(9L);
 
