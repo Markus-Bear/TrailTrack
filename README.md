@@ -176,6 +176,13 @@ curl -X POST http://localhost:8080/api/admin/trails/import \
 The first run returns `{"created":28,"updated":0}`. Running it again updates
 the existing trails instead of creating duplicates.
 
+Each import also rebuilds the shared path network: the routes split into
+segments, where a stretch of path used by several routes is one segment
+linked to all of them. The register draws each route separately, so routes
+on the same path are matched when they run within 10 m of each other for at
+least 30 m; shorter overlaps, such as crossings, are ignored. The backend
+also builds the network at startup if trails exist but no network does.
+
 ### Run the mobile app
 
 ```bash
@@ -345,7 +352,8 @@ the debug key.
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=` | No      | Finds trails by name and/or within a radius of a position (nearest first), with each trail's latest condition |
 | GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions and the reports that have not expired |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition; sending the same `clientRef` again returns the stored report |
-| POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register |
+| POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
+| POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |
 
 Endpoints that need a login expect the token from register or login in an
 `Authorization: Bearer <token>` header. Tokens expire after 7 days.
