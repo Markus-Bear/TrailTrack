@@ -11,7 +11,8 @@ import 'login_screen.dart';
 import 'report_screen.dart';
 
 /// A trail's detail page: the register's facts, its current conditions and
-/// recent reports, and the button to report its condition.
+/// recent reports, the routes it shares path with, and the button to report
+/// its condition.
 class TrailDetailScreen extends StatelessWidget {
   const TrailDetailScreen({
     super.key,
@@ -37,6 +38,7 @@ class TrailDetailScreen extends StatelessWidget {
       child: _TrailDetailView(
         trailId: trailId,
         trailName: trailName,
+        api: api,
         reportApi: reportApi,
       ),
     );
@@ -47,11 +49,13 @@ class _TrailDetailView extends StatelessWidget {
   const _TrailDetailView({
     required this.trailId,
     required this.trailName,
+    this.api,
     this.reportApi,
   });
 
   final int trailId;
   final String trailName;
+  final TrailApi? api;
   final ReportApi? reportApi;
 
   @override
@@ -63,7 +67,10 @@ class _TrailDetailView extends StatelessWidget {
       body: switch ((detail, model.error)) {
         (final TrailDetail d, _) => RefreshIndicator(
           onRefresh: model.load,
-          child: _DetailBody(detail: d),
+          child: _DetailBody(
+            detail: d,
+            onOpenTrail: (path) => _openTrail(context, path),
+          ),
         ),
         (null, final String error) => _LoadError(
           message: error,
@@ -86,6 +93,19 @@ class _TrailDetailView extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+
+  void _openTrail(BuildContext context, SharedPath path) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrailDetailScreen(
+          trailId: path.trailId,
+          trailName: path.name,
+          api: api,
+          reportApi: reportApi,
+        ),
+      ),
     );
   }
 
@@ -117,9 +137,10 @@ class _TrailDetailView extends StatelessWidget {
 }
 
 class _DetailBody extends StatelessWidget {
-  const _DetailBody({required this.detail});
+  const _DetailBody({required this.detail, required this.onOpenTrail});
 
   final TrailDetail detail;
+  final ValueChanged<SharedPath> onOpenTrail;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +193,19 @@ class _DetailBody extends StatelessWidget {
                   timeAgo(report.reportedAt, now),
                 ].join('\n'),
               ),
+            ),
+        ],
+        if (detail.sharedPaths.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text('Shares the path with', style: text.titleSmall),
+          for (final path in detail.sharedPaths)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.alt_route),
+              title: Text(path.name),
+              subtitle: Text('${path.lengthKm.toStringAsFixed(1)} km shared'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => onOpenTrail(path),
             ),
         ],
         if (detail.description != null) ...[

@@ -81,6 +81,13 @@ void main() {
               'difficulty': 'Moderate',
               'currentConditions': [],
               'recentReports': [],
+              'sharedPaths': [
+                {
+                  'trailId': 10,
+                  'name': 'Glenbarrow - Eco Walk',
+                  'lengthKm': 2.5,
+                },
+              ],
             }),
             200,
           );
@@ -91,6 +98,9 @@ void main() {
 
       expect(requested.toString(), 'http://backend/api/trails/9');
       expect(detail.name, 'Glenbarrow - Waterfall Loop');
+      expect(detail.sharedPaths.single.trailId, 10);
+      expect(detail.sharedPaths.single.name, 'Glenbarrow - Eco Walk');
+      expect(detail.sharedPaths.single.lengthKm, 2.5);
     },
   );
 

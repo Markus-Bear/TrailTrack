@@ -67,7 +67,8 @@ class TrailControllerTest {
                 ReportStatus.OPEN, Instant.parse("2026-10-23T07:40:00Z"));
         when(trailDetailService.getTrailDetail(9L)).thenReturn(new TrailDetailResponse(9L,
                 "Glenbarrow - Waterfall Loop", "Moderate", null, "Looped Walk", 3.0, "1 hour", "By the river",
-                null, "blue", List.of(mud), List.of(mud)));
+                null, "blue", List.of(mud), List.of(mud),
+                List.of(new SharedPath(10L, "Glenbarrow - Eco Walk", 2.5))));
 
         var response = mvc.get().uri("/api/trails/9").exchange();
 
@@ -75,6 +76,8 @@ class TrailControllerTest {
         assertThat(response).bodyJson().extractingPath("$.name").isEqualTo("Glenbarrow - Waterfall Loop");
         assertThat(response).bodyJson().extractingPath("$.recentReports[0].conditionType").isEqualTo("MUD");
         assertThat(response).bodyJson().doesNotHavePath("$.recentReports[0].user");
+        assertThat(response).bodyJson().extractingPath("$.sharedPaths[0].name").isEqualTo("Glenbarrow - Eco Walk");
+        assertThat(response).bodyJson().extractingPath("$.sharedPaths[0].lengthKm").isEqualTo(2.5);
     }
 
     @Test

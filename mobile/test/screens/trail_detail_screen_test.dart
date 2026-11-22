@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/screens/trail_detail_screen.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
@@ -40,6 +41,41 @@ void main() {
     expect(find.text('1 hour'), findsOneWidget);
     expect(find.text('Mud, moderate | 2 hours ago'), findsOneWidget);
     expect(find.textContaining('Muddy by the waterfall steps'), findsOneWidget);
+  });
+
+  testWidgets(
+    'lists the routes it shares path with, and opens one when tapped',
+    (tester) async {
+      final api = FakeDetailTrailApi(
+        detail: testTrailDetail(
+          sharedPaths: const [
+            SharedPath(
+              trailId: 10,
+              name: 'Glenbarrow - Eco Walk',
+              lengthKm: 2.5,
+            ),
+          ],
+        ),
+      );
+      await _open(tester, api);
+
+      expect(find.text('Shares the path with'), findsOneWidget);
+      expect(find.text('2.5 km shared'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Glenbarrow - Eco Walk'), 100);
+      await tester.tap(find.text('Glenbarrow - Eco Walk'));
+      await tester.pumpAndSettle();
+
+      expect(api.requested, [9, 10]);
+    },
+  );
+
+  testWidgets('a trail that shares no path has no shared path section', (
+    tester,
+  ) async {
+    await _open(tester, FakeDetailTrailApi());
+
+    expect(find.text('Shares the path with'), findsNothing);
   });
 
   testWidgets('a trail without reports says so', (tester) async {

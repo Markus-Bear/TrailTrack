@@ -350,7 +350,7 @@ the debug key.
 | GET | `/api/auth/me` | Yes     | Returns the logged-in user's account |
 | GET | `/api/trails` | No      | Returns every trail as GeoJSON, simplified for map display |
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=` | No      | Finds trails by name and/or within a radius of a position (nearest first), with each trail's latest condition |
-| GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions and the reports that have not expired |
+| GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired and the routes it shares path with |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition; sending the same `clientRef` again returns the stored report |
 | POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
 | POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |

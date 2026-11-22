@@ -4,7 +4,10 @@ import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/services/trail_api.dart';
 
 /// The Glenbarrow Waterfall Loop with one mud report from two hours ago.
-TrailDetail testTrailDetail({List<ConditionReport>? reports}) {
+TrailDetail testTrailDetail({
+  List<ConditionReport>? reports,
+  List<SharedPath> sharedPaths = const [],
+}) {
   final recent =
       reports ??
       [
@@ -26,6 +29,7 @@ TrailDetail testTrailDetail({List<ConditionReport>? reports}) {
     website: null,
     currentConditions: recent,
     recentReports: recent,
+    sharedPaths: sharedPaths,
   );
 }
 
@@ -37,9 +41,13 @@ class FakeDetailTrailApi extends TrailApi {
   TrailApiException? error;
   int calls = 0;
 
+  /// The ids asked for, in order.
+  final List<int> requested = [];
+
   @override
   Future<TrailDetail> fetchTrailDetail(int id) async {
     calls++;
+    requested.add(id);
     if (error != null) throw error!;
     return detail ?? testTrailDetail();
   }

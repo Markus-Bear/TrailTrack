@@ -75,10 +75,11 @@ class TrailDetailServiceTest {
     }
 
     @Test
-    @DisplayName("returns the trail's details with its waymark colour")
+    @DisplayName("returns the trail's details with its waymark colour and the routes it shares path with")
     void returnsTrailDetails() {
         TrailRepository trails = mock(TrailRepository.class);
         ConditionReportRepository reports = mock(ConditionReportRepository.class);
+        TrailNetworkService network = mock(TrailNetworkService.class);
         Trail trail = new Trail();
         trail.setId(9L);
         trail.setName("Glenbarrow - Waterfall Loop");
@@ -86,13 +87,15 @@ class TrailDetailServiceTest {
         trail.setWaymarking("Blue arrow on white background");
         when(trails.findById(9L)).thenReturn(Optional.of(trail));
         when(reports.findRecentForTrail(eq(9L), any(), eq(ReportStatus.REMOVED))).thenReturn(List.of());
+        when(network.sharedPaths(9L)).thenReturn(List.of(new SharedPath(10L, "Glenbarrow - Eco Walk", 2.5)));
 
-        TrailDetailResponse detail = new TrailDetailService(trails, reports).getTrailDetail(9L);
+        TrailDetailResponse detail = new TrailDetailService(trails, reports, network).getTrailDetail(9L);
 
         assertThat(detail.name()).isEqualTo("Glenbarrow - Waterfall Loop");
         assertThat(detail.waymarkColour()).isEqualTo("blue");
         assertThat(detail.recentReports()).isEmpty();
         assertThat(detail.currentConditions()).isEmpty();
+        assertThat(detail.sharedPaths()).extracting(SharedPath::name).containsExactly("Glenbarrow - Eco Walk");
     }
 
     @Test
@@ -101,7 +104,8 @@ class TrailDetailServiceTest {
         TrailRepository trails = mock(TrailRepository.class);
         when(trails.findById(anyLong())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new TrailDetailService(trails, mock(ConditionReportRepository.class))
+        assertThatThrownBy(() -> new TrailDetailService(trails, mock(ConditionReportRepository.class),
+                mock(TrailNetworkService.class))
                 .getTrailDetail(999L))
                 .isInstanceOf(TrailNotFoundException.class);
     }

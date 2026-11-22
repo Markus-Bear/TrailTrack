@@ -1,5 +1,6 @@
 package com.github.markusbear.trailtrack.trail;
 
+import java.util.List;
 import javax.sql.DataSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,6 +47,32 @@ public class TrailNetworkService {
     public boolean isEmpty() {
         Integer segments = jdbcTemplate.queryForObject("SELECT count(*) FROM trail_segments", Integer.class);
         return segments == null || segments == 0;
+    }
+
+    /**
+     * The other routes that share path with a trail, ignoring shared
+     * stretches under 50 m in total.
+     *
+     * @param trailId the trail
+     * @return the routes it shares path with, the longest shared length first
+     */
+    @Transactional(readOnly = true)
+    public List<SharedPath> sharedPaths(long trailId) {
+        return jdbcTemplate.query("""
+                SELECT t.id, t.name, sum(s.length_m) AS metres
+                FROM trail_segment_routes mine
+                JOIN trail_segment_routes other
+                  ON other.segment_id = mine.segment_id AND other.trail_id <> mine.trail_id
+                JOIN trail_segments s ON s.id = mine.segment_id
+                JOIN trails t ON t.id = other.trail_id
+                WHERE mine.trail_id = ?
+                GROUP BY t.id, t.name
+                HAVING sum(s.length_m) >= 50
+                ORDER BY metres DESC, t.name
+                """,
+                (rs, row) -> new SharedPath(rs.getLong("id"), rs.getString("name").trim(),
+                        Math.round(rs.getDouble("metres") / 100) / 10.0),
+                trailId);
     }
 
     /**

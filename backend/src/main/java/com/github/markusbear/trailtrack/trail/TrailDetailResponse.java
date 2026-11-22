@@ -18,9 +18,11 @@ import java.util.List;
  * @param waymarkColour colour of the route's signs, e.g. "blue", or "unknown"
  * @param currentConditions the newest report of each condition type, newest first
  * @param recentReports the reports that have not expired, newest first
+ * @param sharedPaths the other routes that use part of the same path, the
+ *        longest shared length first
  */
 public record TrailDetailResponse(Long id, String name, String difficulty, String grade, String trailType,
                                   Double lengthKm, String timeToComplete, String description, String website,
                                   String waymarkColour, List<ReportResponse> currentConditions,
-                                  List<ReportResponse> recentReports) {
+                                  List<ReportResponse> recentReports, List<SharedPath> sharedPaths) {
 }

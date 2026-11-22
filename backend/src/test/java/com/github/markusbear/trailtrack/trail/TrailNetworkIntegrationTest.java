@@ -123,6 +123,17 @@ class TrailNetworkIntegrationTest {
     }
 
     @Test
+    @DisplayName("a route lists the routes it shares path with and how much, but not one that only crosses it")
+    void sharedPathsListsSharingRoutes() {
+        assertThat(networkService.sharedPaths(main)).singleElement().satisfies(path -> {
+            assertThat(path.trailId()).isEqualTo(sharing);
+            assertThat(path.name()).isEqualTo("Network Test Sharing");
+            assertThat(path.lengthKm()).isEqualTo(0.5);
+        });
+        assertThat(networkService.sharedPaths(crossing)).isEmpty();
+    }
+
+    @Test
     @DisplayName("rebuilding replaces the network instead of adding to it")
     void rebuildReplacesTheNetwork() {
         Set<Long> before = Set.copyOf(jdbcTemplate.queryForList("SELECT id FROM trail_segments", Long.class));
