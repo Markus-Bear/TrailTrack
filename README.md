@@ -70,6 +70,7 @@ docs/iteration-reports/ Reports at the end of each iteration
 docs/posters/           Posters of each release
 docs/releases/          Release notes
 site/                   Project website, published with GitHub Pages
+evaluation/             Scripts and results that measure parts of the system
 .github/workflows/      Builds and publishes the website
 ```
 
