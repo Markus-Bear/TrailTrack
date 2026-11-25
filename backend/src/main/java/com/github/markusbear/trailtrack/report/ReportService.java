@@ -1,13 +1,20 @@
 package com.github.markusbear.trailtrack.report;
 
+import com.github.markusbear.trailtrack.trail.SnappedPoint;
 import com.github.markusbear.trailtrack.trail.Trail;
 import com.github.markusbear.trailtrack.trail.TrailNotFoundException;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.Point;
+import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
@@ -17,6 +24,10 @@ import org.springframework.web.ErrorResponseException;
  */
 @Service
 public class ReportService {
+
+    /** How far from the trail a report's location may be before it is refused. */
+    static final double MAX_LOCATION_DISTANCE_METRES = 100;
+    private static final GeometryFactory WGS84 = new GeometryFactory(new PrecisionModel(), 4326);
 
     private final ConditionReportRepository reportRepository;
     private final TrailRepository trailRepository;
@@ -39,7 +50,8 @@ public class ReportService {
      * @return the report, and whether it was newly created
      * @throws TrailNotFoundException if there is no such trail
      * @throws ErrorResponseException 409 if another user's report already uses
-     *         the clientRef, or 401 if the user's account no longer exists
+     *         the clientRef, 401 if the user's account no longer exists, or 400
+     *         if the location is more than 100 m from the trail
      */
     @Transactional
     public SubmitResult submit(long trailId, long userId, SubmitReportRequest request) {
@@ -64,7 +76,29 @@ public class ReportService {
         report.setStatus(ReportStatus.OPEN);
         report.setReportedAt(Instant.now());
         report.setClientRef(request.clientRef());
+        if (request.location() != null) {
+            report.setHazardLocation(snap(trailId, request.location()));
+        }
         return new SubmitResult(ReportResponse.from(reportRepository.save(report)), true);
+    }
+
+    /**
+     * @return the point on the trail nearest to the location
+     * @throws ErrorResponseException 400 if the location is more than 100 m
+     *         from the trail
+     */
+    private Point snap(long trailId, ReportLocation location) {
+        SnappedPoint snapped = trailRepository.snapToTrail(trailId, location.longitude(), location.latitude())
+                .filter(point -> point.getDistanceMetres() <= MAX_LOCATION_DISTANCE_METRES)
+                .orElseThrow(() -> {
+                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                            "Some fields are invalid");
+                    problem.setProperty("errors", Map.of("location",
+                            "The location must be within " + (int) MAX_LOCATION_DISTANCE_METRES
+                                    + " m of the trail"));
+                    return new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
+                });
+        return WGS84.createPoint(new Coordinate(snapped.getLongitude(), snapped.getLatitude()));
     }
 
     /**

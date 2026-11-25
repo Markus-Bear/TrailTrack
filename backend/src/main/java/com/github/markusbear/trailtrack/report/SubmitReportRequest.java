@@ -1,5 +1,6 @@
 package com.github.markusbear.trailtrack.report;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -12,6 +13,7 @@ import java.util.UUID;
  * @param severity how bad it is; required unless the condition is CLEAR
  * @param note optional extra detail, up to 500 characters
  * @param clientRef a UUID the app creates once per report
+ * @param location optional: where on the trail the problem is
  */
 public record SubmitReportRequest(
         @NotNull(message = "Condition type is required")
@@ -23,7 +25,10 @@ public record SubmitReportRequest(
         String note,
 
         @NotNull(message = "Client reference is required")
-        UUID clientRef) {
+        UUID clientRef,
+
+        @Valid
+        ReportLocation location) {
 
     /** Clear reports have no severity; every other condition needs one. */
     @AssertTrue(message = "Severity is required unless the trail is clear")

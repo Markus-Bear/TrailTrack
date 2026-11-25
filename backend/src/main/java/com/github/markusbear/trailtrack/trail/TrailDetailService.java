@@ -5,10 +5,12 @@ import com.github.markusbear.trailtrack.report.ConditionType;
 import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,10 +45,14 @@ public class TrailDetailService {
     public TrailDetailResponse getTrailDetail(long trailId) {
         Trail trail = trailRepository.findById(trailId).orElseThrow(() -> new TrailNotFoundException(trailId));
         Instant now = Instant.now();
-        List<ReportResponse> newestFirst = reportRepository
-                .findRecentForTrail(trailId, now.minus(ConditionType.LONGEST_LIFETIME), ReportStatus.REMOVED)
-                .stream()
+        Instant since = now.minus(ConditionType.LONGEST_LIFETIME);
+        // The trail's own reports, plus located reports from routes sharing the same path there.
+        List<ReportResponse> newestFirst = Stream.concat(
+                        reportRepository.findRecentForTrail(trailId, since, ReportStatus.REMOVED).stream(),
+                        reportRepository.findLocatedOnSharedPath(trailId, since, ReportStatus.REMOVED.name())
+                                .stream())
                 .map(ReportResponse::from)
+                .sorted(Comparator.comparing(ReportResponse::reportedAt).reversed())
                 .toList();
         List<ReportResponse> recent = newestFirst.stream()
                 .filter(report -> report.conditionType().isCurrent(report.reportedAt(), now))

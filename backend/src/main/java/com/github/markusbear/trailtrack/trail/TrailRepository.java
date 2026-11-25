@@ -81,4 +81,24 @@ public interface TrailRepository extends JpaRepository<Trail, Long> {
             """, nativeQuery = true)
     List<TrailSearchRow> searchNear(@Param("lon") double lon, @Param("lat") double lat,
                                     @Param("radiusMetres") double radiusMetres, @Param("pattern") String pattern);
+
+    /**
+     * The point on a trail nearest to a position, found in EPSG:2157 so the
+     * nearest point is measured in metres.
+     *
+     * @param trailId the trail
+     * @param lon the position's longitude
+     * @param lat the position's latitude
+     * @return the nearest point and its distance, or empty if the trail has no route
+     */
+    @Query(value = """
+            SELECT ST_Y(p) AS "latitude", ST_X(p) AS "longitude",
+                   ST_Distance(p::geography, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)
+                       AS "distanceMetres"
+            FROM (SELECT ST_Transform(ST_ClosestPoint(ST_Transform(geom, 2157),
+                         ST_Transform(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326), 2157)), 4326) AS p
+                  FROM trails WHERE id = :trailId AND geom IS NOT NULL) t
+            """, nativeQuery = true)
+    Optional<SnappedPoint> snapToTrail(@Param("trailId") long trailId, @Param("lon") double lon,
+                                       @Param("lat") double lat);
 }

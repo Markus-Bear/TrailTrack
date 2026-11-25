@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
+import org.locationtech.jts.geom.Point;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
@@ -70,4 +71,8 @@ public class ConditionReport {
      */
     @Column(nullable = false, unique = true)
     private UUID clientRef;
+
+    /** Where on the trail the problem is, snapped onto the trail; null if not given. */
+    @Column(columnDefinition = "geometry(Point,4326)")
+    private Point hazardLocation;
 }
