@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 
 import '../config.dart';
 import '../models/condition_report.dart';
@@ -38,6 +39,7 @@ class ReportApi {
   /// @param token the user's login token
   /// @param severity ignored for clear reports
   /// @param clientRef a UUID made once per report, see [newClientRef]
+  /// @param location optional: where on the trail the problem is
   /// @return the stored report
   /// @throws ReportApiException if the report is rejected, the session has
   ///         expired, or the server cannot be reached
@@ -48,6 +50,7 @@ class ReportApi {
     required Severity? severity,
     required String? note,
     required String clientRef,
+    LatLng? location,
   }) async {
     final http.Response response;
     try {
@@ -64,6 +67,11 @@ class ReportApi {
                 'severity': severity?.apiName,
               if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
               'clientRef': clientRef,
+              if (location != null)
+                'location': {
+                  'latitude': location.latitude,
+                  'longitude': location.longitude,
+                },
             }),
           )
           .timeout(const Duration(seconds: 15));
@@ -80,6 +88,8 @@ class ReportApi {
           'Your login has expired. Please log in again.',
           sessionExpired: true,
         );
+      case 400 when _fieldError(response.body, 'location') != null:
+        throw ReportApiException(_fieldError(response.body, 'location')!);
       case 404:
         throw const ReportApiException('This trail is no longer available.');
       default:
@@ -99,4 +109,14 @@ String newClientRef([Random? random]) {
   final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+/// The backend's message for one field of a 400 response, or null.
+String? _fieldError(String body, String field) {
+  try {
+    final errors = (jsonDecode(body) as Map<String, dynamic>)['errors'];
+    return errors is Map<String, dynamic> ? errors[field] as String? : null;
+  } on FormatException {
+    return null;
+  }
 }

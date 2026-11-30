@@ -1,25 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/condition_report.dart';
+import '../services/location_service.dart';
 import '../services/report_api.dart';
+import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/report_view_model.dart';
 import 'login_screen.dart';
+import 'pick_location_screen.dart';
 
-/// The report form: choose what was found, how bad it is, add an optional
-/// note, and submit. Closes with the stored report once it is sent.
+/// The report form: choose what was found, how bad it is, optionally where
+/// it is and a note, and submit. Closes with the stored report once it is
+/// sent.
 class ReportScreen extends StatelessWidget {
   const ReportScreen({
     super.key,
     required this.trailId,
     required this.trailName,
     this.api,
+    this.trailApi,
+    this.locationService,
   });
 
   final int trailId;
   final String trailName;
   final ReportApi? api;
+
+  /// Loads the trail's route for picking a location on the map.
+  final TrailApi? trailApi;
+  final LocationService? locationService;
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +39,27 @@ class ReportScreen extends StatelessWidget {
         api: api ?? ReportApi(),
         auth: context.read<AuthViewModel>(),
         trailId: trailId,
+        location: locationService,
       ),
-      child: _ReportForm(trailName: trailName),
+      child: _ReportForm(
+        trailId: trailId,
+        trailName: trailName,
+        trailApi: trailApi,
+      ),
     );
   }
 }
 
 class _ReportForm extends StatefulWidget {
-  const _ReportForm({required this.trailName});
+  const _ReportForm({
+    required this.trailId,
+    required this.trailName,
+    this.trailApi,
+  });
 
+  final int trailId;
   final String trailName;
+  final TrailApi? trailApi;
 
   @override
   State<_ReportForm> createState() => _ReportFormState();
@@ -57,6 +79,21 @@ class _ReportFormState extends State<_ReportForm> {
       note: _note.text,
     );
     if (report != null && mounted) Navigator.of(context).pop(report);
+  }
+
+  Future<void> _pickOnMap() async {
+    final model = context.read<ReportViewModel>();
+    final point = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        builder: (_) => PickLocationScreen(
+          trailId: widget.trailId,
+          trailName: widget.trailName,
+          api: widget.trailApi,
+          initial: model.location,
+        ),
+      ),
+    );
+    if (point != null) model.setLocation(point);
   }
 
   @override
@@ -113,6 +150,52 @@ class _ReportFormState extends State<_ReportForm> {
             ),
           ],
           const SizedBox(height: 20),
+          Text('Where is it? (optional)', style: text.titleSmall),
+          const SizedBox(height: 4),
+          if (model.location == null) ...[
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: model.locating ? null : model.useMyLocation,
+                  icon: const Icon(Icons.my_location),
+                  label: const Text('Use my location'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: model.locating ? null : _pickOnMap,
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Pick on the map'),
+                ),
+              ],
+            ),
+            if (model.locating) const LinearProgressIndicator(),
+            if (model.locationError != null)
+              Text(
+                model.locationError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+          ] else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.location_on),
+              title: const Text('Location added'),
+              subtitle: const Text(
+                'Shown as a pin on the nearest point of the trail',
+              ),
+              trailing: Wrap(
+                children: [
+                  TextButton(
+                    onPressed: _pickOnMap,
+                    child: const Text('Change'),
+                  ),
+                  TextButton(
+                    onPressed: model.clearLocation,
+                    child: const Text('Remove'),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 12),
           TextField(
             controller: _note,
             maxLength: 500,

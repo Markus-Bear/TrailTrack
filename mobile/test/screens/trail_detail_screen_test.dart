@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/screens/trail_detail_screen.dart';
 import 'package:trailtrack/services/report_api.dart';
@@ -69,6 +72,64 @@ void main() {
       expect(api.requested, [9, 10]);
     },
   );
+
+  testWidgets(
+    'current reports with a location are pinned on a map of the trail',
+    (tester) async {
+      final located = ConditionReport(
+        id: 7,
+        conditionType: ConditionType.fallenTree,
+        severity: Severity.high,
+        note: null,
+        reportedAt: DateTime.now().subtract(const Duration(hours: 1)),
+        trailId: 9,
+        location: const LatLng(53.1225, -7.45),
+      );
+      await _open(
+        tester,
+        FakeDetailTrailApi(detail: testTrailDetail(reports: [located])),
+      );
+
+      expect(find.byType(FlutterMap), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MarkerLayer),
+          matching: find.byIcon(Icons.location_on),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('without located reports there is no map', (tester) async {
+    await _open(tester, FakeDetailTrailApi());
+
+    expect(find.byType(FlutterMap), findsNothing);
+  });
+
+  testWidgets('a report from another route on the same path says so', (
+    tester,
+  ) async {
+    final shared = ConditionReport(
+      id: 8,
+      conditionType: ConditionType.flooding,
+      severity: Severity.moderate,
+      note: null,
+      reportedAt: DateTime.now().subtract(const Duration(hours: 2)),
+      trailId: 10,
+      trailName: 'Glenbarrow - Eco Walk',
+      location: const LatLng(53.1225, -7.451),
+    );
+    await _open(
+      tester,
+      FakeDetailTrailApi(detail: testTrailDetail(reports: [shared])),
+    );
+
+    expect(
+      find.textContaining('On the shared path with Glenbarrow - Eco Walk'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('a trail that shares no path has no shared path section', (
     tester,

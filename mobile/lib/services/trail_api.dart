@@ -53,6 +53,27 @@ class TrailApi {
     );
   }
 
+  /// The route of one trail, from the same data as the map. The trails are
+  /// downloaded once per backend address and kept for later calls.
+  ///
+  /// @param id the trail's id
+  /// @return the trail's lines, or null if there is no such trail
+  /// @throws TrailApiException if the trails cannot be fetched
+  Future<List<List<LatLng>>?> fetchRoute(int id) async {
+    final trails = await (_routeCache[_baseUrl] ??= fetchTrails().catchError((
+      Object e,
+    ) {
+      _routeCache.remove(_baseUrl);
+      throw e;
+    }));
+    for (final trail in trails) {
+      if (trail.id == id) return trail.lines;
+    }
+    return null;
+  }
+
+  static final Map<String, Future<List<Trail>>> _routeCache = {};
+
   /// Fetches one trail's details and recent condition reports.
   ///
   /// @param id the trail's id

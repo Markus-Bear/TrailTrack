@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/services/report_api.dart';
 
@@ -58,6 +59,46 @@ void main() {
       'clientRef': 'ref-1',
     });
     expect(report.id, 50);
+  });
+
+  test('a location is sent with the report when given', () async {
+    final sent = <http.Request>[];
+    await _apiAnswering(201, sent: sent).submit(
+      trailId: 9,
+      token: 'signed-token',
+      conditionType: ConditionType.fallenTree,
+      severity: Severity.high,
+      note: null,
+      clientRef: 'ref-2',
+      location: const LatLng(53.1227, -7.4502),
+    );
+
+    expect(jsonDecode(sent.single.body)['location'], {
+      'latitude': 53.1227,
+      'longitude': -7.4502,
+    });
+  });
+
+  test('a location too far from the trail gives the backend message', () async {
+    final api = ReportApi(
+      baseUrl: 'http://backend',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'status': 400,
+            'errors': {
+              'location': 'The location must be within 100 m of the trail',
+            },
+          }),
+          400,
+        ),
+      ),
+    );
+
+    final error = await _errorFrom(_submitMud(api));
+
+    expect(error.message, 'The location must be within 100 m of the trail');
+    expect(error.sessionExpired, isFalse);
   });
 
   test('a clear report is sent without a severity', () async {

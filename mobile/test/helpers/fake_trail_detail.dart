@@ -1,3 +1,4 @@
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/trail_detail.dart';
@@ -35,10 +36,13 @@ TrailDetail testTrailDetail({
 
 /// Answers detail requests with [detail], or throws [error].
 class FakeDetailTrailApi extends TrailApi {
-  FakeDetailTrailApi({this.detail, this.error});
+  FakeDetailTrailApi({this.detail, this.error, this.route = testRoute});
 
   TrailDetail? detail;
   TrailApiException? error;
+
+  /// The trail's route, or null for a trail without one.
+  List<List<LatLng>>? route;
   int calls = 0;
 
   /// The ids asked for, in order.
@@ -51,4 +55,12 @@ class FakeDetailTrailApi extends TrailApi {
     if (error != null) throw error!;
     return detail ?? testTrailDetail();
   }
+
+  @override
+  Future<List<List<LatLng>>?> fetchRoute(int id) async => route;
 }
+
+/// A straight 300 m route around 53.1225, -7.45, near Glenbarrow.
+const testRoute = [
+  [LatLng(53.1225, -7.4522), LatLng(53.1225, -7.4478)],
+];

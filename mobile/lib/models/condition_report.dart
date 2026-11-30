@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 /// What a hiker found on the trail, matching the backend's ConditionType.
 enum ConditionType {
   clear('CLEAR', 'Clear'),
@@ -53,6 +55,9 @@ class ConditionReport {
     required this.severity,
     required this.note,
     required this.reportedAt,
+    this.trailId,
+    this.trailName,
+    this.location,
   });
 
   final int id;
@@ -63,6 +68,13 @@ class ConditionReport {
   final String? note;
   final DateTime reportedAt;
 
+  /// The trail the report was made on.
+  final int? trailId;
+  final String? trailName;
+
+  /// Where on the trail the problem is, or null if the reporter did not say.
+  final LatLng? location;
+
   /// e.g. "Fallen tree, high", or "Clear".
   String get summary => severity == null
       ? conditionType.label
@@ -72,14 +84,24 @@ class ConditionReport {
   ///
   /// @param json the report
   /// @return the report
-  factory ConditionReport.fromJson(Map<String, dynamic> json) =>
-      ConditionReport(
-        id: (json['id'] as num).toInt(),
-        conditionType: ConditionType.parse(json['conditionType'] as String?),
-        severity: Severity.parse(json['severity'] as String?),
-        note: json['note'] as String?,
-        reportedAt: DateTime.parse(json['reportedAt'] as String),
-      );
+  factory ConditionReport.fromJson(Map<String, dynamic> json) {
+    final location = json['location'] as Map<String, dynamic>?;
+    return ConditionReport(
+      id: (json['id'] as num).toInt(),
+      conditionType: ConditionType.parse(json['conditionType'] as String?),
+      severity: Severity.parse(json['severity'] as String?),
+      note: json['note'] as String?,
+      reportedAt: DateTime.parse(json['reportedAt'] as String),
+      trailId: (json['trailId'] as num?)?.toInt(),
+      trailName: (json['trailName'] as String?)?.trim(),
+      location: location == null
+          ? null
+          : LatLng(
+              (location['latitude'] as num).toDouble(),
+              (location['longitude'] as num).toDouble(),
+            ),
+    );
+  }
 }
 
 /// How long ago something happened, e.g. "just now", "3 hours ago",

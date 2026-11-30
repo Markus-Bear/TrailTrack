@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/condition_report.dart';
 import '../models/trail_detail.dart';
+import '../services/location_service.dart';
 import '../services/report_api.dart';
 import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/trail_detail_view_model.dart';
+import '../widgets/trail_mini_map.dart';
 import 'login_screen.dart';
 import 'report_screen.dart';
 
@@ -20,6 +23,7 @@ class TrailDetailScreen extends StatelessWidget {
     required this.trailName,
     this.api,
     this.reportApi,
+    this.locationService,
   });
 
   final int trailId;
@@ -28,6 +32,7 @@ class TrailDetailScreen extends StatelessWidget {
   final String trailName;
   final TrailApi? api;
   final ReportApi? reportApi;
+  final LocationService? locationService;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +45,7 @@ class TrailDetailScreen extends StatelessWidget {
         trailName: trailName,
         api: api,
         reportApi: reportApi,
+        locationService: locationService,
       ),
     );
   }
@@ -51,12 +57,14 @@ class _TrailDetailView extends StatelessWidget {
     required this.trailName,
     this.api,
     this.reportApi,
+    this.locationService,
   });
 
   final int trailId;
   final String trailName;
   final TrailApi? api;
   final ReportApi? reportApi;
+  final LocationService? locationService;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +77,7 @@ class _TrailDetailView extends StatelessWidget {
           onRefresh: model.load,
           child: _DetailBody(
             detail: d,
+            route: model.route,
             onOpenTrail: (path) => _openTrail(context, path),
           ),
         ),
@@ -104,6 +113,7 @@ class _TrailDetailView extends StatelessWidget {
           trailName: path.name,
           api: api,
           reportApi: reportApi,
+          locationService: locationService,
         ),
       ),
     );
@@ -125,6 +135,8 @@ class _TrailDetailView extends StatelessWidget {
           trailId: trailId,
           trailName: model.detail?.name ?? trailName,
           api: reportApi,
+          trailApi: api,
+          locationService: locationService,
         ),
       ),
     );
@@ -137,9 +149,16 @@ class _TrailDetailView extends StatelessWidget {
 }
 
 class _DetailBody extends StatelessWidget {
-  const _DetailBody({required this.detail, required this.onOpenTrail});
+  const _DetailBody({
+    required this.detail,
+    required this.route,
+    required this.onOpenTrail,
+  });
 
   final TrailDetail detail;
+
+  /// The trail's route for the map of report locations, if it loaded.
+  final List<List<LatLng>>? route;
   final ValueChanged<SharedPath> onOpenTrail;
 
   @override
@@ -147,6 +166,11 @@ class _DetailBody extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final now = DateTime.now();
     final length = detail.lengthKm;
+    // Current reports that say where the problem is, shown as pins.
+    final located = [
+      for (final report in detail.currentConditions)
+        if (report.location != null) report,
+    ];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -180,15 +204,38 @@ class _DetailBody extends StatelessWidget {
                 ),
             ],
           ),
+        if (route != null && located.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 220,
+              child: TrailMiniMap(
+                route: route!,
+                pins: [
+                  for (final report in located)
+                    MapPin(report.location!, label: report.summary),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (detail.recentReports.isNotEmpty) ...[
           const SizedBox(height: 20),
           Text('Recent reports', style: text.titleSmall),
           for (final report in detail.recentReports)
             ListTile(
               contentPadding: EdgeInsets.zero,
+              leading: report.location == null
+                  ? null
+                  : const Icon(Icons.location_on),
               title: Text(report.summary),
               subtitle: Text(
                 [
+                  if (report.trailId != null &&
+                      report.trailId != detail.id &&
+                      report.trailName != null)
+                    'On the shared path with ${report.trailName}',
                   if (report.note != null) report.note!,
                   timeAgo(report.reportedAt, now),
                 ].join('\n'),
