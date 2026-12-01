@@ -56,7 +56,7 @@ class TrailDetailIntegrationTest {
     }
 
     @Test
-    @DisplayName("shows only reports from the last 7 days that have not been removed, newest first")
+    @DisplayName("shows only reports that have not expired or been removed, newest first")
     void showsRecentVisibleReports() {
         Trail trail = new Trail();
         trail.setSourceTrailId(-2);
@@ -72,13 +72,17 @@ class TrailDetailIntegrationTest {
 
         store(trail, user, ConditionType.MUD, ReportStatus.OPEN, Duration.ofDays(2));
         store(trail, user, ConditionType.FALLEN_TREE, ReportStatus.OPEN, Duration.ofHours(3));
-        store(trail, user, ConditionType.FLOODING, ReportStatus.OPEN, Duration.ofDays(10));
+        store(trail, user, ConditionType.FLOODING, ReportStatus.OPEN, Duration.ofDays(4));
+        store(trail, user, ConditionType.CLOSURE, ReportStatus.OPEN, Duration.ofDays(20));
+        store(trail, user, ConditionType.FALLEN_TREE, ReportStatus.OPEN, Duration.ofDays(40));
         store(trail, user, ConditionType.LIVESTOCK, ReportStatus.REMOVED, Duration.ofHours(1));
 
         var response = mvc.get().uri("/api/trails/{id}", trail.getId()).exchange();
 
         assertThat(response).hasStatusOk();
         assertThat(response).bodyJson().extractingPath("$.recentReports[*].conditionType")
-                .asArray().containsExactly("FALLEN_TREE", "MUD");
+                .asArray().containsExactly("FALLEN_TREE", "MUD", "CLOSURE");
+        assertThat(response).bodyJson().extractingPath("$.currentConditions[*].conditionType")
+                .asArray().containsExactly("FALLEN_TREE", "MUD", "CLOSURE");
     }
 }

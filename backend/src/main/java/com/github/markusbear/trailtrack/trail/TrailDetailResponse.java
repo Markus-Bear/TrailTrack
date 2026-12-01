@@ -17,7 +17,7 @@ import java.util.List;
  * @param website a page about the trail, may be null
  * @param waymarkColour colour of the route's signs, e.g. "blue", or "unknown"
  * @param currentConditions the newest report of each condition type, newest first
- * @param recentReports reports from the last 7 days, newest first
+ * @param recentReports the reports that have not expired, newest first
  */
 public record TrailDetailResponse(Long id, String name, String difficulty, String grade, String trailType,
                                   Double lengthKm, String timeToComplete, String description, String website,

@@ -21,7 +21,7 @@ class TrailSearchResult {
   /// null when searching by name only.
   final double? distanceKm;
 
-  /// The trail's newest report from the last 7 days, or null.
+  /// The trail's newest current condition, or null.
   final ConditionReport? latestReport;
 
   /// e.g. "Moderate | 3.2 km | 1.2 km away".

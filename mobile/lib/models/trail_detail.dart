@@ -27,7 +27,7 @@ class TrailDetail {
   /// The newest report of each condition type, newest first.
   final List<ConditionReport> currentConditions;
 
-  /// Reports from the last 7 days, newest first.
+  /// The reports that have not expired, newest first.
   final List<ConditionReport> recentReports;
 
   /// Parses the backend's `GET /api/trails/{id}` response.

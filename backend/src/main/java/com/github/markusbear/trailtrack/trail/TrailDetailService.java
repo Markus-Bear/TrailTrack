@@ -4,13 +4,11 @@ import com.github.markusbear.trailtrack.report.ConditionReportRepository;
 import com.github.markusbear.trailtrack.report.ConditionType;
 import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TrailDetailService {
 
-    /** How far back recent reports go, until report expiry is decided. */
-    static final Duration RECENT_WINDOW = Duration.ofDays(7);
     /** The most recent reports returned with a trail. */
     static final int MAX_RECENT_REPORTS = 20;
 
@@ -35,38 +31,46 @@ public class TrailDetailService {
 
     /**
      * @param trailId the trail's id
-     * @return the trail's details, current conditions and recent reports
+     * @return the trail's details, current conditions and the reports that
+     *         have not expired
      * @throws TrailNotFoundException if there is no such trail
      */
     @Transactional(readOnly = true)
     public TrailDetailResponse getTrailDetail(long trailId) {
         Trail trail = trailRepository.findById(trailId).orElseThrow(() -> new TrailNotFoundException(trailId));
-        List<ReportResponse> recent = reportRepository
-                .findRecentForTrail(trailId, Instant.now().minus(RECENT_WINDOW), ReportStatus.REMOVED,
-                        Limit.of(MAX_RECENT_REPORTS))
+        Instant now = Instant.now();
+        List<ReportResponse> newestFirst = reportRepository
+                .findRecentForTrail(trailId, now.minus(ConditionType.LONGEST_LIFETIME), ReportStatus.REMOVED)
                 .stream()
                 .map(ReportResponse::from)
+                .toList();
+        List<ReportResponse> recent = newestFirst.stream()
+                .filter(report -> report.conditionType().isCurrent(report.reportedAt(), now))
+                .limit(MAX_RECENT_REPORTS)
                 .toList();
 
         return new TrailDetailResponse(trail.getId(), trail.getName(), trail.getDifficulty(), trail.getGrade(),
                 trail.getTrailType(), trail.getLengthKm(), trail.getTimeToComplete(), trail.getDescription(),
                 trail.getWebsite(),
                 WaymarkColour.fromDescription(trail.getWaymarking()).name().toLowerCase(Locale.ROOT),
-                currentConditions(recent), recent);
+                currentConditions(newestFirst, now), recent);
     }
 
     /**
-     * The newest report of each condition type. A CLEAR report means the
-     * trail was fine at that time, so reports older than the newest CLEAR are
-     * left out.
+     * The newest report of each condition type that has not expired. A CLEAR
+     * report means the trail was fine at that time, so reports older than
+     * the newest CLEAR are left out, even once that CLEAR has expired.
      *
-     * @param newestFirst reports, newest first
+     * @param newestFirst one trail's reports, newest first
+     * @param now the time to check expiry against
      * @return at most one report per condition type, newest first
      */
-    static List<ReportResponse> currentConditions(List<ReportResponse> newestFirst) {
+    static List<ReportResponse> currentConditions(List<ReportResponse> newestFirst, Instant now) {
         Map<ConditionType, ReportResponse> latest = new LinkedHashMap<>();
         for (ReportResponse report : newestFirst) {
-            latest.putIfAbsent(report.conditionType(), report);
+            if (report.conditionType().isCurrent(report.reportedAt(), now)) {
+                latest.putIfAbsent(report.conditionType(), report);
+            }
             if (report.conditionType() == ConditionType.CLEAR) {
                 break;
             }
