@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/screens/report_screen.dart';
+import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/report_api.dart';
+import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_report_api.dart';
+import '../helpers/fake_search.dart';
+import '../helpers/fake_trail_detail.dart';
 
 /// Opens the form on top of a home page and returns what it closed with.
-Future<List<ConditionReport?>> _open(WidgetTester tester, ReportApi api) async {
+Future<List<ConditionReport?>> _open(
+  WidgetTester tester,
+  ReportApi api, {
+  LocationService? location,
+  TrailApi? trailApi,
+}) async {
   // A phone-sized screen (360 x 800), so the whole form fits as on a device.
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 3;
@@ -33,6 +44,8 @@ Future<List<ConditionReport?>> _open(WidgetTester tester, ReportApi api) async {
                       trailId: 9,
                       trailName: 'Glenbarrow - Waterfall Loop',
                       api: api,
+                      locationService: location,
+                      trailApi: trailApi,
                     ),
                   ),
                 ),
@@ -53,6 +66,102 @@ Future<List<ConditionReport?>> _open(WidgetTester tester, ReportApi api) async {
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
 
 void main() {
+  testWidgets('Use my location adds the position, and it is sent', (
+    tester,
+  ) async {
+    final api = FakeReportApi();
+    await _open(
+      tester,
+      api,
+      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+    );
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location added'), findsOneWidget);
+
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(api.sent.single['location'], glenbarrowCarPark);
+  });
+
+  testWidgets('Remove takes the location off again', (tester) async {
+    final api = FakeReportApi();
+    await _open(
+      tester,
+      api,
+      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+    );
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location added'), findsNothing);
+    expect(find.text('Use my location'), findsOneWidget);
+
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(api.sent.single['location'], isNull);
+  });
+
+  testWidgets('a refused location permission is explained', (tester) async {
+    await _open(
+      tester,
+      FakeReportApi(),
+      location: FakeLocationService(
+        const LocationUnavailable('Location permission was not given.'),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Location permission was not given.'), findsOneWidget);
+    expect(find.text('Location added'), findsNothing);
+  });
+
+  testWidgets('Pick on the map adds the point tapped on the trail', (
+    tester,
+  ) async {
+    final api = FakeReportApi();
+    await _open(tester, api, trailApi: FakeDetailTrailApi());
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Pick on the map'));
+    await tester.tap(find.text('Pick on the map'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use this spot'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Use this spot'),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Use this spot'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location added'), findsOneWidget);
+
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    final sent = api.sent.single['location'] as LatLng;
+    expect(sent.latitude, closeTo(53.1225, 0.002));
+    expect(sent.longitude, closeTo(-7.45, 0.002));
+  });
+
   testWidgets(
     'shows a tile for every condition and starts with nothing chosen',
     (tester) async {

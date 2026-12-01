@@ -33,6 +33,7 @@ public class TrailImportService {
 
     private final RestClient restClient;
     private final TrailRepository trailRepository;
+    private final TrailNetworkService trailNetworkService;
     private final ObjectMapper objectMapper;
     private final GeoJsonReader geoJsonReader = new GeoJsonReader();
     private final String trailRoutesUrl;
@@ -40,11 +41,13 @@ public class TrailImportService {
 
     public TrailImportService(
             TrailRepository trailRepository,
+            TrailNetworkService trailNetworkService,
             ObjectMapper objectMapper,
             @Value("${trailtrack.import.trail-routes-url}") String trailRoutesUrl,
             @Value("${trailtrack.import.trailheads-url}") String trailheadsUrl) {
         this.restClient = RestClient.create();
         this.trailRepository = trailRepository;
+        this.trailNetworkService = trailNetworkService;
         this.objectMapper = objectMapper;
         this.trailRoutesUrl = trailRoutesUrl;
         this.trailheadsUrl = trailheadsUrl;
@@ -52,7 +55,7 @@ public class TrailImportService {
 
     /**
      * Imports every trail in County Laois, including trails that cross into
-     * neighbouring counties.
+     * neighbouring counties, then rebuilds the shared path network.
      *
      * Runs as a single transaction: if any trail fails to import, no changes
      * are saved.
@@ -111,6 +114,9 @@ public class TrailImportService {
             throw new TrailImportException("Failed to parse trail import response", e);
         }
 
+        // The network is built in SQL, so the saved trails must reach the database first.
+        trailRepository.flush();
+        trailNetworkService.rebuild();
         return new TrailImportResult(created, updated);
     }
 

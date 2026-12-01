@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/trail_detail.dart';
@@ -20,6 +21,30 @@ void main() {
       expect(report.severity, Severity.high);
       expect(report.summary, 'Fallen tree, high');
       expect(report.reportedAt, DateTime.utc(2026, 10, 23, 7, 40, 32));
+    });
+
+    test('parses the trail name and location, which are optional', () {
+      final located = ConditionReport.fromJson({
+        'id': 5,
+        'trailId': 10,
+        'trailName': ' Glenbarrow - Eco Walk ',
+        'conditionType': 'MUD',
+        'severity': 'LOW',
+        'reportedAt': '2026-10-23T07:40:32Z',
+        'location': {'latitude': 53.1227, 'longitude': -7.4502},
+      });
+      final unlocated = ConditionReport.fromJson({
+        'id': 6,
+        'conditionType': 'MUD',
+        'severity': 'LOW',
+        'reportedAt': '2026-10-23T07:40:32Z',
+      });
+
+      expect(located.trailId, 10);
+      expect(located.trailName, 'Glenbarrow - Eco Walk');
+      expect(located.location, const LatLng(53.1227, -7.4502));
+      expect(unlocated.location, isNull);
+      expect(unlocated.trailName, isNull);
     });
 
     test('a clear report has no severity', () {

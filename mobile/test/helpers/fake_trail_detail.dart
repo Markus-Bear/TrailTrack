@@ -1,10 +1,14 @@
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/services/trail_api.dart';
 
 /// The Glenbarrow Waterfall Loop with one mud report from two hours ago.
-TrailDetail testTrailDetail({List<ConditionReport>? reports}) {
+TrailDetail testTrailDetail({
+  List<ConditionReport>? reports,
+  List<SharedPath> sharedPaths = const [],
+}) {
   final recent =
       reports ??
       [
@@ -26,21 +30,37 @@ TrailDetail testTrailDetail({List<ConditionReport>? reports}) {
     website: null,
     currentConditions: recent,
     recentReports: recent,
+    sharedPaths: sharedPaths,
   );
 }
 
 /// Answers detail requests with [detail], or throws [error].
 class FakeDetailTrailApi extends TrailApi {
-  FakeDetailTrailApi({this.detail, this.error});
+  FakeDetailTrailApi({this.detail, this.error, this.route = testRoute});
 
   TrailDetail? detail;
   TrailApiException? error;
+
+  /// The trail's route, or null for a trail without one.
+  List<List<LatLng>>? route;
   int calls = 0;
+
+  /// The ids asked for, in order.
+  final List<int> requested = [];
 
   @override
   Future<TrailDetail> fetchTrailDetail(int id) async {
     calls++;
+    requested.add(id);
     if (error != null) throw error!;
     return detail ?? testTrailDetail();
   }
+
+  @override
+  Future<List<List<LatLng>>?> fetchRoute(int id) async => route;
 }
+
+/// A straight 300 m route around 53.1225, -7.45, near Glenbarrow.
+const testRoute = [
+  [LatLng(53.1225, -7.4522), LatLng(53.1225, -7.4478)],
+];

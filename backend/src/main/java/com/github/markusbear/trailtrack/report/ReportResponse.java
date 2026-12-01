@@ -12,9 +12,12 @@ import java.time.Instant;
  * @param note optional extra detail
  * @param status OPEN for new reports
  * @param reportedAt when it was received
+ * @param trailName the name of the trail it is about
+ * @param location where on the trail the problem is, or null
  */
 public record ReportResponse(Long id, Long trailId, ConditionType conditionType, Severity severity,
-                             String note, ReportStatus status, Instant reportedAt) {
+                             String note, ReportStatus status, Instant reportedAt, String trailName,
+                             ReportLocation location) {
 
     /**
      * @param report a stored report
@@ -22,6 +25,9 @@ public record ReportResponse(Long id, Long trailId, ConditionType conditionType,
      */
     public static ReportResponse from(ConditionReport report) {
         return new ReportResponse(report.getId(), report.getTrail().getId(), report.getConditionType(),
-                report.getSeverity(), report.getNote(), report.getStatus(), report.getReportedAt());
+                report.getSeverity(), report.getNote(), report.getStatus(), report.getReportedAt(),
+                report.getTrail().getName() == null ? null : report.getTrail().getName().trim(),
+                report.getHazardLocation() == null ? null
+                        : new ReportLocation(report.getHazardLocation().getY(), report.getHazardLocation().getX()));
     }
 }

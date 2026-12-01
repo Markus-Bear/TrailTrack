@@ -1,3 +1,4 @@
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/services/report_api.dart';
 
@@ -16,6 +17,7 @@ class FakeReportApi extends ReportApi {
     required Severity? severity,
     required String? note,
     required String clientRef,
+    LatLng? location,
   }) async {
     sent.add({
       'trailId': trailId,
@@ -24,6 +26,7 @@ class FakeReportApi extends ReportApi {
       'severity': severity,
       'note': note,
       'clientRef': clientRef,
+      'location': location,
     });
     if (errors.isNotEmpty) throw errors.removeAt(0);
     return ConditionReport(
@@ -32,6 +35,8 @@ class FakeReportApi extends ReportApi {
       severity: severity,
       note: note,
       reportedAt: DateTime.now(),
+      trailId: trailId,
+      location: location,
     );
   }
 }

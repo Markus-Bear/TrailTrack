@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/condition_report.dart';
+import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/screens/trail_detail_screen.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
@@ -40,6 +44,99 @@ void main() {
     expect(find.text('1 hour'), findsOneWidget);
     expect(find.text('Mud, moderate | 2 hours ago'), findsOneWidget);
     expect(find.textContaining('Muddy by the waterfall steps'), findsOneWidget);
+  });
+
+  testWidgets(
+    'lists the routes it shares path with, and opens one when tapped',
+    (tester) async {
+      final api = FakeDetailTrailApi(
+        detail: testTrailDetail(
+          sharedPaths: const [
+            SharedPath(
+              trailId: 10,
+              name: 'Glenbarrow - Eco Walk',
+              lengthKm: 2.5,
+            ),
+          ],
+        ),
+      );
+      await _open(tester, api);
+
+      expect(find.text('Shares the path with'), findsOneWidget);
+      expect(find.text('2.5 km shared'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Glenbarrow - Eco Walk'), 100);
+      await tester.tap(find.text('Glenbarrow - Eco Walk'));
+      await tester.pumpAndSettle();
+
+      expect(api.requested, [9, 10]);
+    },
+  );
+
+  testWidgets(
+    'current reports with a location are pinned on a map of the trail',
+    (tester) async {
+      final located = ConditionReport(
+        id: 7,
+        conditionType: ConditionType.fallenTree,
+        severity: Severity.high,
+        note: null,
+        reportedAt: DateTime.now().subtract(const Duration(hours: 1)),
+        trailId: 9,
+        location: const LatLng(53.1225, -7.45),
+      );
+      await _open(
+        tester,
+        FakeDetailTrailApi(detail: testTrailDetail(reports: [located])),
+      );
+
+      expect(find.byType(FlutterMap), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MarkerLayer),
+          matching: find.byIcon(Icons.location_on),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('without located reports there is no map', (tester) async {
+    await _open(tester, FakeDetailTrailApi());
+
+    expect(find.byType(FlutterMap), findsNothing);
+  });
+
+  testWidgets('a report from another route on the same path says so', (
+    tester,
+  ) async {
+    final shared = ConditionReport(
+      id: 8,
+      conditionType: ConditionType.flooding,
+      severity: Severity.moderate,
+      note: null,
+      reportedAt: DateTime.now().subtract(const Duration(hours: 2)),
+      trailId: 10,
+      trailName: 'Glenbarrow - Eco Walk',
+      location: const LatLng(53.1225, -7.451),
+    );
+    await _open(
+      tester,
+      FakeDetailTrailApi(detail: testTrailDetail(reports: [shared])),
+    );
+
+    expect(
+      find.textContaining('On the shared path with Glenbarrow - Eco Walk'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a trail that shares no path has no shared path section', (
+    tester,
+  ) async {
+    await _open(tester, FakeDetailTrailApi());
+
+    expect(find.text('Shares the path with'), findsNothing);
   });
 
   testWidgets('a trail without reports says so', (tester) async {

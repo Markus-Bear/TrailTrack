@@ -28,7 +28,8 @@ class ReportControllerTest {
              "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
             """;
     private static final ReportResponse REPORT = new ReportResponse(99L, 12L, ConditionType.MUD,
-            Severity.MODERATE, "Muddy after rain", ReportStatus.OPEN, Instant.now());
+            Severity.MODERATE, "Muddy after rain", ReportStatus.OPEN, Instant.now(), "Glenbarrow - Waterfall Loop",
+            new ReportLocation(53.123, -7.45));
 
     @Autowired
     private MockMvcTester mvc;
@@ -52,6 +53,35 @@ class ReportControllerTest {
         assertThat(response).hasStatus(201);
         assertThat(response).bodyJson().extractingPath("$.id").isEqualTo(99);
         assertThat(response).bodyJson().extractingPath("$.status").isEqualTo("OPEN");
+        assertThat(response).bodyJson().extractingPath("$.location.latitude").isEqualTo(53.123);
+        assertThat(response).bodyJson().extractingPath("$.trailName").isEqualTo("Glenbarrow - Waterfall Loop");
+        assertThat(response).bodyJson().doesNotHavePath("$.user");
+    }
+
+    @Test
+    @DisplayName("a location outside the valid range of latitude returns 400 for that field")
+    void locationOutOfRangeIsRejected() {
+        var response = post("""
+                {"conditionType": "MUD", "severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90",
+                 "location": {"latitude": 95, "longitude": -7.4}}
+                """).exchange();
+
+        assertThat(response).hasStatus(400);
+        assertThat(response).bodyJson().extractingPath("$.errors['location.latitude']")
+                .isEqualTo("Latitude must be between -90 and 90");
+    }
+
+    @Test
+    @DisplayName("a location missing its longitude returns 400 for that field")
+    void locationWithoutLongitudeIsRejected() {
+        var response = post("""
+                {"conditionType": "MUD", "severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90",
+                 "location": {"latitude": 53.1}}
+                """).exchange();
+
+        assertThat(response).hasStatus(400);
+        assertThat(response).bodyJson().extractingPath("$.errors['location.longitude']")
+                .isEqualTo("Longitude is required");
     }
 
     @Test

@@ -1,8 +1,8 @@
 import 'condition_report.dart';
 import 'trail.dart';
 
-/// Everything on a trail's detail page: the register's information plus the
-/// trail's recent condition reports.
+/// Everything on a trail's detail page: the register's information, the
+/// trail's recent condition reports and the routes it shares path with.
 class TrailDetail {
   const TrailDetail({
     required this.id,
@@ -14,6 +14,7 @@ class TrailDetail {
     required this.website,
     required this.currentConditions,
     required this.recentReports,
+    this.sharedPaths = const [],
   });
 
   final int id;
@@ -29,6 +30,10 @@ class TrailDetail {
 
   /// The reports that have not expired, newest first.
   final List<ConditionReport> recentReports;
+
+  /// The other routes that use part of the same path, the longest shared
+  /// length first.
+  final List<SharedPath> sharedPaths;
 
   /// Parses the backend's `GET /api/trails/{id}` response.
   ///
@@ -54,6 +59,35 @@ class TrailDetail {
       website: text('website'),
       currentConditions: reports('currentConditions'),
       recentReports: reports('recentReports'),
+      sharedPaths: [
+        for (final p in (json['sharedPaths'] as List? ?? const []))
+          SharedPath.fromJson(p as Map<String, dynamic>),
+      ],
     );
   }
+}
+
+/// Another route that uses part of the same path as a trail.
+class SharedPath {
+  const SharedPath({
+    required this.trailId,
+    required this.name,
+    required this.lengthKm,
+  });
+
+  final int trailId;
+  final String name;
+
+  /// How much path the two routes share, in kilometres.
+  final double lengthKm;
+
+  /// Parses one entry of the detail response's `sharedPaths`.
+  ///
+  /// @param json the entry
+  /// @return the shared path
+  factory SharedPath.fromJson(Map<String, dynamic> json) => SharedPath(
+    trailId: (json['trailId'] as num).toInt(),
+    name: (json['name'] as String).trim(),
+    lengthKm: (json['lengthKm'] as num).toDouble(),
+  );
 }

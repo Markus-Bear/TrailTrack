@@ -1,21 +1,29 @@
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/condition_report.dart';
+import '../services/location_service.dart';
 import '../services/report_api.dart';
 import 'auth_view_model.dart';
 
-/// The report form's state: the chosen condition and severity, and sending
-/// the report.
+/// The report form's state: the chosen condition and severity, the optional
+/// location, and sending the report.
 class ReportViewModel extends ChangeNotifier {
   ReportViewModel({
     required this._api,
     required this._auth,
     required this.trailId,
-  });
+    LocationService? location,
+  }) : _locationService = location ?? const DeviceLocationService();
 
   final ReportApi _api;
   final AuthViewModel _auth;
+  final LocationService _locationService;
   final int trailId;
+
+  LatLng? _location;
+  bool _locating = false;
+  String? _locationError;
 
   ConditionType? _conditionType;
   Severity _severity = Severity.moderate;
@@ -36,6 +44,47 @@ class ReportViewModel extends ChangeNotifier {
 
   /// Whether the user must log in again before the report can be sent.
   bool get sessionExpired => _sessionExpired;
+
+  /// Where the problem is, or null if the user has not added a location.
+  LatLng? get location => _location;
+
+  /// Whether the phone's position is being found.
+  bool get locating => _locating;
+
+  /// Why the phone's position could not be used, or null.
+  String? get locationError => _locationError;
+
+  /// Adds the phone's current position as the report's location.
+  Future<void> useMyLocation() async {
+    _locating = true;
+    _locationError = null;
+    notifyListeners();
+    final result = await _locationService.currentPosition();
+    switch (result) {
+      case LocationFound(:final position):
+        _location = position;
+      case LocationUnavailable(:final reason):
+        _locationError = reason;
+    }
+    _locating = false;
+    notifyListeners();
+  }
+
+  /// Sets the report's location to a point picked on the map.
+  void setLocation(LatLng point) {
+    _location = point;
+    _locationError = null;
+    _error = null;
+    notifyListeners();
+  }
+
+  /// Removes the location, so the report is sent without one.
+  void clearLocation() {
+    _location = null;
+    _locationError = null;
+    _error = null;
+    notifyListeners();
+  }
 
   /// Clear reports have no severity.
   bool get needsSeverity =>
@@ -85,6 +134,7 @@ class ReportViewModel extends ChangeNotifier {
         severity: needsSeverity ? _severity : null,
         note: note,
         clientRef: _clientRef!,
+        location: _location,
       );
     } on ReportApiException catch (e) {
       _error = e.message;

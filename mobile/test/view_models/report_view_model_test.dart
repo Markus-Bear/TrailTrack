@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
@@ -6,6 +8,7 @@ import 'package:trailtrack/view_models/report_view_model.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_report_api.dart';
+import '../helpers/fake_search.dart';
 
 Future<AuthViewModel> _loggedIn([InMemorySessionStore? store]) async {
   final auth = AuthViewModel(
@@ -109,4 +112,60 @@ void main() {
     expect(auth.isLoggedIn, isFalse);
     expect(store.saved, isNull);
   });
+
+  test('Use my location adds the phone\'s position and sends it', () async {
+    final api = FakeReportApi();
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+    );
+
+    await model.useMyLocation();
+    model.selectCondition(ConditionType.fallenTree);
+    await model.submit();
+
+    expect(model.location, glenbarrowCarPark);
+    expect(api.sent.single['location'], glenbarrowCarPark);
+  });
+
+  test('when the position is unavailable the reason is shown', () async {
+    final model = ReportViewModel(
+      api: FakeReportApi(),
+      auth: await _loggedIn(),
+      trailId: 9,
+      location: FakeLocationService(
+        const LocationUnavailable('Location permission was not given.'),
+      ),
+    );
+
+    await model.useMyLocation();
+
+    expect(model.location, isNull);
+    expect(model.locationError, 'Location permission was not given.');
+    expect(model.locating, isFalse);
+  });
+
+  test(
+    'a picked location can be removed, and the report is sent without one',
+    () async {
+      final api = FakeReportApi();
+      final model = ReportViewModel(
+        api: api,
+        auth: await _loggedIn(),
+        trailId: 9,
+        location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+      );
+
+      model.setLocation(const LatLng(53.12, -7.45));
+      expect(model.location, const LatLng(53.12, -7.45));
+      model.clearLocation();
+      model.selectCondition(ConditionType.mud);
+      await model.submit();
+
+      expect(model.location, isNull);
+      expect(api.sent.single['location'], isNull);
+    },
+  );
 }

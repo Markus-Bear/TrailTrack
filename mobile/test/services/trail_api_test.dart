@@ -81,6 +81,13 @@ void main() {
               'difficulty': 'Moderate',
               'currentConditions': [],
               'recentReports': [],
+              'sharedPaths': [
+                {
+                  'trailId': 10,
+                  'name': 'Glenbarrow - Eco Walk',
+                  'lengthKm': 2.5,
+                },
+              ],
             }),
             200,
           );
@@ -91,6 +98,9 @@ void main() {
 
       expect(requested.toString(), 'http://backend/api/trails/9');
       expect(detail.name, 'Glenbarrow - Waterfall Loop');
+      expect(detail.sharedPaths.single.trailId, 10);
+      expect(detail.sharedPaths.single.name, 'Glenbarrow - Eco Walk');
+      expect(detail.sharedPaths.single.lengthKm, 2.5);
     },
   );
 
@@ -148,6 +158,29 @@ void main() {
       });
       expect(requested[1].queryParameters, isEmpty);
       expect(near.single.summary, 'Moderate | 3.2 km | 1.3 km away');
+    },
+  );
+
+  test(
+    'fetchRoute returns one trail\'s lines and downloads the trails once',
+    () async {
+      var requests = 0;
+      final api = TrailApi(
+        baseUrl: 'http://route-cache.test',
+        client: MockClient((_) async {
+          requests++;
+          return http.Response(jsonEncode(body), 200);
+        }),
+      );
+
+      final route = await api.fetchRoute(1);
+      final again = await api.fetchRoute(1);
+      final missing = await api.fetchRoute(404);
+
+      expect(route!.single.first, const LatLng(53.1, -7.5));
+      expect(again, route);
+      expect(missing, isNull);
+      expect(requests, 1);
     },
   );
 }
