@@ -12,11 +12,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Who can call which endpoint. Trails can be viewed without an account,
- * endpoints under /api/admin need an ADMIN account, and everything else needs
- * a login token, sent in the Authorization header as "Bearer" followed by the
- * token. When trailtrack.require-https is true, plain http requests are
- * redirected to https.
+ * Who can call which endpoint. Trails and walks can be viewed without an
+ * account, endpoints under /api/admin need an ADMIN account, and everything
+ * else needs a login token, sent in the Authorization header as "Bearer"
+ * followed by the token. When trailtrack.require-https is true, plain http
+ * requests are redirected to https.
  */
 @Configuration
 public class SecurityConfig {
@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/trails/**").permitAll()
+                        // A walk can be read by anyone; its attendee list cannot.
+                        .requestMatchers(HttpMethod.GET, "/api/walks/{id}").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // Lets failed requests show their real error instead of 401.
                         .requestMatchers("/error").permitAll()

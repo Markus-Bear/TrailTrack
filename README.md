@@ -353,6 +353,8 @@ the debug key.
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=` | No      | Finds trails by name and/or within a radius of a position (nearest first), with each trail's latest condition |
 | GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired (including located reports from other routes on the same stretch of path) and the routes it shares path with |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
+| POST | `/api/walks` | Yes     | Organises a walk on a trail; the organiser is going |
+| GET | `/api/walks/{id}` | No      | Returns a walk with how many are going and interested, and the caller's own RSVP if logged in; never the attendee list |
 | POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
 | POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |
 
