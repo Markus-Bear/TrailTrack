@@ -12,14 +12,17 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import com.github.markusbear.trailtrack.security.WithApiSecurity;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.server.ResponseStatusException;
 
 @WebMvcTest(WalkController.class)
 @WithApiSecurity
@@ -36,6 +39,9 @@ class WalkControllerTest {
 
     @MockitoBean
     private WalkService walkService;
+
+    @MockitoBean
+    private WalkBrowseService browseService;
 
     private MvcTestResult create(String json) {
         return mvc.post().uri("/api/walks").contentType(MediaType.APPLICATION_JSON).content(json)
@@ -123,6 +129,39 @@ class WalkControllerTest {
 
         assertThat(response).hasStatusOk();
         assertThat(response).bodyJson().extractingPath("$.myRsvp").isEqualTo("GOING");
+    }
+
+    @Test
+    @DisplayName("GET /api/walks works without a login and passes each filter on")
+    void browseWorksForGuests() {
+        when(browseService.upcoming(true, 9L, 53.1, -7.4, 10.0)).thenReturn(List.of(new WalkSummary(70L, 9L,
+                "Glenbarrow - Waterfall Loop", "Saturday waterfall walk", Instant.now().plus(Duration.ofDays(2)),
+                "Mary", 3, 9, 1.2)));
+
+        var response = mvc.get().uri("/api/walks?thisWeek=true&trailId=9&lat=53.1&lon=-7.4&radiusKm=10").exchange();
+
+        assertThat(response).hasStatusOk();
+        assertThat(response).bodyJson().extractingPath("$[0].title").isEqualTo("Saturday waterfall walk");
+        assertThat(response).bodyJson().extractingPath("$[0].distanceKm").isEqualTo(1.2);
+        assertThat(response).bodyJson().doesNotHavePath("$[0].attendees");
+    }
+
+    @Test
+    @DisplayName("GET /api/walks with no filters lists every upcoming walk")
+    void browseWithoutFilters() {
+        when(browseService.upcoming(false, null, null, null, null)).thenReturn(List.of());
+
+        assertThat(mvc.get().uri("/api/walks").exchange()).hasStatusOk();
+        verify(browseService).upcoming(false, null, null, null, null);
+    }
+
+    @Test
+    @DisplayName("bad browse parameters return 400")
+    void badBrowseParametersReturnBadRequest() {
+        when(browseService.upcoming(false, null, 53.0, null, null))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "lat and lon must be given together"));
+
+        assertThat(mvc.get().uri("/api/walks?lat=53.0").exchange()).hasStatus(400);
     }
 
     @Test
