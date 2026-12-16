@@ -75,7 +75,13 @@ class _WalksView extends StatelessWidget {
             CreateWalkScreen(api: api, trailApi: trailApi, location: location),
       ),
     );
-    if (walk != null && context.mounted) await _open(context, walk.id);
+    if (!context.mounted) return;
+    if (walk != null) {
+      await _open(context, walk.id);
+    } else {
+      // The walk may exist even so, if the server's answer was lost.
+      await context.read<WalksViewModel>().load();
+    }
   }
 
   @override

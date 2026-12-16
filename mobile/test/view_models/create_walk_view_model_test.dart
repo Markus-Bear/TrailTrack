@@ -34,6 +34,7 @@ void main() {
     api.refusal = const ApiException('unreachable');
     expect(await model.create(walk), isNull);
     expect(model.error, contains('will not make a second one'));
+    expect(model.mayExist, isTrue);
 
     api.refusal = null;
     expect((await model.create(walk))!.title, 'Sunday loop');
@@ -54,6 +55,7 @@ void main() {
     );
     await model.create(walk);
     expect(model.fieldErrors, contains('scheduledAt'));
+    expect(model.mayExist, isFalse);
 
     model.clearErrors();
     expect(model.fieldErrors, isEmpty);

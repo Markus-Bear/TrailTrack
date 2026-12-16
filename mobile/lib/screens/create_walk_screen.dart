@@ -11,6 +11,7 @@ import '../services/trail_api.dart';
 import '../services/walk_api.dart';
 import '../view_models/create_walk_view_model.dart';
 import '../widgets/auth_form.dart';
+import '../widgets/confirm.dart';
 import '../widgets/time_sheet.dart';
 import 'login_screen.dart';
 import 'search_screen.dart';
@@ -62,17 +63,19 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
   DateTime? _date;
   TimeOfDay? _time;
 
+  late final _fields = [
+    _trailName,
+    _title,
+    _dateText,
+    _timeText,
+    _meetingPoint,
+    _description,
+    _limit,
+  ];
+
   @override
   void dispose() {
-    for (final controller in [
-      _trailName,
-      _title,
-      _dateText,
-      _timeText,
-      _meetingPoint,
-      _description,
-      _limit,
-    ]) {
+    for (final controller in _fields) {
       controller.dispose();
     }
     super.dispose();
@@ -108,6 +111,8 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
       // The backend takes walks up to a year from this moment, so the same
       // day next year could be too late.
       lastDate: DateTime(today.year + 1, today.month, today.day - 1),
+      // Typing is left out, as it would expect the month before the day.
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
     );
     if (date == null || !mounted) return;
     _date = date;
@@ -141,14 +146,16 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
     // A removed walk's page says what happened to it.
     if (created.status != WalkStatus.removed) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            walk.matches(created)
-                ? 'Walk created'
-                : 'This walk was created before your last changes, so they are '
-                      'not in it. To change it, cancel it and create a new one.',
-          ),
-        ),
+        walk.matches(created)
+            ? const SnackBar(content: Text('Walk created'))
+            : const SnackBar(
+                content: Text(
+                  'This walk was created before your last changes, so they are '
+                  'not in it. To change it, cancel it and create a new one.',
+                ),
+                duration: Duration(seconds: 10),
+                showCloseIcon: true,
+              ),
       );
     }
     Navigator.of(context).pop(created);
@@ -171,14 +178,44 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
     Navigator.of(context).pop();
   }
 
+  /// Closes the form when the user goes back, asking first if they would lose
+  /// something. Not while the walk is being sent, as that would hide whether
+  /// it was created.
+  Future<void> _leave() async {
+    final model = context.read<CreateWalkViewModel>();
+    if (model.busy) return;
+    final leaving = model.mayExist
+        ? await confirm(
+            context,
+            title: 'This walk may exist already',
+            message:
+                'The server did not answer, so the walk may have been created. '
+                'If you leave, look under "Mine" on the Walks tab before you '
+                'create it again.',
+            no: 'Stay',
+            yes: 'Leave',
+          )
+        : _fields.every((field) => field.text.isEmpty) ||
+              await confirm(
+                context,
+                title: 'Discard this walk?',
+                message: 'What you filled in will be lost.',
+                no: 'Keep editing',
+                yes: 'Discard',
+              );
+    if (leaving && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<CreateWalkViewModel>();
     final errors = model.fieldErrors;
     const gap = SizedBox(height: 16);
     return PopScope(
-      // Leaving while it is being sent would hide whether it was created.
-      canPop: !model.busy,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
       child: Scaffold(
         appBar: AppBar(title: const Text('Create walk')),
         // Not a lazy list, whose fields would not be checked while out of view.

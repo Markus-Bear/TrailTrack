@@ -6,6 +6,7 @@ import '../services/trail_api.dart';
 import '../services/walk_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/walk_detail_view_model.dart';
+import '../widgets/confirm.dart';
 import '../widgets/load_error.dart';
 import '../widgets/log_in_sheet.dart';
 import 'login_screen.dart';
@@ -227,7 +228,7 @@ class _WalkDetailView extends StatelessWidget {
     WalkDetail walk,
   ) async =>
       !walk.holdsLimitedPlace ||
-      await _confirm(
+      await confirm(
         context,
         title: 'Give up your place?',
         message:
@@ -236,34 +237,8 @@ class _WalkDetailView extends StatelessWidget {
         yes: 'Give it up',
       );
 
-  static Future<bool> _confirm(
-    BuildContext context, {
-    required String title,
-    required String message,
-    required String no,
-    required String yes,
-  }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(),
-              child: Text(no),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(true),
-              child: Text(yes),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
   Future<void> _cancel(BuildContext context) async {
-    final sure = await _confirm(
+    final sure = await confirm(
       context,
       title: 'Cancel this walk?',
       message:

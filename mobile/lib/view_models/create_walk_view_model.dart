@@ -25,6 +25,7 @@ class CreateWalkViewModel extends ChangeNotifier {
   String? _error;
   Map<String, String> _fieldErrors = const {};
   bool _loginNeeded = false;
+  bool _mayExist = false;
   bool _disposed = false;
 
   bool get busy => _busy;
@@ -37,6 +38,10 @@ class CreateWalkViewModel extends ChangeNotifier {
 
   /// Whether the user must log in again before the walk can be created.
   bool get loginNeeded => _loginNeeded;
+
+  /// Whether an attempt got no clear answer, so the walk may have been created
+  /// without the user knowing.
+  bool get mayExist => _mayExist;
 
   /// Whether the user logged in is still the one who opened the form.
   bool get belongsToUser => _auth.user?.id == _userId;
@@ -67,6 +72,7 @@ class CreateWalkViewModel extends ChangeNotifier {
         (token) => _api.create(walk, _clientRef, token),
       );
     } on ApiException catch (e) {
+      _mayExist = _mayExist || e.noConnection || e.statusCode! >= 500;
       _loginNeeded = e.loginNeeded;
       _fieldErrors = e.fieldErrors;
       _error = e.noConnection

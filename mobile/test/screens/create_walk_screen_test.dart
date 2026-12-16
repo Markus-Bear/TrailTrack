@@ -57,6 +57,8 @@ Future<void> _fillIn(WidgetTester tester) async {
   await _tap(tester, find.text('Glenbarrow - Waterfall Loop'));
   await tester.enterText(_field('Title'), 'Sunday loop');
   await _tap(tester, _field('Date'));
+  // Typing a date would take the month before the day.
+  expect(find.byTooltip('Switch to input'), findsNothing);
   await _tap(tester, find.byTooltip('Next month'));
   await _tap(tester, find.text('15'));
   await _tap(tester, find.text('OK'));
@@ -179,7 +181,45 @@ void main() {
     await tester.enterText(_field('Title'), 'Saturday loop');
     await _submit(tester);
     expect(find.textContaining('before your last changes'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.textContaining('before your last changes'), findsOneWidget);
     expect(find.text('Walk created'), findsNothing);
+  });
+
+  testWidgets('leaving after a lost reply warns and reloads the list', (
+    tester,
+  ) async {
+    final api = FakeWalkApi()..refusal = const ApiException('unreachable');
+    await _open(tester, api, session: testSession());
+    await _fillIn(tester);
+    await _submit(tester);
+
+    await _tap(tester, find.byType(BackButton));
+    expect(find.text('This walk may exist already'), findsOneWidget);
+    await _tap(tester, find.text('Stay'));
+    expect(find.text('Sunday loop'), findsOneWidget);
+
+    api.upcoming = [testWalk(1, 'Sunday loop, stored')];
+    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, find.text('Leave'));
+    expect(find.text('Sunday loop, stored'), findsOneWidget);
+  });
+
+  testWidgets('going back only asks if something was filled in', (
+    tester,
+  ) async {
+    await _open(tester, FakeWalkApi(), session: testSession());
+    await _tap(tester, find.byType(BackButton));
+    expect(find.text('Community walks'), findsOneWidget);
+
+    await _tap(tester, find.text('Create walk'));
+    await tester.enterText(_field('Title'), 'Sunday loop');
+    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, find.text('Keep editing'));
+    expect(find.text('Sunday loop'), findsOneWidget);
+    await _tap(tester, find.byType(BackButton));
+    await _tap(tester, find.text('Discard'));
+    expect(find.text('Community walks'), findsOneWidget);
   });
 
   testWidgets('a walk removed meanwhile is not said to be created', (
