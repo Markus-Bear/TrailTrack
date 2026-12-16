@@ -144,8 +144,7 @@ public class WalkRsvpService {
         return walkService.get(walkId, userId);
     }
 
-    // Answers to one walk are handled one at a time, so two people cannot
-    // both take the last place.
+    // Answers to one walk are handled one at a time, so two people cannot both take the last place.
     private WalkEvent lock(long walkId) {
         return walkRepository.findByIdForUpdate(walkId).orElseThrow(() -> new WalkNotFoundException(walkId));
     }
