@@ -16,7 +16,7 @@ mkdir -p "$out/docs" "$out/files" "$out/media"
 cp -R "$root/site/." "$out/"
 
 echo "Code documentation"
-"$root/docs/build-docs.sh" > /dev/null
+"$root/scripts/build-docs.sh" > /dev/null
 cp -R "$root/backend/build/docs/doxygen/html" "$out/docs/backend"
 cp -R "$root/mobile/build/docs/api" "$out/docs/app"
 

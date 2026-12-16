@@ -3,11 +3,11 @@
 # to the given backend.
 #
 # The keystore password is read from the macOS login Keychain entry made by
-# docs/create-signing-key.sh. The APKs are written to
+# scripts/create-signing-key.sh. The APKs are written to
 # mobile/build/app/outputs/flutter-apk/.
 #
-# Usage: docs/build-release-apk.sh <API base URL> [keystore path]
-# Example: docs/build-release-apk.sh https://example.herokuapp.com
+# Usage: scripts/build-release-apk.sh <API base URL> [keystore path]
+# Example: scripts/build-release-apk.sh https://example.herokuapp.com
 
 set -euo pipefail
 
@@ -23,7 +23,7 @@ if [[ "$API_BASE_URL" != https://* ]]; then
     exit 1
 fi
 if [[ ! -f "$TRAILTRACK_KEYSTORE" ]]; then
-    echo "No keystore at $TRAILTRACK_KEYSTORE; create one with docs/create-signing-key.sh." >&2
+    echo "No keystore at $TRAILTRACK_KEYSTORE; create one with scripts/create-signing-key.sh." >&2
     exit 1
 fi
 

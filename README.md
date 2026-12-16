@@ -69,6 +69,7 @@ docs/diaries/           Weekly project diaries
 docs/iteration-reports/ Reports at the end of each iteration
 docs/posters/           Posters of each release
 docs/releases/          Release notes
+scripts/                Smoke test, documentation, website and release scripts
 site/                   Project website, published with GitHub Pages
 evaluation/             Scripts and results that measure parts of the system
 .github/workflows/      Builds and publishes the website
@@ -222,7 +223,7 @@ flutter test
 The smoke test checks in under a minute that the main features work together:
 
 ```bash
-./docs/smoke-test.sh
+./scripts/smoke-test.sh
 ```
 
 It starts the backend on a new, empty database, imports the trails, then
@@ -235,7 +236,7 @@ To check a running server instead, for example after deploying, give its
 address. This only reads, so nothing is created on the server:
 
 ```bash
-./docs/smoke-test.sh https://trailtrack-api-d99178422c41.herokuapp.com
+./scripts/smoke-test.sh https://trailtrack-api-d99178422c41.herokuapp.com
 ```
 
 ### Build the code documentation
@@ -245,7 +246,7 @@ Doxygen does not support Dart. Both are built as HTML with one command, run
 from the repository root:
 
 ```bash
-./docs/build-docs.sh
+./scripts/build-docs.sh
 ```
 
 | Part | Output |
@@ -264,7 +265,7 @@ GitHub release into `build/release`: the code at the tag as a zip, the code
 documentation, and a debug APK of the app.
 
 ```bash
-./docs/package-release.sh v0.1
+./scripts/package-release.sh v0.1
 ```
 
 The working tree must be clean and checked out at the tag.
@@ -276,7 +277,7 @@ workflow on every push to `main` and every release. To build it locally into
 `_site`:
 
 ```bash
-./docs/build-site.sh
+./scripts/build-site.sh
 ```
 
 This also builds the code documentation, copies in the posters, and downloads each release's `*-screencast-site.mp4` attachment, so it
@@ -347,7 +348,7 @@ Release builds are signed with an upload key kept outside the repository. To
 create it once (on macOS), with your own name and location:
 
 ```bash
-./docs/create-signing-key.sh "CN=<name>, L=<town>, ST=<county>, C=IE"
+./scripts/create-signing-key.sh "CN=<name>, L=<town>, ST=<county>, C=IE"
 ```
 
 This writes `~/trailtrack-upload-keystore.jks` and stores its random password
@@ -358,7 +359,7 @@ Then build release APKs, one per CPU architecture, that use the hosted
 backend:
 
 ```bash
-./docs/build-release-apk.sh https://trailtrack-api-d99178422c41.herokuapp.com
+./scripts/build-release-apk.sh https://trailtrack-api-d99178422c41.herokuapp.com
 ```
 
 The APKs are written to `mobile/build/app/outputs/flutter-apk/`; most phones

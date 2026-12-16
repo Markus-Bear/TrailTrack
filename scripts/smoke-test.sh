@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # A quick check that TrailTrack works from end to end.
 #
-#   ./docs/smoke-test.sh          tests this checkout: starts the backend on a
+#   ./scripts/smoke-test.sh       tests this checkout: starts the backend on a
 #                                 new, empty database, imports the trails and
 #                                 uses every main feature, then deletes the
 #                                 database
-#   ./docs/smoke-test.sh <url>    checks a running server without creating
+#   ./scripts/smoke-test.sh <url> checks a running server without creating
 #                                 anything on it, e.g. the hosted backend
 #
 # Both modes also run the app's own API code against the server. Needs curl,
