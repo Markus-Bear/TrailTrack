@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/auth_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
@@ -88,5 +89,67 @@ void main() {
     await weekLater.restore();
     expect(weekLater.isLoggedIn, isFalse);
     expect(store.saved, isNull);
+  });
+
+  group('with a login the backend no longer accepts', () {
+    const refused = ApiException('expired', statusCode: 401);
+    late InMemorySessionStore store;
+    late AuthViewModel auth;
+
+    setUp(() async {
+      store = InMemorySessionStore(testSession());
+      auth = AuthViewModel(api: FakeAuthApi(), store: store);
+      await auth.restore();
+    });
+
+    test('a page guests can read is read again as a guest', () async {
+      final tokens = <String?>[];
+
+      final answer = await auth.asUserOrGuest((token) async {
+        tokens.add(token);
+        if (token != null) throw refused;
+        return 'the page';
+      });
+
+      expect(answer, 'the page');
+      expect(tokens, ['signed-token', null]);
+      expect(auth.isLoggedIn, isFalse);
+      expect(store.saved, isNull);
+    });
+
+    test('a request that needs a login fails and logs the user out', () async {
+      await expectLater(
+        auth.asUser((_) async => throw refused),
+        throwsA(refused),
+      );
+      expect(auth.isLoggedIn, isFalse);
+    });
+
+    test('other errors do not log the user out', () async {
+      const full = ApiException('This walk is full', statusCode: 409);
+
+      await expectLater(auth.asUser((_) async => throw full), throwsA(full));
+      await expectLater(
+        auth.asUserOrGuest((_) async => throw full),
+        throwsA(full),
+      );
+      expect(auth.isLoggedIn, isTrue);
+    });
+  });
+
+  test('a guest is not sent to the backend where a login is needed', () async {
+    final auth = AuthViewModel(
+      api: FakeAuthApi(),
+      store: InMemorySessionStore(),
+    );
+    var sent = false;
+
+    await expectLater(
+      auth.asUser((_) async => sent = true),
+      throwsA(
+        isA<ApiException>().having((e) => e.loginNeeded, 'loginNeeded', true),
+      ),
+    );
+    expect(sent, isFalse);
   });
 }

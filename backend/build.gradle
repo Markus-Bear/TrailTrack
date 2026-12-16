@@ -43,6 +43,14 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
+// A jar of an earlier version would stay beside the new one, and scripts that
+// start build/libs/*.jar could pick it.
+tasks.named('bootJar') {
+	doFirst {
+		delete fileTree(destinationDirectory) { include '*.jar' }
+	}
+}
+
 // Only the runnable jar is built, so build/libs holds a single jar.
 tasks.named('jar') {
 	enabled = false

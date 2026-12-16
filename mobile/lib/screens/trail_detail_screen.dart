@@ -9,12 +9,13 @@ import '../services/report_api.dart';
 import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/trail_detail_view_model.dart';
+import '../widgets/load_error.dart';
+import '../widgets/log_in_sheet.dart';
 import '../widgets/trail_mini_map.dart';
-import 'login_screen.dart';
 import 'report_screen.dart';
 
 /// A trail's detail page: the register's facts, its current conditions and
-/// recent reports, the routes it shares path with, and the button to report
+/// recent reports, the routes it shares path with and the button to report
 /// its condition.
 class TrailDetailScreen extends StatelessWidget {
   const TrailDetailScreen({
@@ -81,7 +82,7 @@ class _TrailDetailView extends StatelessWidget {
             onOpenTrail: (path) => _openTrail(context, path),
           ),
         ),
-        (null, final String error) => _LoadError(
+        (null, final String error) => LoadError(
           message: error,
           onRetry: model.notFound ? null : model.load,
         ),
@@ -121,11 +122,14 @@ class _TrailDetailView extends StatelessWidget {
 
   Future<void> _reportCondition(BuildContext context) async {
     if (!context.read<AuthViewModel>().isLoggedIn) {
-      await showModalBottomSheet<void>(
-        context: context,
-        builder: (sheet) => const _LogInToReport(),
+      final loggedIn = await LogInSheet.show(
+        context,
+        title: 'Log in to report conditions',
+        message:
+            'Reports come from logged-in walkers, so others can trust them. '
+            'You can still read every report without an account.',
       );
-      return;
+      if (!loggedIn || !context.mounted) return;
     }
     final model = context.read<TrailDetailViewModel>();
     final messenger = ScaffoldMessenger.of(context);
@@ -300,77 +304,6 @@ class _Fact extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
-
-  final String message;
-
-  /// Null when retrying cannot help, such as for a trail that no longer exists.
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 12),
-              TextButton(onPressed: onRetry, child: const Text('Retry')),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Shown instead of the report form to guests.
-class _LogInToReport extends StatelessWidget {
-  const _LogInToReport();
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Log in to report conditions', style: text.titleMedium),
-            const SizedBox(height: 8),
-            Text(
-              'Reports come from logged-in walkers, so others can trust them. '
-              'You can still read every report without an account.',
-              style: text.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                navigator.push(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
-              child: const Text('Log in'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Not now'),
-            ),
-          ],
         ),
       ),
     );

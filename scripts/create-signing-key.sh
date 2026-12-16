@@ -6,8 +6,8 @@
 # create a PKCS12 keystore with one RSA key under the alias "upload". The
 # password is never printed or written to a file.
 #
-# Usage: docs/create-signing-key.sh "<distinguished name>" [keystore path]
-# Example: docs/create-signing-key.sh "CN=Jane Doe, L=Carlow, ST=Carlow, C=IE"
+# Usage: scripts/create-signing-key.sh "<distinguished name>" [keystore path]
+# Example: scripts/create-signing-key.sh "CN=Jane Doe, L=Carlow, ST=Carlow, C=IE"
 #
 # Keep a backup of the keystore and its password: later versions of the app
 # only install over earlier ones when signed with the same key.

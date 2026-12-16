@@ -106,6 +106,14 @@ class ReportViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes the request to log in, once the user has. The report is kept as
+  /// it was filled in.
+  void loggedInAgain() {
+    _sessionExpired = false;
+    _error = null;
+    notifyListeners();
+  }
+
   /// Sends the report.
   ///
   /// @param note optional extra detail

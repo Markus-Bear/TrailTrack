@@ -10,6 +10,7 @@ import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_search.dart';
+import '../helpers/fake_walks.dart';
 
 /// Counts how often the map loads its trails.
 class _CountingTrailApi extends TrailApi {
@@ -32,6 +33,7 @@ class _CountingTrailApi extends TrailApi {
 Future<_CountingTrailApi> _open(
   WidgetTester tester, {
   AuthViewModel? auth,
+  FakeWalkApi? walks,
 }) async {
   final api = _CountingTrailApi();
   await tester.pumpWidget(
@@ -39,6 +41,7 @@ Future<_CountingTrailApi> _open(
       MaterialApp(
         home: HomeScreen(
           api: api,
+          walkApi: walks ?? FakeWalkApi(),
           location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
         ),
       ),
@@ -67,6 +70,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Show my location'), findsOneWidget);
     expect(api.mapLoads, 1);
+  });
+
+  testWidgets('walks are loaded when the Walks tab is first opened', (
+    tester,
+  ) async {
+    final walks = FakeWalkApi(upcoming: [testWalk(1, 'Sunday loop')]);
+    await _open(tester, walks: walks);
+    expect(walks.calls, isEmpty);
+
+    await tester.tap(_tab('Walks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sunday loop'), findsOneWidget);
+
+    await tester.tap(_tab('Map'));
+    await tester.pumpAndSettle();
+    await tester.tap(_tab('Walks'));
+    await tester.pumpAndSettle();
+    expect(walks.calls, ['upcoming']);
   });
 
   testWidgets('the map search button opens the Search tab', (tester) async {

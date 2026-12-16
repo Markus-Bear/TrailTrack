@@ -24,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.ErrorResponseException;
 
 @DisplayName("ReportService")
@@ -43,7 +45,8 @@ class ReportServiceTest {
         reportRepository = mock(ConditionReportRepository.class);
         trailRepository = mock(TrailRepository.class);
         userRepository = mock(UserRepository.class);
-        service = new ReportService(reportRepository, trailRepository, userRepository);
+        service = new ReportService(reportRepository, trailRepository, userRepository,
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
         trail = new Trail();
         trail.setId(12L);

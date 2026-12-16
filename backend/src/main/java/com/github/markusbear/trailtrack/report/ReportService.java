@@ -6,17 +6,18 @@ import com.github.markusbear.trailtrack.trail.TrailNotFoundException;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
+import com.github.markusbear.trailtrack.web.InvalidFieldException;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.ErrorResponseException;
 
 /**
@@ -32,17 +33,20 @@ public class ReportService {
     private final ConditionReportRepository reportRepository;
     private final TrailRepository trailRepository;
     private final UserRepository userRepository;
+    private final TransactionTemplate transaction;
 
     public ReportService(ConditionReportRepository reportRepository, TrailRepository trailRepository,
-                         UserRepository userRepository) {
+                         UserRepository userRepository, TransactionTemplate transaction) {
         this.reportRepository = reportRepository;
         this.trailRepository = trailRepository;
         this.userRepository = userRepository;
+        this.transaction = transaction;
     }
 
     /**
      * Stores a report as OPEN. If the same user already sent a report with this
-     * clientRef, that report is returned instead of storing a second copy.
+     * clientRef, that report is returned instead of storing a second copy,
+     * even if both arrive at the same moment.
      *
      * @param trailId the trail the report is about
      * @param userId the logged-in user, from their token
@@ -50,19 +54,30 @@ public class ReportService {
      * @return the report, and whether it was newly created
      * @throws TrailNotFoundException if there is no such trail
      * @throws ErrorResponseException 409 if another user's report already uses
-     *         the clientRef, 401 if the user's account no longer exists, or 400
-     *         if the location is more than 100 m from the trail
+     *         the clientRef, or 401 if the user's account no longer exists
+     * @throws InvalidFieldException if the location is more than 100 m from the trail
      */
-    @Transactional
     public SubmitResult submit(long trailId, long userId, SubmitReportRequest request) {
-        Optional<ConditionReport> existing = reportRepository.findByClientRef(request.clientRef());
-        if (existing.isPresent()) {
-            if (!existing.get().getUser().getId().equals(userId)) {
+        try {
+            return transaction.execute(status -> stored(userId, request.clientRef())
+                    .orElseGet(() -> store(trailId, userId, request)));
+        } catch (DataIntegrityViolationException e) {
+            // The same report was stored by another request since this one looked for it. The
+            // failed transaction cannot read it, so a new one does.
+            return transaction.execute(status -> stored(userId, request.clientRef())).orElseThrow(() -> e);
+        }
+    }
+
+    private Optional<SubmitResult> stored(long userId, UUID clientRef) {
+        return reportRepository.findByClientRef(clientRef).map(report -> {
+            if (!report.getUser().getId().equals(userId)) {
                 throw new ErrorResponseException(HttpStatus.CONFLICT);
             }
-            return new SubmitResult(ReportResponse.from(existing.get()), false);
-        }
+            return new SubmitResult(ReportResponse.from(report), false);
+        });
+    }
 
+    private SubmitResult store(long trailId, long userId, SubmitReportRequest request) {
         Trail trail = trailRepository.findById(trailId).orElseThrow(() -> new TrailNotFoundException(trailId));
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ErrorResponseException(HttpStatus.UNAUTHORIZED));
@@ -84,20 +99,13 @@ public class ReportService {
 
     /**
      * @return the point on the trail nearest to the location
-     * @throws ErrorResponseException 400 if the location is more than 100 m
-     *         from the trail
+     * @throws InvalidFieldException if the location is more than 100 m from the trail
      */
     private Point snap(long trailId, ReportLocation location) {
         SnappedPoint snapped = trailRepository.snapToTrail(trailId, location.longitude(), location.latitude())
                 .filter(point -> point.getDistanceMetres() <= MAX_LOCATION_DISTANCE_METRES)
-                .orElseThrow(() -> {
-                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                            "Some fields are invalid");
-                    problem.setProperty("errors", Map.of("location",
-                            "The location must be within " + (int) MAX_LOCATION_DISTANCE_METRES
-                                    + " m of the trail"));
-                    return new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
-                });
+                .orElseThrow(() -> new InvalidFieldException("location",
+                        "The location must be within " + (int) MAX_LOCATION_DISTANCE_METRES + " m of the trail"));
         return WGS84.createPoint(new Coordinate(snapped.getLongitude(), snapped.getLatitude()));
     }
 

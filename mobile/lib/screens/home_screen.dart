@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../services/location_service.dart';
 import '../services/trail_api.dart';
+import '../services/walk_api.dart';
 import 'map_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
+import 'walks_screen.dart';
 
-/// The app's main screen: the Map, Search and Profile tabs with a bottom
+/// The app's main screen: the Map, Search, Walks and Profile tabs with a bottom
 /// navigation bar. Every tab stays alive while another is shown, so switching
 /// back finds it as it was.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.api, this.location});
+  const HomeScreen({super.key, this.api, this.walkApi, this.location});
 
   final TrailApi? api;
+  final WalkApi? walkApi;
   final LocationService? location;
 
   @override
@@ -22,11 +25,19 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const _mapTab = 0;
   static const _searchTab = 1;
+  static const _walksTab = 2;
 
   late final TrailApi _api = widget.api ?? TrailApi();
   int _tab = _mapTab;
 
-  void _show(int tab) => setState(() => _tab = tab);
+  /// The Walks tab is made the first time it is opened, so walks are not
+  /// downloaded when the app starts.
+  bool _walksOpened = false;
+
+  void _show(int tab) => setState(() {
+    _tab = tab;
+    _walksOpened = _walksOpened || tab == _walksTab;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +51,14 @@ class _HomeScreenState extends State<HomeScreen> {
             onSearch: () => _show(_searchTab),
           ),
           SearchScreen(api: _api, location: widget.location, autofocus: false),
+          if (_walksOpened)
+            WalksScreen(
+              api: widget.walkApi,
+              trailApi: _api,
+              location: widget.location,
+            )
+          else
+            const SizedBox.shrink(),
           ProfileScreen(onLoggedOut: () => _show(_mapTab)),
         ],
       ),
@@ -53,6 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Map',
           ),
           NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            selectedIcon: Icon(Icons.groups),
+            label: 'Walks',
+          ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),

@@ -55,7 +55,7 @@ void main() {
     expect(api.calls, isEmpty);
   });
 
-  testWidgets('logging in returns to the home screen, signed in', (
+  testWidgets('logging in returns to the previous screen, signed in', (
     tester,
   ) async {
     final auth = AuthViewModel(
@@ -116,15 +116,13 @@ void main() {
   testWidgets('an email that is already registered is shown under the field', (
     tester,
   ) async {
-    final auth = AuthViewModel(
-      api: FakeAuthApi(
-        error: const AuthApiException(
-          'An account with this email already exists',
-          fieldErrors: {'email': 'An account with this email already exists'},
-        ),
+    final api = FakeAuthApi(
+      error: const AuthApiException(
+        'An account with this email already exists',
+        fieldErrors: {'email': 'An account with this email already exists'},
       ),
-      store: InMemorySessionStore(),
     );
+    final auth = AuthViewModel(api: api, store: InMemorySessionStore());
     await _open(tester, const RegisterScreen(), auth);
 
     await tester.enterText(_field('Display name'), 'Markus');
@@ -137,9 +135,21 @@ void main() {
       find.text('An account with this email already exists'),
       findsOneWidget,
     );
+
+    // Correcting the field clears the message, so the form can be sent again.
+    api.error = null;
+    await tester.enterText(_field('Email'), 'other@example.com');
+    await tester.pump();
+    expect(
+      find.text('An account with this email already exists'),
+      findsNothing,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+    expect(auth.isLoggedIn, isTrue);
   });
 
-  testWidgets('creating an account returns to the home screen, signed in', (
+  testWidgets('creating an account returns to the previous screen, signed in', (
     tester,
   ) async {
     final auth = AuthViewModel(
@@ -156,5 +166,27 @@ void main() {
 
     expect(auth.isLoggedIn, isTrue);
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('creating an account from the login screen closes both', (
+    tester,
+  ) async {
+    final auth = AuthViewModel(
+      api: FakeAuthApi(),
+      store: InMemorySessionStore(),
+    );
+    await _open(tester, const LoginScreen(), auth);
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Display name'), 'Markus');
+    await tester.enterText(_field('Email'), 'hiker@example.com');
+    await tester.enterText(_field('Password'), 'correct horse');
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isLoggedIn, isTrue);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsNothing);
   });
 }

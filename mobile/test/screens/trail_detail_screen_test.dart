@@ -164,7 +164,7 @@ void main() {
     expect(find.text('Report condition'), findsNothing);
   });
 
-  testWidgets('a guest who taps Report condition is asked to log in', (
+  testWidgets('a guest who taps Report condition logs in, then gets the form', (
     tester,
   ) async {
     await _open(tester, FakeDetailTrailApi());
@@ -176,6 +176,34 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
     expect(find.text('Continue as guest'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'hiker@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'correct horse',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('What did you find?'), findsOneWidget);
+  });
+
+  testWidgets('a guest who does not log in goes back to the trail', (
+    tester,
+  ) async {
+    await _open(tester, FakeDetailTrailApi());
+
+    await tester.tap(find.text('Report condition'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('What did you find?'), findsNothing);
+    expect(find.text('Report condition'), findsOneWidget);
   });
 
   testWidgets(

@@ -81,6 +81,11 @@ class _ReportFormState extends State<_ReportForm> {
     if (report != null && mounted) Navigator.of(context).pop(report);
   }
 
+  Future<void> _logIn() async {
+    final model = context.read<ReportViewModel>();
+    if (await LoginScreen.open(context)) model.loggedInAgain();
+  }
+
   Future<void> _pickOnMap() async {
     final model = context.read<ReportViewModel>();
     final point = await Navigator.of(context).push<LatLng>(
@@ -229,12 +234,7 @@ class _ReportFormState extends State<_ReportForm> {
                   ),
                 ),
               if (model.sessionExpired)
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  ),
-                  child: const Text('Log in'),
-                ),
+                TextButton(onPressed: _logIn, child: const Text('Log in')),
               FilledButton(
                 onPressed: model.canSubmit ? _submit : null,
                 style: FilledButton.styleFrom(

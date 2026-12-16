@@ -3,10 +3,12 @@ package com.github.markusbear.trailtrack.report;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.markusbear.trailtrack.moderation.ModerationService;
 import com.github.markusbear.trailtrack.trail.Trail;
 import com.github.markusbear.trailtrack.trail.TrailDetailService;
 import com.github.markusbear.trailtrack.trail.TrailNetworkService;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
+import com.github.markusbear.trailtrack.trail.TrailSearchService;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
 import com.github.markusbear.trailtrack.user.UserRole;
@@ -55,6 +57,12 @@ class LocatedReportIntegrationTest {
     @Autowired
     private TrailDetailService trailDetailService;
 
+    @Autowired
+    private TrailSearchService trailSearchService;
+
+    @Autowired
+    private ModerationService moderationService;
+
     private long main;
     private long sharing;
     private long crossing;
@@ -82,6 +90,10 @@ class LocatedReportIntegrationTest {
     private ReportResponse report(long trailId, ConditionType type, ReportLocation location) {
         return reportService.submit(trailId, userId,
                 new SubmitReportRequest(type, Severity.HIGH, null, UUID.randomUUID(), location)).report();
+    }
+
+    private ReportResponse latestInSearch(String name) {
+        return trailSearchService.search(name, null, null, null).getFirst().latestReport();
     }
 
     @BeforeEach
@@ -136,6 +148,20 @@ class LocatedReportIntegrationTest {
         assertThat(shown.currentConditions()).extracting(ReportResponse::id).containsExactly(report.id());
         assertThat(trailDetailService.getTrailDetail(main).recentReports())
                 .extracting(ReportResponse::id).containsExactly(report.id());
+    }
+
+    @Test
+    @DisplayName("a report taken down by an administrator is gone from routes sharing its path and from search")
+    void removedReportIsGoneEverywhere() {
+        ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).hasSize(1);
+        assertThat(latestInSearch("Located Test Main").id()).isEqualTo(report.id());
+
+        moderationService.removeReport(report.id(), 999);
+
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
+        assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
+        assertThat(latestInSearch("Located Test Main")).isNull();
     }
 
     @Test

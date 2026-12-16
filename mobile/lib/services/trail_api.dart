@@ -1,12 +1,10 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
-import '../config.dart';
 import '../models/trail.dart';
 import '../models/trail_detail.dart';
 import '../models/trail_search_result.dart';
+import 'api_client.dart';
 
 /// Thrown when trails cannot be loaded from the backend.
 class TrailApiException implements Exception {
@@ -23,13 +21,11 @@ class TrailApiException implements Exception {
 
 /// Client for the backend's trail endpoints.
 class TrailApi {
-  /// @param baseUrl backend base URL, defaults to [apiBaseUrl]
+  /// @param baseUrl backend base URL, defaults to the app's own
   TrailApi({http.Client? client, String? baseUrl})
-    : _client = client ?? http.Client(),
-      _baseUrl = baseUrl ?? apiBaseUrl;
+    : _api = ApiClient(client: client, baseUrl: baseUrl);
 
-  final http.Client _client;
-  final String _baseUrl;
+  final ApiClient _api;
 
   /// Fetches every trail for display on the map.
   ///
@@ -37,20 +33,8 @@ class TrailApi {
   /// @throws TrailApiException if the backend cannot be reached or responds
   ///         with an error
   Future<List<Trail>> fetchTrails() async {
-    final http.Response response;
-    try {
-      response = await _client
-          .get(Uri.parse('$_baseUrl/api/trails'))
-          .timeout(const Duration(seconds: 15));
-    } on Exception catch (e) {
-      throw TrailApiException('Could not reach the server ($e)');
-    }
-    if (response.statusCode != 200) {
-      throw TrailApiException('Server responded with ${response.statusCode}');
-    }
-    return Trail.listFromFeatureCollection(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
+    final trails = await _get('/api/trails');
+    return Trail.listFromFeatureCollection(trails as Map<String, dynamic>);
   }
 
   /// The route of one trail, from the same data as the map. The trails are
@@ -60,12 +44,11 @@ class TrailApi {
   /// @return the trail's lines, or null if there is no such trail
   /// @throws TrailApiException if the trails cannot be fetched
   Future<List<List<LatLng>>?> fetchRoute(int id) async {
-    final trails = await (_routeCache[_baseUrl] ??= fetchTrails().catchError((
-      Object e,
-    ) {
-      _routeCache.remove(_baseUrl);
-      throw e;
-    }));
+    final trails = await (_routeCache[_api.baseUrl] ??= fetchTrails()
+        .catchError((Object e) {
+          _routeCache.remove(_api.baseUrl);
+          throw e;
+        }));
     for (final trail in trails) {
       if (trail.id == id) return trail.lines;
     }
@@ -81,23 +64,8 @@ class TrailApi {
   /// @throws TrailApiException if the backend cannot be reached, responds
   ///         with an error, or has no such trail (then [TrailApiException.notFound])
   Future<TrailDetail> fetchTrailDetail(int id) async {
-    final http.Response response;
-    try {
-      response = await _client
-          .get(Uri.parse('$_baseUrl/api/trails/$id'))
-          .timeout(const Duration(seconds: 15));
-    } on Exception catch (e) {
-      throw TrailApiException('Could not reach the server ($e)');
-    }
-    if (response.statusCode == 404) {
-      throw const TrailApiException('No such trail', notFound: true);
-    }
-    if (response.statusCode != 200) {
-      throw TrailApiException('Server responded with ${response.statusCode}');
-    }
-    return TrailDetail.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
+    final detail = await _get('/api/trails/$id');
+    return TrailDetail.fromJson(detail as Map<String, dynamic>);
   }
 
   /// Searches trails by name and, with a position, by distance. The position
@@ -114,28 +82,25 @@ class TrailApi {
     LatLng? near,
     double? radiusKm,
   }) async {
-    final uri = Uri.parse('$_baseUrl/api/trails/search').replace(
-      queryParameters: {
-        if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
-        if (near != null) ...{
-          'lat': '${near.latitude}',
-          'lon': '${near.longitude}',
-          if (radiusKm != null) 'radiusKm': '$radiusKm',
-        },
+    final results = await _get('/api/trails/search', {
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      if (near != null) ...{
+        'lat': '${near.latitude}',
+        'lon': '${near.longitude}',
+        if (radiusKm != null) 'radiusKm': '$radiusKm',
       },
-    );
-    final http.Response response;
-    try {
-      response = await _client.get(uri).timeout(const Duration(seconds: 15));
-    } on Exception catch (e) {
-      throw TrailApiException('Could not reach the server ($e)');
-    }
-    if (response.statusCode != 200) {
-      throw TrailApiException('Server responded with ${response.statusCode}');
-    }
+    });
     return [
-      for (final r in jsonDecode(response.body) as List)
+      for (final r in results as List)
         TrailSearchResult.fromJson(r as Map<String, dynamic>),
     ];
+  }
+
+  Future<Object?> _get(String path, [Map<String, String>? query]) async {
+    try {
+      return await _api.send('GET', path, query: query);
+    } on ApiException catch (e) {
+      throw TrailApiException(e.message, notFound: e.statusCode == 404);
+    }
   }
 }

@@ -14,6 +14,7 @@ class SearchScreen extends StatelessWidget {
     this.api,
     this.location,
     this.autofocus = true,
+    this.picking = false,
   });
 
   final TrailApi? api;
@@ -22,6 +23,28 @@ class SearchScreen extends StatelessWidget {
   /// Whether the search box takes focus, opening the keyboard, when shown.
   final bool autofocus;
 
+  /// Whether tapping a trail closes the screen with it, rather than opening
+  /// its page.
+  final bool picking;
+
+  /// Opens the screen to choose a trail.
+  ///
+  /// @return the trail, or null if none was chosen
+  static Future<TrailSearchResult?> pick(
+    BuildContext context, {
+    TrailApi? api,
+    LocationService? location,
+  }) => Navigator.of(context).push<TrailSearchResult>(
+    MaterialPageRoute(
+      builder: (_) => SearchScreen(
+        api: api,
+        location: location,
+        autofocus: false,
+        picking: true,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
@@ -29,23 +52,40 @@ class SearchScreen extends StatelessWidget {
         api: api ?? TrailApi(),
         location: location ?? const DeviceLocationService(),
       )..search(),
-      child: _SearchView(api: api, autofocus: autofocus),
+      child: _SearchView(api: api, autofocus: autofocus, picking: picking),
     );
   }
 }
 
 class _SearchView extends StatelessWidget {
-  const _SearchView({this.api, required this.autofocus});
+  const _SearchView({this.api, required this.autofocus, required this.picking});
 
   final TrailApi? api;
   final bool autofocus;
+  final bool picking;
+
+  void _choose(BuildContext context, TrailSearchResult result) {
+    if (picking) {
+      Navigator.of(context).pop(result);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrailDetailScreen(
+          trailId: result.id,
+          trailName: result.name,
+          api: api,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<SearchViewModel>();
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Search trails')),
+      appBar: AppBar(title: Text(picking ? 'Choose a trail' : 'Search trails')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -110,18 +150,7 @@ class _SearchView extends StatelessWidget {
               style: text.bodySmall,
             ),
             for (final result in model.results)
-              _ResultRow(
-                result: result,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TrailDetailScreen(
-                      trailId: result.id,
-                      trailName: result.name,
-                      api: api,
-                    ),
-                  ),
-                ),
-              ),
+              _ResultRow(result: result, onTap: () => _choose(context, result)),
           ],
         ],
       ),

@@ -69,9 +69,10 @@ docs/diaries/           Weekly project diaries
 docs/iteration-reports/ Reports at the end of each iteration
 docs/posters/           Posters of each release
 docs/releases/          Release notes
+scripts/                Smoke test, documentation, website and release scripts
 site/                   Project website, published with GitHub Pages
 evaluation/             Scripts and results that measure parts of the system
-.github/workflows/      Builds and publishes the website
+.github/workflows/      Checks pull requests and publishes the website
 ```
 
 ## Getting started
@@ -150,7 +151,8 @@ change to it is a numbered SQL file in
 `flyway_schema_history` table records which have run. Hibernate only checks
 that the entity classes match the schema; it never changes it.
 
-To change the schema, add the next file, for example `V2__add_walks.sql`.
+To change the schema, add a file with the next number and a short
+description, for example `V7__add_photos.sql`.
 Never edit a migration that has already run: Flyway compares checksums and
 refuses to start if one has changed.
 
@@ -217,6 +219,34 @@ cd mobile
 flutter test
 ```
 
+### Run the smoke test
+
+The smoke test checks in under a minute that the main features work together:
+
+```bash
+./scripts/smoke-test.sh
+```
+
+It starts the backend on a new, empty database, imports the trails, then
+registers users, reports a condition and organises a walk. It also runs the
+app's own API code against the backend. The database is deleted afterwards, so
+the development data is never touched. This needs `curl`, `jq`, the Flutter
+SDK, PostgreSQL running, `DB_PASSWORD` set and an internet connection.
+
+To check a running server instead, for example after deploying, give its
+address. This only reads, so nothing is created on the server:
+
+```bash
+./scripts/smoke-test.sh https://trailtrack-api-d99178422c41.herokuapp.com
+```
+
+### Checks on pull requests
+
+GitHub Actions runs the backend tests, the app's analysis and tests and the
+smoke test on every pull request and every push to `main`. The smoke test
+runs once the backend tests have passed. It imports the trails from the live
+register, so it can also fail when that service is down.
+
 ### Build the code documentation
 
 The backend is documented with Doxygen and the app with `dart doc`, since
@@ -224,7 +254,7 @@ Doxygen does not support Dart. Both are built as HTML with one command, run
 from the repository root:
 
 ```bash
-./docs/build-docs.sh
+./scripts/build-docs.sh
 ```
 
 | Part | Output |
@@ -243,7 +273,7 @@ GitHub release into `build/release`: the code at the tag as a zip, the code
 documentation, and a debug APK of the app.
 
 ```bash
-./docs/package-release.sh v0.1
+./scripts/package-release.sh v0.1
 ```
 
 The working tree must be clean and checked out at the tag.
@@ -255,7 +285,7 @@ workflow on every push to `main` and every release. To build it locally into
 `_site`:
 
 ```bash
-./docs/build-site.sh
+./scripts/build-site.sh
 ```
 
 This also builds the code documentation, copies in the posters, and downloads each release's `*-screencast-site.mp4` attachment, so it
@@ -300,6 +330,8 @@ Commit the changes, then push the `backend/` folder to Heroku:
 git subtree push --prefix backend heroku main
 ```
 
+Then check the server with the [smoke test](#run-the-smoke-test).
+
 Heroku builds the jar (without running the tests, which need a local
 database) and restarts the app. Follow the logs with
 `heroku logs --tail -a trailtrack-api`.
@@ -324,7 +356,7 @@ Release builds are signed with an upload key kept outside the repository. To
 create it once (on macOS), with your own name and location:
 
 ```bash
-./docs/create-signing-key.sh "CN=<name>, L=<town>, ST=<county>, C=IE"
+./scripts/create-signing-key.sh "CN=<name>, L=<town>, ST=<county>, C=IE"
 ```
 
 This writes `~/trailtrack-upload-keystore.jks` and stores its random password
@@ -335,7 +367,7 @@ Then build release APKs, one per CPU architecture, that use the hosted
 backend:
 
 ```bash
-./docs/build-release-apk.sh https://trailtrack-api-d99178422c41.herokuapp.com
+./scripts/build-release-apk.sh https://trailtrack-api-d99178422c41.herokuapp.com
 ```
 
 The APKs are written to `mobile/build/app/outputs/flutter-apk/`; most phones
@@ -353,11 +385,36 @@ the debug key.
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=` | No      | Finds trails by name and/or within a radius of a position (nearest first), with each trail's latest condition |
 | GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired (including located reports from other routes on the same stretch of path) and the routes it shares path with |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
+| GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
+| GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled or removed ones and those from the last 30 days |
+| POST | `/api/walks` | Yes     | Organises a walk on a trail, at most a year ahead; the organiser is going. Sending the same `clientRef` again returns the stored walk |
+| GET | `/api/walks/{id}` | No      | Returns a walk with how many are going and interested, plus the meeting point and the caller's own RSVP if logged in; never the attendee list |
+| PUT | `/api/walks/{id}/rsvp` | Yes     | Says the user is `GOING` or `INTERESTED`; 409 if the walk is full, cancelled or has started |
+| DELETE | `/api/walks/{id}/rsvp` | Yes     | Cancels the user's answer; organisers cannot leave their own walk |
+| GET | `/api/walks/{id}/attendees` | Yes     | Lists who is going or interested; only for the organiser and people who are going; 409 if the walk was removed |
+| POST | `/api/walks/{id}/cancel` | Yes     | Cancels the walk; only for its organiser |
 | POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
 | POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |
+| DELETE | `/api/admin/walks/{id}` | Admin   | Takes down a walk: nobody can join it and its title, description, meeting point, organiser and attendees are hidden |
+| DELETE | `/api/admin/reports/{id}` | Admin  | Takes down a condition report, so it no longer counts towards any trail's conditions |
 
 Endpoints that need a login expect the token from register or login in an
 `Authorization: Bearer <token>` header. Tokens expire after 7 days.
+
+Some requests are limited. Over the limit the answer is 429 with a message and
+a `Retry-After` header in seconds.
+
+| Action | Limit | Counted by |
+|--------|-------|------------|
+| Registering | 20 an hour | Network address |
+| Logging in | 30 in 15 minutes | Network address |
+| Reporting a condition | 15 an hour | User |
+| Organising a walk | 10 an hour | User |
+| Answering or leaving walks | 30 an hour | User |
+
+The limits are the `trailtrack.rate-limit` settings in
+`application.properties`. The counts are kept in memory, so they start again
+when the backend restarts and each server has its own.
 
 ## Design
 

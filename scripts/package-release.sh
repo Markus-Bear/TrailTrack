@@ -4,7 +4,7 @@
 #   TrailTrack-<tag>-docs.zip     the backend and app code documentation
 #   TrailTrack-<tag>-debug.apk    the app, connecting to a backend on the
 #                                 computer running the Android emulator
-# Usage: ./docs/package-release.sh v0.1
+# Usage: ./scripts/package-release.sh v0.1
 
 set -euo pipefail
 
@@ -34,7 +34,7 @@ echo "Source zip"
 git -C "$root" archive --format=zip --prefix="$name/" -o "$out/$name-source.zip" "$tag"
 
 echo "Code documentation"
-"$root/docs/build-docs.sh" > /dev/null
+"$root/scripts/build-docs.sh" > /dev/null
 staging="$out/$name-docs"
 mkdir -p "$staging"
 cp -R "$root/backend/build/docs/doxygen/html" "$staging/backend"
