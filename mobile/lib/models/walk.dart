@@ -42,7 +42,7 @@ enum RsvpStatus {
   }
 }
 
-/// One walk in a list of walks.
+/// A community walk, as shown in a list of walks.
 class WalkSummary {
   const WalkSummary({
     required this.id,
@@ -79,42 +79,118 @@ class WalkSummary {
   final double? distanceKm;
   final WalkStatus status;
 
-  /// The user's own answer, only known in the list of their own walks.
+  /// The user's own answer, not known in the list of upcoming walks.
   final RsvpStatus? myRsvp;
 
-  /// Whether the user organised it, only known in the list of their own walks.
+  /// Whether the user organised it, not known in the list of upcoming walks.
   final bool organisedByMe;
+
+  /// Whether it was cancelled or removed.
+  bool get isOff =>
+      status == WalkStatus.cancelled || status == WalkStatus.removed;
+
+  /// Why the walk can no longer be joined, or null if it still can.
+  ///
+  /// @param now the current time
+  String? closedReason(DateTime now) => switch (status) {
+    WalkStatus.cancelled => 'Cancelled by the organiser',
+    WalkStatus.removed => 'Removed by an administrator',
+    _ when !scheduledAt.isAfter(now) => 'Already started',
+    _ => null,
+  };
 
   /// e.g. "8 going | 4 places left | 1.2 km away".
   String get summary => [
     '$going going',
-    if (placesLeft != null)
-      switch (placesLeft!) {
-        0 => 'full',
-        1 => '1 place left',
-        final n => '$n places left',
-      },
+    ?_places,
     if (distanceKm != null) '${distanceKm!.toStringAsFixed(1)} km away',
   ].join(' | ');
+
+  String? get _places => switch (placesLeft) {
+    _ when isOff => null,
+    null => null,
+    0 => 'full',
+    1 => '1 place left',
+    final n => '$n places left',
+  };
 
   /// Parses one walk from `GET /api/walks` or `GET /api/walks/mine`.
   ///
   /// @param json the walk
-  /// @return the walk
-  factory WalkSummary.fromJson(Map<String, dynamic> json) => WalkSummary(
-    id: (json['id'] as num).toInt(),
-    trailId: (json['trailId'] as num).toInt(),
-    trailName: (json['trailName'] as String).trim(),
-    title: json['title'] as String,
-    scheduledAt: DateTime.parse(json['scheduledAt'] as String).toLocal(),
-    organiserName: json['organiserName'] as String,
-    going: (json['going'] as num).toInt(),
-    placesLeft: (json['placesLeft'] as num?)?.toInt(),
-    distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-    status: WalkStatus.parse(json['status'] as String?),
-    myRsvp: RsvpStatus.parse(json['myRsvp'] as String?),
-    organisedByMe: json['organisedByMe'] as bool? ?? false,
-  );
+  WalkSummary.fromJson(Map<String, dynamic> json)
+    : id = (json['id'] as num).toInt(),
+      trailId = (json['trailId'] as num).toInt(),
+      trailName = (json['trailName'] as String).trim(),
+      title = json['title'] as String,
+      scheduledAt = DateTime.parse(json['scheduledAt'] as String).toLocal(),
+      organiserName = json['organiserName'] as String,
+      going = (json['going'] as num).toInt(),
+      placesLeft = (json['placesLeft'] as num?)?.toInt(),
+      distanceKm = (json['distanceKm'] as num?)?.toDouble(),
+      status = WalkStatus.parse(json['status'] as String?),
+      myRsvp = RsvpStatus.parse(json['myRsvp'] as String?),
+      organisedByMe = json['organisedByMe'] as bool? ?? false;
+}
+
+/// Everything about one walk, except who is coming.
+class WalkDetail extends WalkSummary {
+  /// Parses the answer of `GET /api/walks/{id}`.
+  ///
+  /// @param json the walk
+  WalkDetail.fromJson(super.json)
+    : description = json['description'] as String?,
+      meetingPoint = json['meetingPoint'] as String?,
+      interested = (json['interested'] as num).toInt(),
+      super.fromJson();
+
+  final String? description;
+
+  /// Where to meet, or null if it was not given or the user is a guest.
+  final String? meetingPoint;
+
+  /// How many people are interested.
+  final int interested;
+
+  /// Whether nobody else can go.
+  bool get isFull => placesLeft == 0;
+
+  /// Whether the user may see who is coming.
+  bool get showsAttendees =>
+      status != WalkStatus.removed &&
+      (organisedByMe || myRsvp == RsvpStatus.going);
+
+  /// Whether the user has a place that somebody else could take if they gave
+  /// it up.
+  bool get holdsLimitedPlace =>
+      myRsvp == RsvpStatus.going && placesLeft != null;
+
+  /// e.g. "8 going | 3 interested | 4 places left".
+  @override
+  String get summary =>
+      ['$going going', '$interested interested', ?_places].join(' | ');
+}
+
+/// Someone who is going on a walk or interested in it.
+class Attendee {
+  const Attendee({
+    required this.name,
+    required this.status,
+    this.organiser = false,
+  });
+
+  /// Parses one person from `GET /api/walks/{id}/attendees`.
+  ///
+  /// @param json the person
+  Attendee.fromJson(Map<String, dynamic> json)
+    : name = json['displayName'] as String,
+      status = RsvpStatus.parse(json['status'] as String?),
+      organiser = json['organiser'] as bool;
+
+  final String name;
+  final RsvpStatus? status;
+
+  /// Whether they organised the walk.
+  final bool organiser;
 }
 
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

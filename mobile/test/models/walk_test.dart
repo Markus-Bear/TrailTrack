@@ -54,6 +54,58 @@ void main() {
     );
   });
 
+  test('a walk that is off does not say how many places are left', () {
+    expect(
+      WalkSummary.fromJson({..._json, 'status': 'CANCELLED'}).summary,
+      '3 going | 1.2 km away',
+    );
+  });
+
+  test('a walk opened on its own has its text and number interested', () {
+    final walk = WalkDetail.fromJson({
+      ..._json,
+      'distanceKm': null,
+      'description': 'An easy loop',
+      'meetingPoint': 'The car park',
+      'interested': 2,
+      'myRsvp': 'GOING',
+    });
+
+    expect(walk.title, 'Saturday waterfall walk');
+    expect(walk.description, 'An easy loop');
+    expect(walk.meetingPoint, 'The car park');
+    expect(walk.summary, '3 going | 2 interested | 1 place left');
+    expect(walk.isFull, isFalse);
+  });
+
+  test('only the organiser and people going see who is coming', () {
+    WalkDetail walk(Map<String, Object> mine) =>
+        WalkDetail.fromJson({..._json, 'interested': 0, ...mine});
+
+    expect(walk({}).showsAttendees, isFalse);
+    expect(walk({'myRsvp': 'INTERESTED'}).showsAttendees, isFalse);
+    expect(walk({'myRsvp': 'GOING'}).showsAttendees, isTrue);
+    expect(walk({'organisedByMe': true}).showsAttendees, isTrue);
+    expect(
+      walk({'organisedByMe': true, 'status': 'REMOVED'}).showsAttendees,
+      isFalse,
+    );
+  });
+
+  test('a walk that cannot be joined says why', () {
+    final before = DateTime.utc(2027, 7, 1);
+    WalkSummary walk(String status) =>
+        WalkSummary.fromJson({..._json, 'status': status});
+
+    expect(walk('SCHEDULED').closedReason(before), isNull);
+    expect(
+      walk('SCHEDULED').closedReason(DateTime.utc(2027, 7, 3, 9)),
+      'Already started',
+    );
+    expect(walk('CANCELLED').closedReason(before), contains('Cancelled'));
+    expect(walk('REMOVED').closedReason(before), contains('Removed'));
+  });
+
   test('walkTime gives the day, date and time, with the year if needed', () {
     final now = DateTime(2026, 12, 16);
     expect(walkTime(DateTime(2026, 12, 20, 9, 5), now), 'Sun 20 Dec, 09:05');

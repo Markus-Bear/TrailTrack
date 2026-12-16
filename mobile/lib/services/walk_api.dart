@@ -47,6 +47,66 @@ class WalkApi {
   Future<List<WalkSummary>> fetchMine(String token) async =>
       _list(await _api.send('GET', '/api/walks/mine', token: token));
 
+  /// @param id the walk's id
+  /// @param token the user's login token, or null for a guest, who is not
+  ///        told the meeting point
+  /// @return the walk
+  Future<WalkDetail> fetchWalk(int id, {String? token}) async =>
+      _detail(await _api.send('GET', '/api/walks/$id', token: token));
+
+  /// Says whether the user is going or interested, replacing any earlier
+  /// answer. Sending the same answer twice does no harm.
+  ///
+  /// @param id the walk's id
+  /// @param status the answer
+  /// @param token the user's login token
+  /// @return the updated walk
+  Future<WalkDetail> respond(int id, RsvpStatus status, String token) async =>
+      _detail(
+        await _api.send(
+          'PUT',
+          '/api/walks/$id/rsvp',
+          token: token,
+          body: {'status': status.apiName},
+        ),
+      );
+
+  /// Takes back the user's answer. The organiser cannot leave.
+  ///
+  /// @param id the walk's id
+  /// @param token the user's login token
+  /// @return the updated walk
+  Future<WalkDetail> leave(int id, String token) async =>
+      _detail(await _api.send('DELETE', '/api/walks/$id/rsvp', token: token));
+
+  /// Cancels the walk, which only its organiser can do.
+  ///
+  /// @param id the walk's id
+  /// @param token the user's login token
+  /// @return the cancelled walk
+  Future<WalkDetail> cancel(int id, String token) async =>
+      _detail(await _api.send('POST', '/api/walks/$id/cancel', token: token));
+
+  /// Who is coming, which only the organiser and people going can see.
+  ///
+  /// @param id the walk's id
+  /// @param token the user's login token
+  /// @return the people going, then the people interested
+  Future<List<Attendee>> fetchAttendees(int id, String token) async {
+    final people = await _api.send(
+      'GET',
+      '/api/walks/$id/attendees',
+      token: token,
+    );
+    return [
+      for (final person in people as List)
+        Attendee.fromJson(person as Map<String, dynamic>),
+    ];
+  }
+
+  static WalkDetail _detail(Object? walk) =>
+      WalkDetail.fromJson(walk as Map<String, dynamic>);
+
   static List<WalkSummary> _list(Object? walks) => [
     for (final walk in walks as List)
       WalkSummary.fromJson(walk as Map<String, dynamic>),
