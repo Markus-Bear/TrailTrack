@@ -244,8 +244,8 @@ address. This only reads, so nothing is created on the server:
 
 GitHub Actions runs the backend tests, the app's analysis and tests and the
 smoke test on every pull request and every push to `main`. The smoke test
-imports the trails from the live register, so it can also fail when that
-service is down.
+runs once the backend tests have passed. It imports the trails from the live
+register, so it can also fail when that service is down.
 
 ### Build the code documentation
 

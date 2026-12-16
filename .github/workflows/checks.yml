@@ -46,7 +46,19 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+
+      # After a change to the build files the closest older cache is used, so
+      # only what is new is downloaded. Maven Central refuses clients that
+      # download too much at once.
+      - &gradle_cache
+        name: Keep downloaded libraries
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('backend/*.gradle', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
 
       - name: Run the tests
         working-directory: backend
@@ -81,9 +93,11 @@ jobs:
         run: flutter test
 
   # Imports the trails from the live register, so it can also fail when that
-  # service is down.
+  # service is down. It waits for the backend tests, so that only one job
+  # downloads the libraries when there is no cache yet.
   smoke:
     name: Smoke test
+    needs: backend
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -95,7 +109,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+
+      - *gradle_cache
 
       - uses: subosito/flutter-action@v2
         with:
