@@ -14,12 +14,11 @@ const _json = {
 };
 
 void main() {
-  test('a walk from the browse list is parsed, with its time made local', () {
+  test('a walk from the browse list is parsed', () {
     final walk = WalkSummary.fromJson(_json);
 
     expect(walk.trailName, 'Glenbarrow - Waterfall Loop');
-    expect(walk.scheduledAt.isUtc, isFalse);
-    expect(walk.scheduledAt.toUtc(), DateTime.utc(2027, 7, 3, 9));
+    expect(walk.scheduledAt, DateTime.utc(2027, 7, 3, 9));
     expect(walk.summary, '3 going | 1 place left | 1.2 km away');
     expect(walk.status, WalkStatus.scheduled);
     expect(walk.myRsvp, isNull);
@@ -106,12 +105,18 @@ void main() {
     expect(walk('REMOVED').closedReason(before), contains('Removed'));
   });
 
-  test('walkTime gives the day, date and time, with the year if needed', () {
-    final now = DateTime(2026, 12, 16);
-    expect(walkTime(DateTime(2026, 12, 20, 9, 5), now), 'Sun 20 Dec, 09:05');
-    expect(
-      walkTime(DateTime(2027, 1, 3, 18, 30), now),
-      'Sun 3 Jan 2027, 18:30',
-    );
-  });
+  test(
+    'walkTime gives the Irish day, date and time, with the year if needed',
+    () {
+      final now = DateTime.utc(2026, 12, 16);
+      expect(
+        walkTime(DateTime.utc(2026, 12, 20, 9, 5), now),
+        'Sun 20 Dec, 09:05',
+      );
+      expect(
+        walkTime(DateTime.utc(2027, 7, 3, 23, 30), now),
+        'Sun 4 Jul 2027, 00:30',
+      );
+    },
+  );
 }

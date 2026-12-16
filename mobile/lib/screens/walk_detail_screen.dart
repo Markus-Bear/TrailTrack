@@ -96,7 +96,7 @@ class _WalkDetailView extends StatelessWidget {
         action: 'View trail',
         onAction: () => _openTrail(context, walk),
       ),
-      _Fact(label: 'When', value: walkTime(walk.scheduledAt, now)),
+      _Fact(label: 'When (Irish time)', value: walkTime(walk.scheduledAt, now)),
       if (walk.status != WalkStatus.removed)
         model.seenAsGuest
             ? _Fact(

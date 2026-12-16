@@ -1,3 +1,5 @@
+import 'irish_time.dart';
+
 /// Where a community walk stands, matching the backend's WalkStatus.
 enum WalkStatus {
   scheduled('SCHEDULED'),
@@ -64,7 +66,7 @@ class WalkSummary {
   final String trailName;
   final String title;
 
-  /// When it starts, in the phone's time zone.
+  /// When it starts. See [walkTime] for showing it.
   final DateTime scheduledAt;
   final String organiserName;
 
@@ -122,7 +124,7 @@ class WalkSummary {
       trailId = (json['trailId'] as num).toInt(),
       trailName = (json['trailName'] as String).trim(),
       title = json['title'] as String,
-      scheduledAt = DateTime.parse(json['scheduledAt'] as String).toLocal(),
+      scheduledAt = DateTime.parse(json['scheduledAt'] as String),
       organiserName = json['organiserName'] as String,
       going = (json['going'] as num).toInt(),
       placesLeft = (json['placesLeft'] as num?)?.toInt(),
@@ -199,16 +201,24 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// A walk's date and time, e.g. "Sun 3 Jan, 10:00". The year is added when it
-/// is not the current one.
+/// A walk's date and time in Ireland, e.g. "Sun 3 Jan, 10:00".
 ///
-/// @param time when the walk starts, in the phone's time zone
+/// @param time when the walk starts
 /// @param now the current time
 String walkTime(DateTime time, DateTime now) {
-  final year = time.year == now.year ? '' : ' ${time.year}';
-  final clock =
-      '${time.hour.toString().padLeft(2, '0')}:'
-      '${time.minute.toString().padLeft(2, '0')}';
-  return '${_days[time.weekday - 1]} ${time.day} ${_months[time.month - 1]}'
-      '$year, $clock';
+  final clock = irishClock(time);
+  return '${dateText(clock, irishClock(now))}, ${clockText(clock)}';
 }
+
+/// A date, e.g. "Sun 3 Jan". The year is added when it is not the one of
+/// [today].
+String dateText(DateTime date, DateTime today) {
+  final year = date.year == today.year ? '' : ' ${date.year}';
+  return '${_days[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}'
+      '$year';
+}
+
+/// A time of day, e.g. "09:05".
+String clockText(DateTime time) =>
+    '${time.hour.toString().padLeft(2, '0')}:'
+    '${time.minute.toString().padLeft(2, '0')}';
