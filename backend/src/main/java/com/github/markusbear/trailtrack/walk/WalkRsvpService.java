@@ -93,23 +93,24 @@ public class WalkRsvpService {
     }
 
     /**
-     * Who is going or interested. Only the organiser and people on the list
-     * can see it.
+     * Who is going or interested. Only the organiser and people who are
+     * going can see it.
      *
      * @param walkId the walk
      * @param userId the logged-in user, from their token
      * @return the people going, then the people interested, each in the
      *         order they joined
      * @throws WalkNotFoundException if there is no such walk
-     * @throws ErrorResponseException 403 if the user is not on the list
+     * @throws ErrorResponseException 403 if the user is not going
      */
     @Transactional(readOnly = true)
     public List<AttendeeResponse> attendees(long walkId, long userId) {
         WalkEvent walk = walkRepository.findById(walkId).orElseThrow(() -> new WalkNotFoundException(walkId));
         List<WalkAttendee> attendees = attendeeRepository.findComing(walkId);
-        boolean onTheList = attendees.stream().anyMatch(rsvp -> rsvp.getUser().getId() == userId);
-        if (!onTheList && !isOrganiser(walk, userId)) {
-            throw error(HttpStatus.FORBIDDEN, "Only people coming on this walk can see who else is");
+        boolean going = attendees.stream()
+                .anyMatch(rsvp -> rsvp.getStatus() == RsvpStatus.GOING && rsvp.getUser().getId() == userId);
+        if (!going && !isOrganiser(walk, userId)) {
+            throw error(HttpStatus.FORBIDDEN, "Only people going on this walk can see who else is");
         }
         return attendees.stream()
                 .sorted(Comparator.comparing(WalkAttendee::getStatus).thenComparing(WalkAttendee::getJoinedAt))

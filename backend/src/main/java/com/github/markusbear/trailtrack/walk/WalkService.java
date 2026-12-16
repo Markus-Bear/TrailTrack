@@ -72,7 +72,8 @@ public class WalkService {
     /**
      * @param walkId the walk
      * @param callerId the logged-in user, or null for a guest
-     * @return the walk, with the caller's own RSVP if they have one
+     * @return the walk, with the caller's own RSVP if they have one; guests
+     *         are not told the meeting point
      * @throws WalkNotFoundException if there is no such walk
      */
     @Transactional(readOnly = true)
@@ -90,9 +91,10 @@ public class WalkService {
                 : attendeeRepository.findByWalkIdAndUserId(walk.getId(), callerId)
                         .map(WalkAttendee::getStatus).orElse(null);
         return new WalkResponse(walk.getId(), walk.getTrail().getId(), walk.getTrail().getName().trim(),
-                walk.getTitle(), walk.getDescription(), walk.getScheduledAt(), walk.getMeetingPoint(),
-                walk.getMaxAttendees(), walk.getStatus(), walk.getOrganiser().getDisplayName(), going,
-                interested, placesLeft, myRsvp, walk.getOrganiser().getId().equals(callerId));
+                walk.getTitle(), walk.getDescription(), walk.getScheduledAt(),
+                callerId == null ? null : walk.getMeetingPoint(), walk.getMaxAttendees(), walk.getStatus(),
+                walk.getOrganiser().getDisplayName(), going, interested, placesLeft, myRsvp,
+                walk.getOrganiser().getId().equals(callerId));
     }
 
     private static String blankToNull(String text) {

@@ -100,13 +100,16 @@ class WalkRsvpIntegrationTest {
     }
 
     @Test
-    @DisplayName("only the organiser and people coming can see the attendee list")
+    @DisplayName("only the organiser and people going can see the attendee list, not those only interested")
     void attendeeListIsPrivate() {
         assertThat(mvc.get().uri("/api/walks/{id}/attendees", walkId).exchange()).hasStatus(401);
         assertThat(attendees(tom)).hasStatus(403);
         assertThat(attendees(organiser)).hasStatusOk();
 
         respond(tom, "INTERESTED");
+        assertThat(attendees(tom)).hasStatus(403);
+
+        respond(tom, "GOING");
         assertThat(attendees(tom)).bodyJson().extractingPath("$[*].displayName")
                 .asArray().containsExactly("Mary", "Tom");
 

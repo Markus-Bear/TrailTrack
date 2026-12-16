@@ -45,13 +45,16 @@ class WalkFlowIntegrationTest {
         trail.setName("Walk Test Loop");
         trailId = trailRepository.save(trail).getId();
 
+        token = register("Walk Organiser", "walk-flow-test@example.com");
+    }
+
+    private String register(String name, String email) throws Exception {
         MvcTestResult registered = mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"displayName": "Walk Organiser", "email": "walk-flow-test@example.com",
-                         "password": "correct horse"}
-                        """)
+                        {"displayName": "%s", "email": "%s", "password": "correct horse"}
+                        """.formatted(name, email))
                 .exchange();
-        token = JsonPath.read(registered.getResponse().getContentAsString(), "$.accessToken");
+        return JsonPath.read(registered.getResponse().getContentAsString(), "$.accessToken");
     }
 
     private MvcTestResult create(long trail) {
@@ -85,6 +88,24 @@ class WalkFlowIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
         assertThat(asOrganiser).bodyJson().extractingPath("$.myRsvp").isEqualTo("GOING");
         assertThat(asOrganiser).bodyJson().extractingPath("$.organisedByMe").isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("the meeting point is shown to anyone logged in, but not to guests")
+    void meetingPointNeedsLogin() throws Exception {
+        MvcTestResult created = create(trailId);
+        assertThat(created).bodyJson().extractingPath("$.meetingPoint").isEqualTo("The car park");
+        int id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        var asGuest = mvc.get().uri("/api/walks/{id}", id).exchange();
+        assertThat(asGuest).hasStatusOk();
+        assertThat(asGuest).bodyJson().extractingPath("$.meetingPoint").isNull();
+
+        var asSomeoneNotJoined = mvc.get().uri("/api/walks/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + register("Walk Reader", "walk-flow-reader@example.com"))
+                .exchange();
+        assertThat(asSomeoneNotJoined).bodyJson().extractingPath("$.myRsvp").isNull();
+        assertThat(asSomeoneNotJoined).bodyJson().extractingPath("$.meetingPoint").isEqualTo("The car park");
     }
 
     @Test

@@ -69,7 +69,7 @@ public class WalkController {
     /**
      * @param id the walk's id
      * @param token the caller's token, or null for a guest
-     * @return the walk, with the caller's own RSVP if logged in
+     * @return the walk, with the caller's own RSVP and the meeting point if logged in
      */
     @GetMapping("/{id}")
     public WalkResponse get(@PathVariable long id, @AuthenticationPrincipal Jwt token) {
@@ -103,7 +103,7 @@ public class WalkController {
     }
 
     /**
-     * Who is coming, only for the organiser and people coming themselves.
+     * Who is going or interested, only for the organiser and people who are going.
      *
      * @param id the walk's id
      * @param token the logged-in user's token

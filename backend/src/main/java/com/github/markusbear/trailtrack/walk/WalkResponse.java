@@ -12,7 +12,7 @@ import java.time.Instant;
  * @param title the walk's name
  * @param description more about the walk, or null
  * @param scheduledAt when it starts
- * @param meetingPoint where to meet, or null
+ * @param meetingPoint where to meet, or null if not given or the caller is not logged in
  * @param maxAttendees the most people who can go, or null for no limit
  * @param status SCHEDULED, CANCELLED or COMPLETED
  * @param organiserName the organiser's display name
