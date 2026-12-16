@@ -6,9 +6,18 @@ import '../widgets/auth_form.dart';
 import 'register_screen.dart';
 
 /// Log in with an email and password. Never forced: "Continue as guest"
-/// goes back to the map.
+/// goes back. Logging in also goes back to the screen it was opened from, so
+/// nothing filled in there is lost.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  /// Opens the login screen.
+  ///
+  /// @return whether the user logged in or created an account
+  static Future<bool> open(BuildContext context) async =>
+      await Navigator.of(context)
+          .push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen())) ??
+      false;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,7 +49,13 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthViewModel>();
     final ok = await auth.login(email: _email.text, password: _password.text);
-    if (ok && mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    if (ok && mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _createAccount() async {
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const RegisterScreen()));
+    if (created == true && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -67,9 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
           if (auth.error != null && auth.fieldErrors.isEmpty)
             FormError(auth.error!),
           TextButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+            onPressed: _createAccount,
             child: const Text('Create an account'),
           ),
           TextButton(

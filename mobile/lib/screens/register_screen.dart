@@ -45,7 +45,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: _email.text,
       password: _password.text,
     );
-    if (ok && mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   @override

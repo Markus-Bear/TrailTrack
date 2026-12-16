@@ -223,30 +223,49 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
   });
 
-  testWidgets('an expired login offers to log in again', (tester) async {
-    await _open(
-      tester,
-      FakeReportApi(
-        errors: [
-          const ReportApiException(
-            'Your login has expired. Please log in again.',
-            sessionExpired: true,
-          ),
-        ],
-      ),
+  testWidgets('after an expired login the user logs in again and sends the '
+      'report they filled in', (tester) async {
+    final api = FakeReportApi(
+      errors: [
+        const ReportApiException(
+          'Your login has expired. Please log in again.',
+          sessionExpired: true,
+        ),
+      ],
     );
+    final results = await _open(tester, api);
 
-    await tester.tap(find.text('Mud'));
+    await tester.tap(find.text('Flooding'));
     await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Stepping stones covered');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
-
     expect(
       find.text('Your login has expired. Please log in again.'),
       findsOneWidget,
     );
+
     await tester.tap(find.widgetWithText(TextButton, 'Log in'));
     await tester.pumpAndSettle();
-    expect(find.text('Continue as guest'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'hiker@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'correct horse',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stepping stones covered'), findsOneWidget);
+    expect(find.textContaining('login has expired'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Log in'), findsNothing);
+
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(results.single?.conditionType, ConditionType.flooding);
+    expect(api.sent.last['note'], 'Stepping stones covered');
+    expect(api.sent.last['clientRef'], api.sent.first['clientRef']);
   });
 }

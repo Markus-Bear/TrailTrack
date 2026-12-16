@@ -55,7 +55,7 @@ void main() {
     expect(api.calls, isEmpty);
   });
 
-  testWidgets('logging in returns to the home screen, signed in', (
+  testWidgets('logging in returns to the previous screen, signed in', (
     tester,
   ) async {
     final auth = AuthViewModel(
@@ -139,7 +139,7 @@ void main() {
     );
   });
 
-  testWidgets('creating an account returns to the home screen, signed in', (
+  testWidgets('creating an account returns to the previous screen, signed in', (
     tester,
   ) async {
     final auth = AuthViewModel(
@@ -156,5 +156,27 @@ void main() {
 
     expect(auth.isLoggedIn, isTrue);
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('creating an account from the login screen closes both', (
+    tester,
+  ) async {
+    final auth = AuthViewModel(
+      api: FakeAuthApi(),
+      store: InMemorySessionStore(),
+    );
+    await _open(tester, const LoginScreen(), auth);
+
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Display name'), 'Markus');
+    await tester.enterText(_field('Email'), 'hiker@example.com');
+    await tester.enterText(_field('Password'), 'correct horse');
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isLoggedIn, isTrue);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsNothing);
   });
 }

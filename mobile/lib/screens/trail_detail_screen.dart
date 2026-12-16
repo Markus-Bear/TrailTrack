@@ -121,11 +121,12 @@ class _TrailDetailView extends StatelessWidget {
 
   Future<void> _reportCondition(BuildContext context) async {
     if (!context.read<AuthViewModel>().isLoggedIn) {
-      await showModalBottomSheet<void>(
+      final wantsToLogIn = await showModalBottomSheet<bool>(
         context: context,
         builder: (sheet) => const _LogInToReport(),
       );
-      return;
+      if (wantsToLogIn != true || !context.mounted) return;
+      if (!await LoginScreen.open(context) || !context.mounted) return;
     }
     final model = context.read<TrailDetailViewModel>();
     final messenger = ScaffoldMessenger.of(context);
@@ -334,7 +335,7 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-/// Shown instead of the report form to guests.
+/// Asks a guest to log in before reporting. Closes with true if they want to.
 class _LogInToReport extends StatelessWidget {
   const _LogInToReport();
 
@@ -357,13 +358,7 @@ class _LogInToReport extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                navigator.push(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
+              onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Log in'),
             ),
             TextButton(
