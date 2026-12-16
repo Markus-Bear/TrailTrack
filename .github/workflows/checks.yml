@@ -1,0 +1,109 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# These values only protect the databases made for a run, which are deleted
+# with it.
+env:
+  SPRING_DATASOURCE_USERNAME: trailtrack
+  DB_PASSWORD: checks-only
+  JWT_SECRET: checks-only-key-of-at-least-32-bytes
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres: &postgres
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_DB: trailtrack
+          POSTGRES_USER: trailtrack
+          POSTGRES_PASSWORD: checks-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U trailtrack -d trailtrack"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Run the tests
+        working-directory: backend
+        run: ./gradlew test
+
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+
+  app:
+    name: App tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - name: Analyse the code
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Run the tests
+        working-directory: mobile
+        run: flutter test
+
+  # Imports the trails from the live register, so it can also fail when that
+  # service is down.
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres: *postgres
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - name: Run the smoke test
+        run: ./scripts/smoke-test.sh
+        env:
+          PGUSER: trailtrack

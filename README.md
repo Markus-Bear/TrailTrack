@@ -72,7 +72,7 @@ docs/releases/          Release notes
 scripts/                Smoke test, documentation, website and release scripts
 site/                   Project website, published with GitHub Pages
 evaluation/             Scripts and results that measure parts of the system
-.github/workflows/      Builds and publishes the website
+.github/workflows/      Checks pull requests and publishes the website
 ```
 
 ## Getting started
@@ -238,6 +238,13 @@ address. This only reads, so nothing is created on the server:
 ```bash
 ./scripts/smoke-test.sh https://trailtrack-api-d99178422c41.herokuapp.com
 ```
+
+### Checks on pull requests
+
+GitHub Actions runs the backend tests, the app's analysis and tests and the
+smoke test on every pull request and every push to `main`. The smoke test
+imports the trails from the live register, so it can also fail when that
+service is down.
 
 ### Build the code documentation
 
