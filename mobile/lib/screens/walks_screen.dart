@@ -5,7 +5,10 @@ import '../models/walk.dart';
 import '../services/location_service.dart';
 import '../services/trail_api.dart';
 import '../services/walk_api.dart';
+import '../view_models/auth_view_model.dart';
 import '../view_models/walks_view_model.dart';
+import '../widgets/log_in_sheet.dart';
+import 'create_walk_screen.dart';
 import 'login_screen.dart';
 import 'walk_detail_screen.dart';
 
@@ -16,7 +19,8 @@ class WalksScreen extends StatelessWidget {
 
   final WalkApi? api;
 
-  /// Loads the trail's page when it is opened from a walk.
+  /// Loads the trail's page when it is opened from a walk and finds trails to
+  /// walk on.
   final TrailApi? trailApi;
   final LocationService? location;
 
@@ -28,27 +32,50 @@ class WalksScreen extends StatelessWidget {
         auth: context.read(),
         location: location ?? const DeviceLocationService(),
       )..load(),
-      child: _WalksView(api: api, trailApi: trailApi),
+      child: _WalksView(api: api, trailApi: trailApi, location: location),
     );
   }
 }
 
 class _WalksView extends StatelessWidget {
-  const _WalksView({this.api, this.trailApi});
+  const _WalksView({this.api, this.trailApi, this.location});
 
   final WalkApi? api;
   final TrailApi? trailApi;
+  final LocationService? location;
 
   /// Opens a walk, then refreshes the list, as the walk may have changed.
-  Future<void> _open(BuildContext context, WalkSummary walk) async {
+  Future<void> _open(BuildContext context, int walkId) async {
     final model = context.read<WalksViewModel>();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
-            WalkDetailScreen(walkId: walk.id, api: api, trailApi: trailApi),
+            WalkDetailScreen(walkId: walkId, api: api, trailApi: trailApi),
       ),
     );
     await model.load();
+  }
+
+  /// Opens the form for a new walk, after logging in if the user is a guest,
+  /// then the walk's page once it is created.
+  Future<void> _create(BuildContext context) async {
+    if (!context.read<AuthViewModel>().isLoggedIn) {
+      final loggedIn = await LogInSheet.show(
+        context,
+        title: 'Log in to organise a walk',
+        message:
+            'People need to know who is organising a walk. You can still '
+            'browse every walk without an account.',
+      );
+      if (!loggedIn || !context.mounted) return;
+    }
+    final walk = await Navigator.of(context).push<WalkDetail>(
+      MaterialPageRoute(
+        builder: (_) =>
+            CreateWalkScreen(api: api, trailApi: trailApi, location: location),
+      ),
+    );
+    if (walk != null && context.mounted) await _open(context, walk.id);
   }
 
   @override
@@ -57,12 +84,19 @@ class _WalksView extends StatelessWidget {
     final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(title: const Text('Community walks')),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
+        onPressed: () => _create(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Create walk'),
+      ),
       body: RefreshIndicator(
         onRefresh: model.refresh,
         child: ListView(
           // Lets a short list still be pulled down to refresh it.
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          // Room below the last walk, so the button does not cover it.
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
           children: [
             Wrap(
               spacing: 8,
@@ -107,7 +141,7 @@ class _WalksView extends StatelessWidget {
               })
             else
               for (final walk in model.walks)
-                _WalkCard(walk, now: now, onTap: () => _open(context, walk)),
+                _WalkCard(walk, now: now, onTap: () => _open(context, walk.id)),
           ],
         ),
       ),
