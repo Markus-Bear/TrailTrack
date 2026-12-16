@@ -17,6 +17,9 @@ import org.springframework.web.ErrorResponseException;
 @Service
 public class WalkService {
 
+    /** Shown instead of the title of a walk an administrator has removed. */
+    static final String REMOVED_TITLE = "Removed walk";
+
     private final WalkEventRepository walkRepository;
     private final WalkAttendeeRepository attendeeRepository;
     private final TrailRepository trailRepository;
@@ -73,7 +76,8 @@ public class WalkService {
      * @param walkId the walk
      * @param callerId the logged-in user, or null for a guest
      * @return the walk, with the caller's own RSVP if they have one; guests
-     *         are not told the meeting point
+     *         are not told the meeting point. A walk that was removed is returned
+     *         without its text
      * @throws WalkNotFoundException if there is no such walk
      */
     @Transactional(readOnly = true)
@@ -90,9 +94,11 @@ public class WalkService {
         RsvpStatus myRsvp = callerId == null ? null
                 : attendeeRepository.findByWalkIdAndUserId(walk.getId(), callerId)
                         .map(WalkAttendee::getStatus).orElse(null);
+        boolean removed = walk.getStatus() == WalkStatus.REMOVED;
         return new WalkResponse(walk.getId(), walk.getTrail().getId(), walk.getTrail().getName().trim(),
-                walk.getTitle(), walk.getDescription(), walk.getScheduledAt(),
-                callerId == null ? null : walk.getMeetingPoint(), walk.getMaxAttendees(), walk.getStatus(),
+                removed ? REMOVED_TITLE : walk.getTitle(), removed ? null : walk.getDescription(),
+                walk.getScheduledAt(), removed || callerId == null ? null : walk.getMeetingPoint(),
+                walk.getMaxAttendees(), walk.getStatus(),
                 walk.getOrganiser().getDisplayName(), going, interested, placesLeft, myRsvp,
                 walk.getOrganiser().getId().equals(callerId));
     }

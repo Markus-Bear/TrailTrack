@@ -385,7 +385,7 @@ the debug key.
 | GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired (including located reports from other routes on the same stretch of path) and the routes it shares path with |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
-| GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled ones and those from the last 30 days |
+| GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled or removed ones and those from the last 30 days |
 | POST | `/api/walks` | Yes     | Organises a walk on a trail; the organiser is going |
 | GET | `/api/walks/{id}` | No      | Returns a walk with how many are going and interested, plus the meeting point and the caller's own RSVP if logged in; never the attendee list |
 | PUT | `/api/walks/{id}/rsvp` | Yes     | Says the user is `GOING` or `INTERESTED`; 409 if the walk is full, cancelled or has started |
@@ -394,6 +394,8 @@ the debug key.
 | POST | `/api/walks/{id}/cancel` | Yes     | Cancels the walk; only for its organiser |
 | POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
 | POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |
+| DELETE | `/api/admin/walks/{id}` | Admin   | Takes down a walk: nobody can join it and its title, description and meeting point are hidden |
+| DELETE | `/api/admin/reports/{id}` | Admin  | Takes down a condition report, so it no longer counts towards any trail's conditions |
 
 Endpoints that need a login expect the token from register or login in an
 `Authorization: Bearer <token>` header. Tokens expire after 7 days.

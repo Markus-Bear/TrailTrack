@@ -105,7 +105,8 @@ import_trails() {
   echo "Trail import"
   call POST /api/auth/login "" "{\"email\": \"$admin_email\", \"password\": \"$admin_password\"}"
   check "the administrator can log in" 200 "$status"
-  call POST /api/admin/trails/import "$(json .accessToken)"
+  admin="$(json .accessToken)"
+  call POST /api/admin/trails/import "$admin"
   check "trails are imported from the Sport Ireland register" 200 "$status"
 }
 
@@ -214,6 +215,18 @@ check_writing() {
   call GET /api/walks/mine "$tom"
   check "people who joined it still see that it is cancelled" CANCELLED \
     "$(json ".[] | select(.id == $walk) | .status")"
+
+  echo "Moderation"
+  call DELETE "/api/admin/reports/$id" "$mary"
+  check "an ordinary user cannot take down a report" 403 "$status"
+  call DELETE "/api/admin/reports/$id" "$admin"
+  check "an administrator can" 204 "$status"
+  call GET "/api/trails/$trail"
+  check "it is gone from the trail page" false "$(json "any(.currentConditions[]; .id == $id)")"
+  call DELETE "/api/admin/walks/$walk" "$admin"
+  check "an administrator can take down a walk" 204 "$status"
+  call GET "/api/walks/$walk" "$mary"
+  check "its text is hidden" "REMOVED Removed walk" "$(json '"\(.status) \(.title)"')"
 }
 
 check_app() {

@@ -112,8 +112,9 @@ public class WalkBrowseService {
 
     /**
      * The walks a user is going to, interested in or organising, including
-     * cancelled ones, so they can see that a walk they joined is off. Walks
-     * that started over 30 days ago are left out.
+     * cancelled and removed ones, so they can see that a walk they joined is
+     * off. Removed walks are listed without their title. Walks that
+     * started over 30 days ago are left out.
      *
      * @param userId the logged-in user, from their token
      * @return at most 100 walks: those still to come, soonest first, then
@@ -143,9 +144,10 @@ public class WalkBrowseService {
                 LIMIT :limit
                 """, params, (rs, row) -> {
             long going = rs.getLong("going");
+            WalkStatus status = WalkStatus.valueOf(rs.getString("status"));
             return new MyWalk(rs.getLong("id"), rs.getLong("trail_id"), rs.getString("trail_name").trim(),
-                    rs.getString("title"), rs.getTimestamp("scheduled_at").toInstant(),
-                    WalkStatus.valueOf(rs.getString("status")), rs.getString("display_name"), going,
+                    status == WalkStatus.REMOVED ? WalkService.REMOVED_TITLE : rs.getString("title"),
+                    rs.getTimestamp("scheduled_at").toInstant(), status, rs.getString("display_name"), going,
                     placesLeft(rs, going), RsvpStatus.valueOf(rs.getString("my_rsvp")),
                     rs.getLong("organiser_id") == userId);
         });

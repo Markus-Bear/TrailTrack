@@ -8,9 +8,9 @@ import java.time.Instant;
  * @param id the walk's id
  * @param trailId the trail it is on
  * @param trailName the trail's name
- * @param title the walk's name
+ * @param title the walk's name, or "Removed walk" if it was removed
  * @param scheduledAt when it starts
- * @param status SCHEDULED, CANCELLED or COMPLETED
+ * @param status SCHEDULED, CANCELLED, COMPLETED or REMOVED
  * @param organiserName the organiser's display name
  * @param going how many people are going, including the organiser
  * @param placesLeft how many more can go, or null for no limit

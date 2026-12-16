@@ -38,8 +38,8 @@ public class WalkRsvpService {
      * @param status GOING or INTERESTED
      * @return the walk, as the user now sees it
      * @throws WalkNotFoundException if there is no such walk
-     * @throws ErrorResponseException 409 if the walk is cancelled, has
-     *         started or is full, or if the organiser tries to stop going;
+     * @throws ErrorResponseException 409 if the walk is cancelled or
+     *         removed, has started or is full, or if the organiser tries to stop going;
      *         401 if the user's account no longer exists
      */
     @Transactional
@@ -128,7 +128,7 @@ public class WalkRsvpService {
      * @return the cancelled walk
      * @throws WalkNotFoundException if there is no such walk
      * @throws ErrorResponseException 403 if the user is not the organiser, or
-     *         409 if the walk has started
+     *         409 if the walk has started or been removed
      */
     @Transactional
     public WalkResponse cancel(long walkId, long userId) {
@@ -159,6 +159,9 @@ public class WalkRsvpService {
     private static void requireUpcoming(WalkEvent walk) {
         if (walk.getStatus() == WalkStatus.CANCELLED) {
             throw error(HttpStatus.CONFLICT, "This walk has been cancelled");
+        }
+        if (walk.getStatus() == WalkStatus.REMOVED) {
+            throw error(HttpStatus.CONFLICT, "This walk has been removed");
         }
         if (walk.getStatus() == WalkStatus.COMPLETED || !walk.getScheduledAt().isAfter(Instant.now())) {
             throw error(HttpStatus.CONFLICT, "This walk has already started");
