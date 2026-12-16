@@ -116,15 +116,13 @@ void main() {
   testWidgets('an email that is already registered is shown under the field', (
     tester,
   ) async {
-    final auth = AuthViewModel(
-      api: FakeAuthApi(
-        error: const AuthApiException(
-          'An account with this email already exists',
-          fieldErrors: {'email': 'An account with this email already exists'},
-        ),
+    final api = FakeAuthApi(
+      error: const AuthApiException(
+        'An account with this email already exists',
+        fieldErrors: {'email': 'An account with this email already exists'},
       ),
-      store: InMemorySessionStore(),
     );
+    final auth = AuthViewModel(api: api, store: InMemorySessionStore());
     await _open(tester, const RegisterScreen(), auth);
 
     await tester.enterText(_field('Display name'), 'Markus');
@@ -137,6 +135,18 @@ void main() {
       find.text('An account with this email already exists'),
       findsOneWidget,
     );
+
+    // Correcting the field clears the message, so the form can be sent again.
+    api.error = null;
+    await tester.enterText(_field('Email'), 'other@example.com');
+    await tester.pump();
+    expect(
+      find.text('An account with this email already exists'),
+      findsNothing,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+    expect(auth.isLoggedIn, isTrue);
   });
 
   testWidgets('creating an account returns to the previous screen, signed in', (

@@ -2,9 +2,18 @@ import 'package:flutter/material.dart';
 
 /// Scrollable, padded form layout for the login and register screens.
 class AuthForm extends StatelessWidget {
-  const AuthForm({super.key, required this.formKey, required this.children});
+  const AuthForm({
+    super.key,
+    required this.formKey,
+    required this.onChanged,
+    required this.children,
+  });
 
   final GlobalKey<FormState> formKey;
+
+  /// Called when any field changes. The server's errors have to be cleared
+  /// then, as a field with one stays invalid.
+  final VoidCallback onChanged;
   final List<Widget> children;
 
   @override
@@ -12,6 +21,7 @@ class AuthForm extends StatelessWidget {
     return SafeArea(
       child: Form(
         key: formKey,
+        onChanged: onChanged,
         child: AutofillGroup(
           child: ListView(
             padding: const EdgeInsets.all(24),

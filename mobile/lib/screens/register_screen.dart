@@ -55,16 +55,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(title: const Text('Create an account')),
       body: AuthForm(
         formKey: _formKey,
+        onChanged: auth.clearErrors,
         children: [
           TextFormField(
             controller: _displayName,
             decoration: const InputDecoration(
               labelText: 'Display name',
-              helperText: 'Shown to other walkers',
+              helperText:
+                  'Anyone can see it on walks you organise, also without an '
+                  'account. A nickname is fine.',
+              helperMaxLines: 3,
             ),
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.name],
+            autofillHints: const [AutofillHints.nickname],
             maxLength: 50,
             forceErrorText: auth.fieldErrors['displayName'],
             validator: (value) => (value ?? '').trim().isEmpty

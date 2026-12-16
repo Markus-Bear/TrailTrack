@@ -65,6 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
       appBar: AppBar(title: const Text('Log in')),
       body: AuthForm(
         formKey: _formKey,
+        onChanged: auth.clearErrors,
         children: [
           EmailField(
             controller: _email,
