@@ -54,6 +54,22 @@ void main() {
     expect(find.text('Organised by Mary'), findsOneWidget);
   });
 
+  testWidgets('coming back from a walk shows what changed meanwhile', (
+    tester,
+  ) async {
+    final api = FakeWalkApi(upcoming: [testWalk(1, 'Sunday loop')]);
+    await _open(tester, api, loggedIn: true);
+
+    await tester.tap(find.text('Sunday loop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trailhead car park'), findsOneWidget);
+
+    api.upcoming = [testWalk(1, 'Sunday loop', placesLeft: 2)];
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('8 going | 2 places left'), findsOneWidget);
+  });
+
   testWidgets('Near me lists nearby walks with their distance', (tester) async {
     final api = FakeWalkApi(
       upcoming: [testWalk(1, 'Sunday loop', distanceKm: 1.2)],
@@ -131,6 +147,7 @@ void main() {
     expect(find.text('You are interested'), findsNothing);
     expect(find.text('Cancelled by the organiser'), findsOneWidget);
     expect(find.text('Removed by an administrator'), findsOneWidget);
+    expect(find.text('Organised by Mary'), findsNWidgets(2));
     await tester.scrollUntilVisible(find.text('Yesterday'), 200);
     expect(find.text('Organised by you'), findsOneWidget);
     expect(find.text('Already started'), findsOneWidget);

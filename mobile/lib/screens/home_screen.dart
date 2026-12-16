@@ -52,7 +52,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           SearchScreen(api: _api, location: widget.location, autofocus: false),
           if (_walksOpened)
-            WalksScreen(api: widget.walkApi, location: widget.location)
+            WalksScreen(
+              api: widget.walkApi,
+              trailApi: _api,
+              location: widget.location,
+            )
           else
             const SizedBox.shrink(),
           ProfileScreen(onLoggedOut: () => _show(_mapTab)),

@@ -3,16 +3,21 @@ import 'package:provider/provider.dart';
 
 import '../models/walk.dart';
 import '../services/location_service.dart';
+import '../services/trail_api.dart';
 import '../services/walk_api.dart';
 import '../view_models/walks_view_model.dart';
 import 'login_screen.dart';
+import 'walk_detail_screen.dart';
 
 /// Community walks: the user's own and those coming up, optionally only this
 /// week's or only those nearby.
 class WalksScreen extends StatelessWidget {
-  const WalksScreen({super.key, this.api, this.location});
+  const WalksScreen({super.key, this.api, this.trailApi, this.location});
 
   final WalkApi? api;
+
+  /// Loads the trail's page when it is opened from a walk.
+  final TrailApi? trailApi;
   final LocationService? location;
 
   @override
@@ -23,13 +28,28 @@ class WalksScreen extends StatelessWidget {
         auth: context.read(),
         location: location ?? const DeviceLocationService(),
       )..load(),
-      child: const _WalksView(),
+      child: _WalksView(api: api, trailApi: trailApi),
     );
   }
 }
 
 class _WalksView extends StatelessWidget {
-  const _WalksView();
+  const _WalksView({this.api, this.trailApi});
+
+  final WalkApi? api;
+  final TrailApi? trailApi;
+
+  /// Opens a walk, then refreshes the list, as the walk may have changed.
+  Future<void> _open(BuildContext context, WalkSummary walk) async {
+    final model = context.read<WalksViewModel>();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            WalkDetailScreen(walkId: walk.id, api: api, trailApi: trailApi),
+      ),
+    );
+    await model.load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +106,8 @@ class _WalksView extends StatelessWidget {
                 WalkFilter.mine => 'You have not joined any walks yet.',
               })
             else
-              for (final walk in model.walks) _WalkCard(walk, now: now),
+              for (final walk in model.walks)
+                _WalkCard(walk, now: now, onTap: () => _open(context, walk)),
           ],
         ),
       ),
@@ -95,53 +116,51 @@ class _WalksView extends StatelessWidget {
 }
 
 class _WalkCard extends StatelessWidget {
-  const _WalkCard(this.walk, {required this.now});
+  const _WalkCard(this.walk, {required this.now, required this.onTap});
 
   final WalkSummary walk;
   final DateTime now;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colours = Theme.of(context).colorScheme;
-    final note = switch (walk.status) {
-      WalkStatus.cancelled => 'Cancelled by the organiser',
-      WalkStatus.removed => 'Removed by an administrator',
-      _ when !walk.scheduledAt.isAfter(now) => 'Already started',
-      _ => null,
-    };
-    final off =
-        walk.status == WalkStatus.cancelled ||
-        walk.status == WalkStatus.removed;
+    final closed = walk.closedReason(now);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(walk.title, style: text.titleMedium),
-            Text(walk.trailName, style: text.bodySmall),
-            const SizedBox(height: 8),
-            Text(walkTime(walk.scheduledAt, now)),
-            Text(walk.summary),
-            const SizedBox(height: 4),
-            Text(
-              walk.organisedByMe
-                  ? 'Organised by you'
-                  : 'Organised by ${walk.organiserName}',
-              style: text.bodySmall,
-            ),
-            if (!off && !walk.organisedByMe && walk.myRsvp != null)
-              Text('You are ${walk.myRsvp!.label.toLowerCase()}'),
-            if (note != null)
-              Text(
-                note,
-                style: TextStyle(
-                  color: off ? colours.error : null,
-                  fontWeight: FontWeight.bold,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(walk.title, style: text.titleMedium),
+              Text(walk.trailName, style: text.bodySmall),
+              const SizedBox(height: 8),
+              Text(walkTime(walk.scheduledAt, now)),
+              Text(walk.summary),
+              const SizedBox(height: 4),
+              if (walk.organisedByMe)
+                Text('Organised by you', style: text.bodySmall)
+              else if (walk.status != WalkStatus.removed)
+                Text(
+                  'Organised by ${walk.organiserName}',
+                  style: text.bodySmall,
                 ),
-              ),
-          ],
+              if (!walk.isOff && !walk.organisedByMe && walk.myRsvp != null)
+                Text('You are ${walk.myRsvp!.label.toLowerCase()}'),
+              if (closed != null)
+                Text(
+                  closed,
+                  style: TextStyle(
+                    color: walk.isOff ? colours.error : null,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
