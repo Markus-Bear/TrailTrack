@@ -13,8 +13,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Applies the limits to endpoints marked {@link RateLimited}. Every request
- * counts, also those that are refused later on. Users are counted by account
- * and guests by network address.
+ * counts, also those that are refused later on. Users are counted by account,
+ * except for actions that are always counted by network address.
  */
 @Configuration
 @EnableConfigurationProperties(RateLimitProperties.class)
@@ -38,15 +38,15 @@ public class RateLimitConfig implements WebMvcConfigurer {
                 RateLimited limited = handler instanceof HandlerMethod method
                         ? method.getMethodAnnotation(RateLimited.class) : null;
                 if (limited != null) {
-                    limiter.count(limited.value(), client(request));
+                    limiter.count(limited.value(), client(limited.value(), request));
                 }
                 return true;
             }
         });
     }
 
-    private static String client(HttpServletRequest request) {
+    private static String client(LimitedAction action, HttpServletRequest request) {
         Principal user = request.getUserPrincipal();
-        return user == null ? "address " + request.getRemoteAddr() : "user " + user.getName();
+        return user == null || action.isByAddress() ? "address " + request.getRemoteAddr() : "user " + user.getName();
     }
 }

@@ -93,6 +93,16 @@ class RateLimitConfigTest {
     }
 
     @Test
+    @DisplayName("a login token does not bring another allowance to sign up or log in")
+    void tokensDoNotLiftTheAddressLimit() {
+        for (String path : new String[] {"/api/auth/register", "/api/auth/login"}) {
+            assertThat(asUser("5", HttpMethod.POST, path)).hasStatus(400);
+            assertThat(asUser("5", HttpMethod.POST, path)).hasStatus(429);
+            assertThat(asUser("6", HttpMethod.POST, path)).hasStatus(429);
+        }
+    }
+
+    @Test
     @DisplayName("answering and leaving walks share one limit, while reading walks has none")
     void answersShareALimit() {
         assertThat(asUser("5", HttpMethod.DELETE, "/api/walks/70/rsvp")).hasStatusOk();

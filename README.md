@@ -409,7 +409,7 @@ a `Retry-After` header in seconds.
 | Registering | 20 an hour | Network address |
 | Logging in | 30 in 15 minutes | Network address |
 | Reporting a condition | 15 an hour | User |
-| Organising a walk | 5 an hour | User |
+| Organising a walk | 10 an hour | User |
 | Answering or leaving walks | 30 an hour | User |
 
 The limits are the `trailtrack.rate-limit` settings in
