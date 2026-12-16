@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/new_walk.dart';
 import 'package:trailtrack/models/walk.dart';
 import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/walk_api.dart';
@@ -127,6 +128,27 @@ class FakeWalkApi extends WalkApi {
     'walk ${token ?? 'guest'}',
     testWalkDetail({...detail, if (token == null) 'meetingPoint': null}),
   );
+
+  /// Each walk sent to be created and its clientRef.
+  final created = <NewWalk>[];
+  final clientRefs = <String>[];
+
+  /// Answers with the walk as sent, changed by [detail].
+  @override
+  Future<WalkDetail> create(NewWalk walk, String clientRef, String token) {
+    created.add(walk);
+    clientRefs.add(clientRef);
+    calls.add('create $token');
+    if (refusal != null) return Future.error(refusal!);
+    return Future.value(
+      testWalkDetail({
+        ...walk.toJson(clientRef),
+        'organisedByMe': true,
+        'myRsvp': 'GOING',
+        ...detail,
+      }),
+    );
+  }
 
   @override
   Future<WalkDetail> respond(int id, RsvpStatus status, String token) =>
