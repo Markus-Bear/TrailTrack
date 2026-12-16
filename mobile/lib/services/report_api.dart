@@ -81,7 +81,7 @@ class ReportApi {
   }
 }
 
-/// A random version 4 UUID, used as a report's clientRef.
+/// A random version 4 UUID, used as the clientRef of a report or walk.
 String newClientRef([Random? random]) {
   final rng = random ?? Random.secure();
   final bytes = List<int>.generate(16, (_) => rng.nextInt(256));

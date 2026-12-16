@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import '../models/new_walk.dart';
 import '../models/walk.dart';
 import 'api_client.dart';
 
@@ -53,6 +54,26 @@ class WalkApi {
   /// @return the walk
   Future<WalkDetail> fetchWalk(int id, {String? token}) async =>
       _detail(await _api.send('GET', '/api/walks/$id', token: token));
+
+  /// Creates a walk with the user as its organiser. Sending the same
+  /// [clientRef] again returns the walk already stored, as it was sent first.
+  ///
+  /// @param walk the walk
+  /// @param clientRef a UUID made once per walk
+  /// @param token the user's login token
+  /// @return the stored walk
+  Future<WalkDetail> create(
+    NewWalk walk,
+    String clientRef,
+    String token,
+  ) async => _detail(
+    await _api.send(
+      'POST',
+      '/api/walks',
+      token: token,
+      body: walk.toJson(clientRef),
+    ),
+  );
 
   /// Says whether the user is going or interested, replacing any earlier
   /// answer. Sending the same answer twice does no harm.

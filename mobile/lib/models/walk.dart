@@ -143,6 +143,7 @@ class WalkDetail extends WalkSummary {
     : description = json['description'] as String?,
       meetingPoint = json['meetingPoint'] as String?,
       interested = (json['interested'] as num).toInt(),
+      maxAttendees = (json['maxAttendees'] as num?)?.toInt(),
       super.fromJson();
 
   final String? description;
@@ -152,6 +153,9 @@ class WalkDetail extends WalkSummary {
 
   /// How many people are interested.
   final int interested;
+
+  /// The most people who can go, or null for no limit.
+  final int? maxAttendees;
 
   /// Whether nobody else can go.
   bool get isFull => placesLeft == 0;

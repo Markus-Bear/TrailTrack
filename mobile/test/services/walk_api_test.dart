@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/new_walk.dart';
 import 'package:trailtrack/models/walk.dart';
 import 'package:trailtrack/services/walk_api.dart';
 
@@ -71,6 +72,30 @@ void main() {
 
       await api.fetchWalk(70, token: 'signed-token');
       expect(sent.last.headers['Authorization'], 'Bearer signed-token');
+    });
+
+    test('is created with its time in UTC and blank text left out', () async {
+      final walk = NewWalk(
+        trailId: 9,
+        title: ' Saturday waterfall walk ',
+        description: ' ',
+        scheduledAt: DateTime.utc(2027, 7, 3, 9).toLocal(),
+        meetingPoint: '',
+      );
+      final created = await api.create(walk, 'ref-1', 'signed-token');
+
+      expect(sent.last.url.path, '/api/walks');
+      expect(sent.last.headers['Authorization'], 'Bearer signed-token');
+      expect(jsonDecode(sent.last.body), {
+        'trailId': 9,
+        'title': 'Saturday waterfall walk',
+        'description': null,
+        'scheduledAt': '2027-07-03T09:00:00.000Z',
+        'meetingPoint': null,
+        'maxAttendees': null,
+        'clientRef': 'ref-1',
+      });
+      expect(walk.matches(created), isTrue);
     });
 
     test('is answered, left and cancelled with the login token', () async {
