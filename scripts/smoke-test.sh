@@ -191,11 +191,14 @@ check_writing() {
   check "a location far from the trail is refused" 400 "$status"
 
   echo "Community walks"
-  local walk
-  call POST /api/walks "$mary" "{\"trailId\": $trail, \"title\": \"Smoke test walk\", \"maxAttendees\": 2,
-    \"scheduledAt\": \"$(jq -rn 'now + 3 * 86400 | todate')\"}"
+  local walk new_walk
+  new_walk="{\"trailId\": $trail, \"title\": \"Smoke test walk\", \"maxAttendees\": 2,
+    \"clientRef\": \"$(uuidgen)\", \"scheduledAt\": \"$(jq -rn 'now + 3 * 86400 | todate')\"}"
+  call POST /api/walks "$mary" "$new_walk"
   check "a user can organise a walk" 201 "$status"
   walk="$(json .id)"
+  call POST /api/walks "$mary" "$new_walk"
+  check "sending it again does not create a copy" "200 $walk" "$status $(json .id)"
   call GET "/api/walks?trailId=$trail"
   check "it is listed" true "$(json "any(.[]; .id == $walk)")"
   call GET "/api/walks/$walk/attendees" "$tom"

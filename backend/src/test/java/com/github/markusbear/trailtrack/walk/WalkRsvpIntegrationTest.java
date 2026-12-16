@@ -7,6 +7,7 @@ import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,8 +76,9 @@ class WalkRsvpIntegrationTest {
         tom = register("Tom");
         ann = register("Ann");
         MvcTestResult created = call(HttpMethod.POST, "", organiser, """
-                {"trailId": %d, "title": "Small walk", "scheduledAt": "%s", "maxAttendees": 2}
-                """.formatted(trailId, Instant.now().plus(Duration.ofDays(3))));
+                {"trailId": %d, "title": "Small walk", "scheduledAt": "%s", "maxAttendees": 2,
+                 "clientRef": "%s"}
+                """.formatted(trailId, Instant.now().plus(Duration.ofDays(3)), UUID.randomUUID()));
         walkId = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
     }
 

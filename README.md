@@ -151,7 +151,8 @@ change to it is a numbered SQL file in
 `flyway_schema_history` table records which have run. Hibernate only checks
 that the entity classes match the schema; it never changes it.
 
-To change the schema, add the next file, for example `V2__add_walks.sql`.
+To change the schema, add a file with the next number and a short
+description, for example `V7__add_photos.sql`.
 Never edit a migration that has already run: Flyway compares checksums and
 refuses to start if one has changed.
 
@@ -386,7 +387,7 @@ the debug key.
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
 | GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled or removed ones and those from the last 30 days |
-| POST | `/api/walks` | Yes     | Organises a walk on a trail; the organiser is going |
+| POST | `/api/walks` | Yes     | Organises a walk on a trail, at most a year ahead; the organiser is going. Sending the same `clientRef` again returns the stored walk |
 | GET | `/api/walks/{id}` | No      | Returns a walk with how many are going and interested, plus the meeting point and the caller's own RSVP if logged in; never the attendee list |
 | PUT | `/api/walks/{id}/rsvp` | Yes     | Says the user is `GOING` or `INTERESTED`; 409 if the walk is full, cancelled or has started |
 | DELETE | `/api/walks/{id}/rsvp` | Yes     | Cancels the user's answer; organisers cannot leave their own walk |

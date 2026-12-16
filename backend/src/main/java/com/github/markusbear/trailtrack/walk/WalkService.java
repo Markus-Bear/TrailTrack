@@ -5,10 +5,16 @@ import com.github.markusbear.trailtrack.trail.TrailNotFoundException;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
+import com.github.markusbear.trailtrack.web.InvalidFieldException;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.ErrorResponseException;
 
 /**
@@ -24,31 +30,61 @@ public class WalkService {
     private final WalkAttendeeRepository attendeeRepository;
     private final TrailRepository trailRepository;
     private final UserRepository userRepository;
+    private final TransactionTemplate transaction;
 
     public WalkService(WalkEventRepository walkRepository, WalkAttendeeRepository attendeeRepository,
-                       TrailRepository trailRepository, UserRepository userRepository) {
+                       TrailRepository trailRepository, UserRepository userRepository,
+                       TransactionTemplate transaction) {
         this.walkRepository = walkRepository;
         this.attendeeRepository = attendeeRepository;
         this.trailRepository = trailRepository;
         this.userRepository = userRepository;
+        this.transaction = transaction;
     }
 
     /**
      * Creates a SCHEDULED walk with the organiser as its first person going.
+     * If the same user already sent a walk with this clientRef, that walk is
+     * returned instead of creating a second one, even if both arrive at the
+     * same moment.
      *
      * @param organiserId the logged-in user, from their token
      * @param request the validated walk
-     * @return the new walk, as the organiser sees it
+     * @return the walk as the organiser sees it, and whether it was newly created
      * @throws TrailNotFoundException if there is no such trail
-     * @throws ErrorResponseException 401 if the user's account no longer exists
+     * @throws InvalidFieldException if the walk is more than a year ahead
+     * @throws ErrorResponseException 409 if another user's walk already uses
+     *         the clientRef, or 401 if the user's account no longer exists
      */
-    @Transactional
-    public WalkResponse create(long organiserId, CreateWalkRequest request) {
+    public CreateResult create(long organiserId, CreateWalkRequest request) {
+        try {
+            return transaction.execute(status -> stored(organiserId, request.clientRef())
+                    .orElseGet(() -> store(organiserId, request)));
+        } catch (DataIntegrityViolationException e) {
+            // The same walk was stored by another request since this one looked for it. The
+            // failed transaction cannot read it, so a new one does.
+            return transaction.execute(status -> stored(organiserId, request.clientRef())).orElseThrow(() -> e);
+        }
+    }
+
+    private Optional<CreateResult> stored(long organiserId, UUID clientRef) {
+        return walkRepository.findByClientRef(clientRef).map(walk -> {
+            if (!walk.getOrganiser().getId().equals(organiserId)) {
+                throw new ErrorResponseException(HttpStatus.CONFLICT);
+            }
+            return new CreateResult(toResponse(walk, organiserId), false);
+        });
+    }
+
+    private CreateResult store(long organiserId, CreateWalkRequest request) {
+        Instant now = Instant.now();
+        if (request.scheduledAt().isAfter(now.atOffset(ZoneOffset.UTC).plusYears(1).toInstant())) {
+            throw new InvalidFieldException("scheduledAt", "The walk must be within the next year");
+        }
         Trail trail = trailRepository.findById(request.trailId())
                 .orElseThrow(() -> new TrailNotFoundException(request.trailId()));
         User organiser = userRepository.findById(organiserId)
                 .orElseThrow(() -> new ErrorResponseException(HttpStatus.UNAUTHORIZED));
-        Instant now = Instant.now();
 
         WalkEvent walk = new WalkEvent();
         walk.setTrail(trail);
@@ -60,6 +96,7 @@ public class WalkService {
         walk.setMaxAttendees(request.maxAttendees());
         walk.setStatus(WalkStatus.SCHEDULED);
         walk.setCreatedAt(now);
+        walk.setClientRef(request.clientRef());
         walk = walkRepository.save(walk);
 
         WalkAttendee going = new WalkAttendee();
@@ -69,7 +106,7 @@ public class WalkService {
         going.setJoinedAt(now);
         attendeeRepository.save(going);
 
-        return toResponse(walk, organiserId);
+        return new CreateResult(toResponse(walk, organiserId), true);
     }
 
     /**
@@ -105,5 +142,12 @@ public class WalkService {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.trim();
+    }
+
+    /**
+     * @param walk the walk
+     * @param created true if it was created by this request, false if it was a retry
+     */
+    public record CreateResult(WalkResponse walk, boolean created) {
     }
 }

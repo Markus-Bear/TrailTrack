@@ -14,6 +14,7 @@ import com.github.markusbear.trailtrack.security.WithApiSecurity;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +56,7 @@ class WalkControllerTest {
     private static String walk(String title, String when, Integer max, String meetingPoint, String description) {
         return """
                 {"trailId": 9, "title": %s, "scheduledAt": %s, "maxAttendees": %s,
-                 "meetingPoint": %s, "description": %s}
+                 "meetingPoint": %s, "description": %s, "clientRef": "0d7c5c1a-3f5e-4d1b-8a64-5b1f0c9e2a77"}
                 """.formatted(quote(title), quote(when), max, quote(meetingPoint), quote(description));
     }
 
@@ -66,13 +67,21 @@ class WalkControllerTest {
     @Test
     @DisplayName("POST /api/walks creates the walk for the logged-in user and returns 201")
     void createReturnsCreated() {
-        when(walkService.create(eq(5L), any())).thenReturn(WALK);
+        when(walkService.create(eq(5L), any())).thenReturn(new WalkService.CreateResult(WALK, true));
 
         var response = create(walk("Saturday waterfall walk", NEXT_WEEK, 12, "Glenbarrow car park", null));
 
         assertThat(response).hasStatus(201);
         assertThat(response).bodyJson().extractingPath("$.id").isEqualTo(70);
         assertThat(response).bodyJson().extractingPath("$.organisedByMe").isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("a walk that was already created returns 200")
+    void repeatedCreateReturnsOk() {
+        when(walkService.create(eq(5L), any())).thenReturn(new WalkService.CreateResult(WALK, false));
+
+        assertThat(create(walk("Saturday waterfall walk", NEXT_WEEK, null, null, null))).hasStatusOk();
     }
 
     @Test
@@ -107,7 +116,8 @@ class WalkControllerTest {
         assertThat(create("""
                 {"title": "Walk", "scheduledAt": "%s"}
                 """.formatted(NEXT_WEEK))).bodyJson()
-                .extractingPath("$.errors.trailId").isEqualTo("Trail is required");
+                .extractingPath("$.errors").isEqualTo(Map.of("trailId", "Trail is required",
+                        "clientRef", "Client reference is required"));
         verify(walkService, never()).create(any(Long.class), any());
     }
 

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Body of a request to organise a walk.
@@ -13,9 +14,10 @@ import java.time.Instant;
  * @param trailId the trail the walk is on
  * @param title a short name for the walk, up to 100 characters
  * @param description optional, up to 1000 characters
- * @param scheduledAt when the walk starts; must be in the future
+ * @param scheduledAt when the walk starts; must be in the future and at most a year ahead
  * @param meetingPoint optional, up to 200 characters
  * @param maxAttendees optional limit including the organiser, at least 2
+ * @param clientRef a UUID the app creates once per walk
  */
 public record CreateWalkRequest(
         @NotNull(message = "Trail is required")
@@ -36,5 +38,8 @@ public record CreateWalkRequest(
         String meetingPoint,
 
         @Min(value = 2, message = "A walk needs room for at least 2 people")
-        Integer maxAttendees) {
+        Integer maxAttendees,
+
+        @NotNull(message = "Client reference is required")
+        UUID clientRef) {
 }

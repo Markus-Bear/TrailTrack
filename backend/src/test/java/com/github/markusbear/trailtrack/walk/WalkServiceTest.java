@@ -15,18 +15,25 @@ import com.github.markusbear.trailtrack.trail.TrailNotFoundException;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
+import com.github.markusbear.trailtrack.web.InvalidFieldException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.ErrorResponseException;
 
 @DisplayName("WalkService")
 class WalkServiceTest {
 
     private static final Instant SATURDAY = Instant.now().plus(Duration.ofDays(3));
+    private static final UUID CLIENT_REF = UUID.fromString("0d7c5c1a-3f5e-4d1b-8a64-5b1f0c9e2a77");
 
     private WalkEventRepository walks;
     private WalkAttendeeRepository attendees;
@@ -41,7 +48,8 @@ class WalkServiceTest {
         attendees = mock(WalkAttendeeRepository.class);
         trails = mock(TrailRepository.class);
         UserRepository users = mock(UserRepository.class);
-        service = new WalkService(walks, attendees, trails, users);
+        service = new WalkService(walks, attendees, trails, users,
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
         trail = new Trail();
         trail.setId(9L);
@@ -81,8 +89,10 @@ class WalkServiceTest {
             return Optional.of(rsvp);
         });
 
-        WalkResponse walk = service.create(5L, new CreateWalkRequest(9L, " Saturday waterfall walk ", "  ",
-                SATURDAY, " Glenbarrow car park ", 12));
+        WalkService.CreateResult result = service.create(5L, new CreateWalkRequest(9L,
+                " Saturday waterfall walk ", "  ", SATURDAY, " Glenbarrow car park ", 12, CLIENT_REF));
+        WalkResponse walk = result.walk();
+        assertThat(result.created()).isTrue();
 
         ArgumentCaptor<WalkEvent> savedWalk = ArgumentCaptor.forClass(WalkEvent.class);
         verify(walks).save(savedWalk.capture());
@@ -90,6 +100,7 @@ class WalkServiceTest {
         assertThat(savedWalk.getValue().getTitle()).isEqualTo("Saturday waterfall walk");
         assertThat(savedWalk.getValue().getDescription()).isNull();
         assertThat(savedWalk.getValue().getMeetingPoint()).isEqualTo("Glenbarrow car park");
+        assertThat(savedWalk.getValue().getClientRef()).isEqualTo(CLIENT_REF);
 
         ArgumentCaptor<WalkAttendee> savedRsvp = ArgumentCaptor.forClass(WalkAttendee.class);
         verify(attendees).save(savedRsvp.capture());
@@ -108,9 +119,41 @@ class WalkServiceTest {
     @DisplayName("a walk on an unknown trail is rejected and nothing is stored")
     void unknownTrailIsRejected() {
         assertThatThrownBy(() -> service.create(5L,
-                new CreateWalkRequest(404L, "Walk", null, SATURDAY, null, null)))
+                new CreateWalkRequest(404L, "Walk", null, SATURDAY, null, null, CLIENT_REF)))
                 .isInstanceOf(TrailNotFoundException.class);
         verify(walks, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("a retry with the same clientRef returns the stored walk, but only to its organiser")
+    void retryReturnsStoredWalk() {
+        when(walks.findByClientRef(CLIENT_REF)).thenReturn(Optional.of(stored(null)));
+        CreateWalkRequest retry = new CreateWalkRequest(9L, "Walk", null, SATURDAY, null, null, CLIENT_REF);
+
+        WalkService.CreateResult result = service.create(5L, retry);
+
+        assertThat(result.created()).isFalse();
+        assertThat(result.walk().id()).isEqualTo(70);
+        assertThatThrownBy(() -> service.create(6L, retry)).isInstanceOfSatisfying(ErrorResponseException.class,
+                e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+        verify(walks, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("a walk can be up to a year ahead; a later one is rejected with a message for the date")
+    void walksAreWithinAYear() {
+        Instant now = Instant.now();
+        service.create(5L, new CreateWalkRequest(9L, "Walk", null, now.plus(Duration.ofDays(364)), null, null,
+                CLIENT_REF));
+        verify(walks).save(any());
+
+        for (Instant tooLate : new Instant[] {now.plus(Duration.ofDays(367)), Instant.parse("+400000-01-01T00:00:00Z")}) {
+            assertThatThrownBy(() -> service.create(5L,
+                    new CreateWalkRequest(9L, "Walk", null, tooLate, null, null, CLIENT_REF)))
+                    .isInstanceOfSatisfying(InvalidFieldException.class, e -> assertThat(e.getBody().getProperties())
+                            .containsEntry("errors", Map.of("scheduledAt", "The walk must be within the next year")));
+        }
+        verify(walks).save(any());
     }
 
     @Test

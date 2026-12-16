@@ -55,8 +55,10 @@ class WalkLastPlaceIntegrationTest {
                 """, Long.class, TRAIL_SOURCE_ID);
         long organiser = user("organiser");
         walkId = jdbc.queryForObject("""
-                INSERT INTO walk_events (trail_id, organiser_id, title, scheduled_at, max_attendees, status, created_at)
-                VALUES (?, ?, 'One place left', now() + interval '3 days', 2, 'SCHEDULED', now()) RETURNING id
+                INSERT INTO walk_events (trail_id, organiser_id, title, scheduled_at, max_attendees, status, created_at,
+                                         client_ref)
+                VALUES (?, ?, 'One place left', now() + interval '3 days', 2, 'SCHEDULED', now(), gen_random_uuid())
+                RETURNING id
                 """, Long.class, trailId, organiser);
         jdbc.update("""
                 INSERT INTO walk_attendees (walk_event_id, user_id, status, joined_at) VALUES (?, ?, 'GOING', now())

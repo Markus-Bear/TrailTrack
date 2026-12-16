@@ -7,6 +7,7 @@ import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,8 +64,8 @@ class WalkFlowIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"trailId": %d, "title": "Sunday loop", "scheduledAt": "%s", "maxAttendees": 8,
-                         "meetingPoint": "The car park"}
-                        """.formatted(trail, Instant.now().plus(Duration.ofDays(5))))
+                         "meetingPoint": "The car park", "clientRef": "%s"}
+                        """.formatted(trail, Instant.now().plus(Duration.ofDays(5)), UUID.randomUUID()))
                 .exchange();
     }
 

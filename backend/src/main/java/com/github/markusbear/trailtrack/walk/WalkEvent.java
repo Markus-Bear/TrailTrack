@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -63,4 +64,11 @@ public class WalkEvent {
 
     @Column(nullable = false)
     private Instant createdAt;
+
+    /**
+     * Created by the app for each walk, so one sent again after a dropped
+     * connection is recognised and not stored twice.
+     */
+    @Column(nullable = false, unique = true)
+    private UUID clientRef;
 }

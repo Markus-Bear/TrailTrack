@@ -3,6 +3,7 @@ package com.github.markusbear.trailtrack.walk;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -70,12 +70,14 @@ public class WalkController {
      *
      * @param token the logged-in user's token
      * @param request the walk
-     * @return the new walk
+     * @return 201 Created with the new walk, or 200 OK with the stored walk if
+     *         this clientRef was already submitted
      */
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public WalkResponse create(@AuthenticationPrincipal Jwt token, @Valid @RequestBody CreateWalkRequest request) {
-        return walkService.create(Long.parseLong(token.getSubject()), request);
+    public ResponseEntity<WalkResponse> create(@AuthenticationPrincipal Jwt token,
+                                               @Valid @RequestBody CreateWalkRequest request) {
+        WalkService.CreateResult result = walkService.create(Long.parseLong(token.getSubject()), request);
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.walk());
     }
 
     /**

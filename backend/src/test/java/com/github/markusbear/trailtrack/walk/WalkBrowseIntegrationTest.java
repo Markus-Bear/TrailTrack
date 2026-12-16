@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -86,6 +87,7 @@ class WalkBrowseIntegrationTest {
         walk.setMaxAttendees(max);
         walk.setStatus(status);
         walk.setCreatedAt(Instant.now());
+        walk.setClientRef(UUID.randomUUID());
         walk = walkRepository.save(walk);
         rsvp(walk, organiser, RsvpStatus.GOING);
         return walk.getId();

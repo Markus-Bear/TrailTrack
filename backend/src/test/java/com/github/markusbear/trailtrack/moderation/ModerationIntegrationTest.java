@@ -77,8 +77,8 @@ class ModerationIntegrationTest {
     private int walk() throws Exception {
         return id(call(HttpMethod.POST, "/api/walks", mary, """
                 {"trailId": %d, "title": "Rude title", "description": "Rude text", "meetingPoint": "Rude place",
-                 "scheduledAt": "%s"}
-                """.formatted(trailId, Instant.now().plus(Duration.ofDays(3)))));
+                 "scheduledAt": "%s", "clientRef": "%s"}
+                """.formatted(trailId, Instant.now().plus(Duration.ofDays(3)), UUID.randomUUID())));
     }
 
     private void removeWalk(int walk) {
