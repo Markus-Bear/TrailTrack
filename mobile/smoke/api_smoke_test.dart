@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/config.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/services/auth_api.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
+import 'package:trailtrack/services/walk_api.dart';
 
 /// Whether the server may be written to.
 const _write = bool.fromEnvironment('SMOKE_WRITE');
@@ -27,12 +29,21 @@ void main() {
     expect(near.map((t) => t.id), contains(trail.id));
   });
 
+  test('upcoming walks can be read', () async {
+    final walks = await WalkApi().fetchUpcoming(
+      near: const LatLng(53.1227, -7.4503),
+      radiusKm: 25,
+    );
+    expect(walks.every((w) => w.distanceKm != null), isTrue);
+  });
+
   test('a new user can report a condition and see it', () async {
     final session = await AuthApi().register(
       displayName: 'App Smoke',
       email: 'app-smoke-${newClientRef()}@example.com',
       password: 'smoke test password',
     );
+    expect(await WalkApi().fetchMine(session.accessToken), isEmpty);
     final trail = (await trailApi.fetchTrails()).first;
 
     final sent = await ReportApi().submit(
