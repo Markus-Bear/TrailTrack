@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import '../models/auth_session.dart';
+import '../services/api_client.dart';
 import '../services/auth_api.dart';
 import '../services/session_store.dart';
 
@@ -73,6 +74,48 @@ class AuthViewModel extends ChangeNotifier {
     _session = null;
     await _store.clear();
     notifyListeners();
+  }
+
+  /// Runs a request that needs a login, such as joining a walk. If the login
+  /// has expired the user is logged out, so the app shows them as a guest.
+  ///
+  /// @param request sends the request with the given token
+  /// @throws ApiException if there is no login or it has expired (then
+  ///         [ApiException.loginNeeded]), or the request fails
+  Future<T> asUser<T>(Future<T> Function(String token) request) async {
+    final token = accessToken;
+    if (token == null) {
+      throw const ApiException('Please log in first.', statusCode: 401);
+    }
+    try {
+      return await request(token);
+    } on ApiException catch (e) {
+      if (e.loginNeeded) await _expire(token);
+      rethrow;
+    }
+  }
+
+  /// Runs a request that guests can make too, such as opening a walk. The
+  /// backend refuses an expired login even there, so the request is then sent
+  /// again as a guest and the user is logged out.
+  ///
+  /// @param request sends the request with the given token, or as a guest if
+  ///        it is null
+  /// @throws ApiException if the request fails
+  Future<T> asUserOrGuest<T>(Future<T> Function(String? token) request) async {
+    final token = accessToken;
+    try {
+      return await request(token);
+    } on ApiException catch (e) {
+      if (token == null || !e.loginNeeded) rethrow;
+      await _expire(token);
+      return request(accessToken);
+    }
+  }
+
+  /// Logs out, unless the user has logged in again since [token] was used.
+  Future<void> _expire(String token) async {
+    if (accessToken == token) await logout();
   }
 
   /// Forgets the last attempt's errors, e.g. when a form is opened.
