@@ -1,5 +1,7 @@
 package com.github.markusbear.trailtrack.walk;
 
+import com.github.markusbear.trailtrack.ratelimit.LimitedAction;
+import com.github.markusbear.trailtrack.ratelimit.RateLimited;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -74,6 +76,7 @@ public class WalkController {
      *         this clientRef was already submitted
      */
     @PostMapping
+    @RateLimited(LimitedAction.CREATE_WALK)
     public ResponseEntity<WalkResponse> create(@AuthenticationPrincipal Jwt token,
                                                @Valid @RequestBody CreateWalkRequest request) {
         WalkService.CreateResult result = walkService.create(Long.parseLong(token.getSubject()), request);
@@ -99,6 +102,7 @@ public class WalkController {
      * @return the updated walk
      */
     @PutMapping("/{id}/rsvp")
+    @RateLimited(LimitedAction.RSVP)
     public WalkResponse respond(@PathVariable long id, @AuthenticationPrincipal Jwt token,
                                 @Valid @RequestBody RsvpRequest request) {
         return rsvpService.respond(id, Long.parseLong(token.getSubject()), request.status());
@@ -112,6 +116,7 @@ public class WalkController {
      * @return the updated walk
      */
     @DeleteMapping("/{id}/rsvp")
+    @RateLimited(LimitedAction.RSVP)
     public WalkResponse leave(@PathVariable long id, @AuthenticationPrincipal Jwt token) {
         return rsvpService.leave(id, Long.parseLong(token.getSubject()));
     }

@@ -1,5 +1,7 @@
 package com.github.markusbear.trailtrack.auth;
 
+import com.github.markusbear.trailtrack.ratelimit.LimitedAction;
+import com.github.markusbear.trailtrack.ratelimit.RateLimited;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,6 +34,7 @@ public class AuthController {
      * @return a login token and the new account, with 201 Created
      */
     @PostMapping("/register")
+    @RateLimited(LimitedAction.REGISTER)
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
@@ -44,6 +47,7 @@ public class AuthController {
      * @return a login token and the user's account
      */
     @PostMapping("/login")
+    @RateLimited(LimitedAction.LOGIN)
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
     }

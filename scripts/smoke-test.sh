@@ -218,6 +218,12 @@ check_writing() {
   call GET /api/walks/mine "$tom"
   check "people who joined it still see that it is cancelled" CANCELLED \
     "$(json ".[] | select(.id == $walk) | .status")"
+  local sam
+  sam="$(register Sam)"
+  for _ in 1 2 3 4 5; do call POST /api/walks "$sam" '{}'; done
+  check "five walks can be tried in an hour" 400 "$status"
+  call POST /api/walks "$sam" '{}'
+  check "a sixth is refused for now" 429 "$status"
 
   echo "Moderation"
   call DELETE "/api/admin/reports/$id" "$mary"

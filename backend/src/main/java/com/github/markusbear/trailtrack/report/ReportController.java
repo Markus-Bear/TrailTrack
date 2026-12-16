@@ -1,5 +1,7 @@
 package com.github.markusbear.trailtrack.report;
 
+import com.github.markusbear.trailtrack.ratelimit.LimitedAction;
+import com.github.markusbear.trailtrack.ratelimit.RateLimited;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +34,7 @@ public class ReportController {
      *         report if this clientRef was already submitted
      */
     @PostMapping("/api/trails/{trailId}/reports")
+    @RateLimited(LimitedAction.REPORT)
     public ResponseEntity<ReportResponse> submit(@PathVariable long trailId, @AuthenticationPrincipal Jwt token,
                                                  @Valid @RequestBody SubmitReportRequest request) {
         ReportService.SubmitResult result =

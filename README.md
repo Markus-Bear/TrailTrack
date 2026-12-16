@@ -401,6 +401,21 @@ the debug key.
 Endpoints that need a login expect the token from register or login in an
 `Authorization: Bearer <token>` header. Tokens expire after 7 days.
 
+Some requests are limited. Over the limit the answer is 429 with a message and
+a `Retry-After` header in seconds.
+
+| Action | Limit | Counted by |
+|--------|-------|------------|
+| Registering | 20 an hour | Network address |
+| Logging in | 30 in 15 minutes | Network address |
+| Reporting a condition | 15 an hour | User |
+| Organising a walk | 5 an hour | User |
+| Answering or leaving walks | 30 an hour | User |
+
+The limits are the `trailtrack.rate-limit` settings in
+`application.properties`. The counts are kept in memory, so they start again
+when the backend restarts and each server has its own.
+
 ## Design
 
 Use case, domain model, sequence, and screen navigation diagrams, plus

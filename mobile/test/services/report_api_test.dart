@@ -128,6 +128,20 @@ void main() {
     expect(error.sessionExpired, isTrue);
   });
 
+  test('too many reports says how long to wait', () async {
+    const message =
+        'You have done this too many times. Please try again in '
+        '12 minutes';
+    final api = ReportApi(
+      baseUrl: 'http://backend',
+      client: MockClient(
+        (_) async => http.Response(jsonEncode({'detail': message}), 429),
+      ),
+    );
+
+    expect((await _errorFrom(_submitMud(api))).message, message);
+  });
+
   test('no connection asks the user to try again', () async {
     final api = ReportApi(
       baseUrl: 'http://backend',

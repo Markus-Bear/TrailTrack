@@ -72,6 +72,8 @@ class ReportApi {
       throw ReportApiException(switch (e) {
         ApiException(noConnection: true) => 'No connection, try again.',
         ApiException(loginNeeded: true) => e.message,
+        // Too many reports: the message says how long to wait.
+        ApiException(statusCode: 429) => e.message,
         ApiException(statusCode: 404) => 'This trail is no longer available.',
         _ =>
           e.fieldErrors['location'] ??
