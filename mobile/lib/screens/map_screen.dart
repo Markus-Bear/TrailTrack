@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../models/condition_report.dart';
 import '../models/trail.dart';
 import '../models/trail_site.dart';
 import '../services/location_service.dart';
@@ -17,6 +18,8 @@ import 'trail_detail_screen.dart';
 /// trailhead form a site, shown as a numbered pin when zoomed out. Tapping a
 /// pin selects the site; tapping a route selects it, asking which route was
 /// meant when several share the path. Tapping elsewhere clears the selection.
+/// The selected route's current reports that say where the problem is, or
+/// those of every route of the selected site, are shown as pins.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key, this.api, this.location, this.onSearch});
 
@@ -59,6 +62,16 @@ class _MapScreenState extends State<MapScreen> {
   LatLng? _myPosition;
   bool _locating = false;
   String? _error;
+
+  /// Current located reports of the selected route or site, shown as pins.
+  List<ConditionReport> _pins = const [];
+
+  /// Located reports already fetched, by trail id, so switching between
+  /// routes does not fetch them again.
+  final Map<int, List<ConditionReport>> _pinsByTrail = {};
+
+  /// Counts pin requests, so an answer for an earlier selection is ignored.
+  int _pinRequest = 0;
 
   @override
   void initState() {
@@ -125,6 +138,7 @@ class _MapScreenState extends State<MapScreen> {
       _selectedTrail = site.hasSeveralRoutes ? null : site.routes.single;
     });
     _fitTo(site.allPoints);
+    _loadPins();
   }
 
   void _selectTrail(Trail trail) {
@@ -132,6 +146,7 @@ class _MapScreenState extends State<MapScreen> {
       _selectedSite = _siteOf(trail);
       _selectedTrail = trail;
     });
+    _loadPins();
   }
 
   void _clearSelection() {
@@ -139,6 +154,65 @@ class _MapScreenState extends State<MapScreen> {
       _selectedSite = null;
       _selectedTrail = null;
     });
+    _loadPins();
+  }
+
+  /// Fetches the current located reports of the selected route, or of every
+  /// route of the selected site, and shows them as pins. Reports shared by
+  /// several routes are shown once.
+  Future<void> _loadPins() async {
+    final routes = _selectedTrail != null
+        ? [_selectedTrail!]
+        : (_selectedSite?.routes ?? const <Trail>[]);
+    final request = ++_pinRequest;
+    if (routes.isEmpty) {
+      setState(() => _pins = const []);
+      return;
+    }
+    try {
+      final perRoute = await Future.wait(routes.map(_locatedReports));
+      if (!mounted || request != _pinRequest) return;
+      final seen = <int>{};
+      setState(() {
+        _pins = [
+          for (final reports in perRoute)
+            for (final report in reports)
+              if (seen.add(report.id)) report,
+        ];
+      });
+    } on TrailApiException {
+      // Pins are extra information; the map works without them.
+      if (mounted && request == _pinRequest) setState(() => _pins = const []);
+    }
+  }
+
+  Future<List<ConditionReport>> _locatedReports(Trail trail) async {
+    final cached = _pinsByTrail[trail.id];
+    if (cached != null) return cached;
+    final detail = await _api.fetchTrailDetail(trail.id);
+    return _pinsByTrail[trail.id] = [
+      for (final report in detail.currentConditions)
+        if (report.location != null) report,
+    ];
+  }
+
+  void _showPin(ConditionReport report) {
+    final elsewhere =
+        report.trailName != null &&
+        (_selectedSite?.routes.every((t) => t.id != report.trailId) ?? false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            [
+              '${report.summary} | ${timeAgo(report.reportedAt, DateTime.now())}',
+              if (elsewhere) 'Reported on ${report.trailName}',
+              if (report.note != null) report.note!,
+            ].join('\n'),
+          ),
+        ),
+      );
   }
 
   /// Shows the phone's position on the map and centres on it, asking for
@@ -204,6 +278,30 @@ class _MapScreenState extends State<MapScreen> {
                   polylines: _buildPolylines(),
                 ),
               ),
+              if (_pins.isNotEmpty)
+                MarkerLayer(
+                  markers: [
+                    for (final report in _pins)
+                      Marker(
+                        point: report.location!,
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.topCenter,
+                        child: Semantics(
+                          label: report.summary,
+                          button: true,
+                          child: GestureDetector(
+                            onTap: () => _showPin(report),
+                            child: Icon(
+                              Icons.location_on,
+                              size: 40,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               if (_myPosition != null)
                 CircleLayer(
                   circles: [
@@ -297,15 +395,20 @@ class _MapScreenState extends State<MapScreen> {
                 site: _selectedSite!,
                 selected: _selectedTrail,
                 onSelectRoute: _selectTrail,
-                onViewDetails: (trail) => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TrailDetailScreen(
-                      trailId: trail.id,
-                      trailName: trail.name,
-                      api: _api,
+                onViewDetails: (trail) async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TrailDetailScreen(
+                        trailId: trail.id,
+                        trailName: trail.name,
+                        api: _api,
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                  // A report may have been added on the detail page.
+                  _pinsByTrail.clear();
+                  if (mounted) _loadPins();
+                },
               ),
             ),
         ],

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
+import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/screens/map_screen.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
@@ -25,13 +27,50 @@ class _FlakyTrailApi extends TrailApi {
 }
 
 class _FakeTrailApi extends TrailApi {
-  _FakeTrailApi(this.trails);
+  _FakeTrailApi(this.trails, {this.reports = const {}});
 
   final List<Trail> trails;
 
+  /// Each trail's current reports, by trail id.
+  final Map<int, List<ConditionReport>> reports;
+  final detailRequests = <int>[];
+
   @override
   Future<List<Trail>> fetchTrails() async => trails;
+
+  @override
+  Future<TrailDetail> fetchTrailDetail(int id) async {
+    detailRequests.add(id);
+    return TrailDetail(
+      id: id,
+      name: 'Trail $id',
+      difficulty: Difficulty.easy,
+      lengthKm: 1,
+      timeToComplete: null,
+      description: null,
+      website: null,
+      currentConditions: reports[id] ?? const [],
+      recentReports: reports[id] ?? const [],
+    );
+  }
 }
+
+ConditionReport _located(int id, int trailId, LatLng at, {String? trailName}) =>
+    ConditionReport(
+      id: id,
+      conditionType: ConditionType.fallenTree,
+      severity: Severity.high,
+      note: null,
+      reportedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      trailId: trailId,
+      trailName: trailName,
+      location: at,
+    );
+
+Finder get _reportPins => find.descendant(
+  of: find.byType(MarkerLayer),
+  matching: find.byIcon(Icons.location_on),
+);
 
 Trail _trail(int id, List<LatLng> line) => Trail(
   id: id,
@@ -155,6 +194,104 @@ void main() {
     await tester.pump();
 
     expect(find.text('Moderate | 1.0 km'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a selected site shows the located reports of all its routes once each, '
+    'and a chip narrows them to that route',
+    (tester) async {
+      Trail route(int id, String name) => Trail(
+        id: id,
+        name: 'Glenbarrow - $name',
+        difficulty: Difficulty.moderate,
+        lengthKm: 2,
+        lines: [
+          [const LatLng(53.0, -7.1), LatLng(53.0 + id / 10, -7.0)],
+        ],
+        siteId: 'site-3',
+        siteName: 'Glenbarrow',
+      );
+      final shared = _located(31, 1, const LatLng(53.05, -7.05));
+      final api = _FakeTrailApi(
+        [route(1, 'Waterfall Loop'), route(2, 'Eco Walk')],
+        reports: {
+          1: [shared, _located(32, 1, const LatLng(53.08, -7.02))],
+          // The same report, shown on the second route as on a shared path.
+          2: [shared],
+        },
+      );
+      await _pumpMap(tester, api);
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.byType(SitePin));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_reportPins, findsNWidgets(2));
+
+      await tester.tap(find.text('Eco Walk'));
+      await tester.pump();
+      expect(_reportPins, findsOneWidget);
+    },
+  );
+
+  testWidgets('tapping a report pin says what was reported, and where', (
+    tester,
+  ) async {
+    final trail = _trail(1, const [LatLng(53.0, -7.4), LatLng(53.2, -7.4)]);
+    final api = _FakeTrailApi(
+      [trail],
+      reports: {
+        1: [
+          _located(
+            40,
+            9,
+            const LatLng(53.1, -7.4),
+            trailName: 'Glenbarrow - Waterfall Loop',
+          ),
+        ],
+      },
+    );
+    await _pumpMap(tester, api);
+    await tester.pump();
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(_reportPins);
+    await tester.pump();
+
+    expect(
+      find.textContaining('Fallen tree, high | 1 hour ago'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Reported on Glenbarrow - Waterfall Loop'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('clearing the selection removes the pins', (tester) async {
+    final trail = _trail(1, const [LatLng(53.0, -7.4), LatLng(53.2, -7.4)]);
+    final api = _FakeTrailApi(
+      [trail],
+      reports: {
+        1: [_located(41, 1, const LatLng(53.15, -7.4))],
+      },
+    );
+    await _pumpMap(tester, api);
+    await tester.pump();
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+    expect(_reportPins, findsOneWidget);
+
+    // Empty map to the right of the trail, clear of the legend and buttons.
+    await tester.tapAt(const Offset(700, 300));
+    // The map waits to rule out a double tap before handling a single tap.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(_reportPins, findsNothing);
   });
 
   testWidgets(
