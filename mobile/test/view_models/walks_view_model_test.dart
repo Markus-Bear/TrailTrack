@@ -61,6 +61,30 @@ void main() {
   });
 
   test(
+    'loading nearby walks again keeps the position, refreshing finds it again',
+    () async {
+      await model.setFilter(WalkFilter.nearMe);
+      location.result = const LocationUnavailable('Location is turned off.');
+
+      await model.load();
+      expect(model.filter, WalkFilter.nearMe);
+      expect(location.calls, 1);
+      expect(api.calls.last, 'near 53.12272 25.0');
+
+      await model.refresh();
+      expect(location.calls, 2);
+      expect(model.filter, WalkFilter.upcoming);
+    },
+  );
+
+  test('tapping "Near me" again finds the position again', () async {
+    await model.setFilter(WalkFilter.nearMe);
+    await model.setFilter(WalkFilter.nearMe);
+
+    expect(location.calls, 2);
+  });
+
+  test(
     'choosing another filter while the position is being found wins',
     () async {
       location.hold = Completer<void>();

@@ -58,7 +58,7 @@ class _WalksView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Community walks')),
       body: RefreshIndicator(
-        onRefresh: model.load,
+        onRefresh: model.refresh,
         child: ListView(
           // Lets a short list still be pulled down to refresh it.
           physics: const AlwaysScrollableScrollPhysics(),

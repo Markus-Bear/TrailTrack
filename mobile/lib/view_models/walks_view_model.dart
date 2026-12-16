@@ -42,6 +42,9 @@ class WalksViewModel extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   String? _locationMessage;
+
+  /// Where "Near me" looks, kept only in memory and only while it is chosen.
+  LatLng? _position;
   late bool _loggedIn;
   int _latestRequest = 0;
   bool _disposed = false;
@@ -59,17 +62,25 @@ class WalksViewModel extends ChangeNotifier {
   /// Whether the user has to log in to see the chosen list.
   bool get loginNeeded => _filter == WalkFilter.mine && !_auth.isLoggedIn;
 
-  /// Chooses which walks to list and loads them.
+  /// Chooses which walks to list and loads them. Choosing "Near me" finds the
+  /// phone's position, also when it was already chosen.
   Future<void> setFilter(WalkFilter filter) async {
     if (filter != _filter) _walks = const [];
     _filter = filter;
     _locationMessage = null;
+    _position = null;
     await load();
   }
 
-  /// Loads the chosen list again. The walks on show stay until the new ones
-  /// arrive, or if they cannot be loaded. An answer to an older request is
-  /// ignored.
+  /// Loads the chosen list again, from where the phone is now for "Near me".
+  Future<void> refresh() async {
+    _position = null;
+    await load();
+  }
+
+  /// Loads the chosen list again, from the same position for "Near me". The
+  /// walks on show stay until the new ones arrive, or if they cannot be
+  /// loaded. An answer to an older request is ignored.
   Future<void> load() async {
     final request = ++_latestRequest;
     _error = null;
@@ -106,9 +117,10 @@ class WalksViewModel extends ChangeNotifier {
       case WalkFilter.mine:
         return _auth.asUser(_api.fetchMine);
       case WalkFilter.nearMe:
-        final position = await _findPosition();
+        final position = _position ?? await _findPosition();
         // Another filter was chosen while the position was being found.
         if (request != _latestRequest) return const [];
+        _position = position;
         if (position == null) _filter = WalkFilter.upcoming;
         return _api.fetchUpcoming(
           near: position,

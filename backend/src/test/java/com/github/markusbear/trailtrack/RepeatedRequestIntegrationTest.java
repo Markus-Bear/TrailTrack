@@ -101,7 +101,7 @@ class RepeatedRequestIntegrationTest {
     }
 
     @Test
-    @DisplayName("a walk is created once, with its organiser going once, and every request gets it back")
+    @DisplayName("a walk is created once, its organiser is going once and every request gets it back")
     void walkIsCreatedOnce() throws Exception {
         CreateWalkRequest walk = new CreateWalkRequest(trailId, "Sunday loop", null,
                 Instant.now().plus(Duration.ofDays(3)), null, null, UUID.randomUUID());

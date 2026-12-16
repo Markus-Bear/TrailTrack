@@ -52,7 +52,7 @@ public class WalkService {
      *
      * @param organiserId the logged-in user, from their token
      * @param request the validated walk
-     * @return the walk as the organiser sees it, and whether it was newly created
+     * @return the walk as the organiser sees it and whether it was newly created
      * @throws TrailNotFoundException if there is no such trail
      * @throws InvalidFieldException if the walk is more than a year ahead
      * @throws ErrorResponseException 409 if another user's walk already uses
