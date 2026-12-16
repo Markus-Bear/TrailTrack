@@ -217,6 +217,27 @@ cd mobile
 flutter test
 ```
 
+### Run the smoke test
+
+The smoke test checks in under a minute that the main features work together:
+
+```bash
+./docs/smoke-test.sh
+```
+
+It starts the backend on a new, empty database, imports the trails, then
+registers users, reports a condition and organises a walk. It also runs the
+app's own API code against the backend. The database is deleted afterwards, so
+the development data is never touched. This needs `curl`, `jq`, the Flutter
+SDK, PostgreSQL running, `DB_PASSWORD` set and an internet connection.
+
+To check a running server instead, for example after deploying, give its
+address. This only reads, so nothing is created on the server:
+
+```bash
+./docs/smoke-test.sh https://trailtrack-api-d99178422c41.herokuapp.com
+```
+
 ### Build the code documentation
 
 The backend is documented with Doxygen and the app with `dart doc`, since
@@ -299,6 +320,8 @@ Commit the changes, then push the `backend/` folder to Heroku:
 ```bash
 git subtree push --prefix backend heroku main
 ```
+
+Then check the server with the [smoke test](#run-the-smoke-test).
 
 Heroku builds the jar (without running the tests, which need a local
 database) and restarts the app. Follow the logs with
