@@ -37,10 +37,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/trails/**").permitAll()
-                        // A walk can be read by anyone; its attendee list cannot.
+                        .requestMatchers(HttpMethod.GET, "/api/walks/mine").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/walks", "/api/walks/{id}").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // Lets failed requests show their real error instead of 401.
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer

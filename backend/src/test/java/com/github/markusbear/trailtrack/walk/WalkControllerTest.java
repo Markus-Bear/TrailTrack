@@ -160,6 +160,22 @@ class WalkControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/walks/mine lists the logged-in user's walks and returns 401 to guests")
+    void mineNeedsLogin() {
+        when(browseService.mine(5L)).thenReturn(List.of(new MyWalk(70L, 9L, "Glenbarrow - Waterfall Loop",
+                "Saturday waterfall walk", Instant.now().plus(Duration.ofDays(2)), WalkStatus.CANCELLED, "Mary", 3,
+                9, RsvpStatus.GOING, false)));
+
+        assertThat(mvc.get().uri("/api/walks/mine").exchange()).hasStatus(401);
+        verifyNoInteractions(browseService, walkService);
+
+        var response = mvc.get().uri("/api/walks/mine").with(jwt().jwt(token -> token.subject("5"))).exchange();
+        assertThat(response).hasStatusOk();
+        assertThat(response).bodyJson().extractingPath("$[0].status").isEqualTo("CANCELLED");
+        assertThat(response).bodyJson().extractingPath("$[0].myRsvp").isEqualTo("GOING");
+    }
+
+    @Test
     @DisplayName("bad browse parameters return 400")
     void badBrowseParametersReturnBadRequest() {
         when(browseService.upcoming(false, null, 53.0, null, null))

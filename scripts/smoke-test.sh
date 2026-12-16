@@ -211,6 +211,9 @@ check_writing() {
   check "the organiser can cancel it" "200 CANCELLED" "$status $(json .status)"
   call GET "/api/walks?trailId=$trail"
   check "a cancelled walk is no longer listed" false "$(json "any(.[]; .id == $walk)")"
+  call GET /api/walks/mine "$tom"
+  check "people who joined it still see that it is cancelled" CANCELLED \
+    "$(json ".[] | select(.id == $walk) | .status")"
 }
 
 check_app() {

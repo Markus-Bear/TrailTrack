@@ -54,6 +54,18 @@ public class WalkController {
     }
 
     /**
+     * The walks the user is going to, interested in or organising, including
+     * cancelled ones and those that started in the last 30 days.
+     *
+     * @param token the logged-in user's token
+     * @return the walks, those still to come first
+     */
+    @GetMapping("/mine")
+    public List<MyWalk> mine(@AuthenticationPrincipal Jwt token) {
+        return browseService.mine(Long.parseLong(token.getSubject()));
+    }
+
+    /**
      * Organises a walk; the organiser is going.
      *
      * @param token the logged-in user's token

@@ -1,5 +1,7 @@
 package com.github.markusbear.trailtrack.walk;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Lists upcoming community walks, optionally only this week's, only those
- * starting near a position, or only one trail's.
+ * Lists community walks: the upcoming ones, optionally only this week's, only
+ * those starting near a position, or only one trail's; and a user's own.
  */
 @Service
 public class WalkBrowseService {
@@ -22,6 +24,8 @@ public class WalkBrowseService {
     static final double DEFAULT_RADIUS_KM = 25;
     /** The largest radius that can be asked for. */
     static final double MAX_RADIUS_KM = 100;
+    /** How long a walk stays in a user's own list after it starts. */
+    static final Duration KEPT_AFTER_START = Duration.ofDays(30);
     /** The most walks returned. */
     static final int MAX_RESULTS = 100;
 
@@ -98,14 +102,58 @@ public class WalkBrowseService {
 
         return jdbc.query(sql.toString(), params, (rs, row) -> {
             long going = rs.getLong("going");
-            int max = rs.getInt("max_attendees");
-            Integer placesLeft = rs.wasNull() ? null : (int) Math.max(0, max - going);
             double distance = rs.getDouble("distance_m");
             Double distanceKm = rs.wasNull() ? null : Math.round(distance / 100) / 10.0;
             return new WalkSummary(rs.getLong("id"), rs.getLong("trail_id"), rs.getString("trail_name").trim(),
                     rs.getString("title"), rs.getTimestamp("scheduled_at").toInstant(),
-                    rs.getString("display_name"), going, placesLeft, distanceKm);
+                    rs.getString("display_name"), going, placesLeft(rs, going), distanceKm);
         });
+    }
+
+    /**
+     * The walks a user is going to, interested in or organising, including
+     * cancelled ones, so they can see that a walk they joined is off. Walks
+     * that started over 30 days ago are left out.
+     *
+     * @param userId the logged-in user, from their token
+     * @return at most 100 walks: those still to come, soonest first, then
+     *         those that have started, newest first
+     */
+    @Transactional(readOnly = true)
+    public List<MyWalk> mine(long userId) {
+        Instant now = Instant.now();
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("now", Timestamp.from(now))
+                .addValue("since", Timestamp.from(now.minus(KEPT_AFTER_START)))
+                .addValue("limit", MAX_RESULTS);
+        return jdbc.query("""
+                SELECT w.id, w.trail_id, t.name AS trail_name, w.title, w.scheduled_at, w.status,
+                       u.display_name, w.organiser_id, w.max_attendees, mine.status AS my_rsvp,
+                       (SELECT count(*) FROM walk_attendees a
+                        WHERE a.walk_event_id = w.id AND a.status = 'GOING') AS going
+                FROM walk_attendees mine
+                JOIN walk_events w ON w.id = mine.walk_event_id
+                JOIN trails t ON t.id = w.trail_id
+                JOIN users u ON u.id = w.organiser_id
+                WHERE mine.user_id = :userId AND mine.status <> 'CANCELLED' AND w.scheduled_at > :since
+                ORDER BY w.scheduled_at <= :now,
+                         CASE WHEN w.scheduled_at > :now THEN w.scheduled_at END,
+                         w.scheduled_at DESC, w.id
+                LIMIT :limit
+                """, params, (rs, row) -> {
+            long going = rs.getLong("going");
+            return new MyWalk(rs.getLong("id"), rs.getLong("trail_id"), rs.getString("trail_name").trim(),
+                    rs.getString("title"), rs.getTimestamp("scheduled_at").toInstant(),
+                    WalkStatus.valueOf(rs.getString("status")), rs.getString("display_name"), going,
+                    placesLeft(rs, going), RsvpStatus.valueOf(rs.getString("my_rsvp")),
+                    rs.getLong("organiser_id") == userId);
+        });
+    }
+
+    private static Integer placesLeft(ResultSet row, long going) throws SQLException {
+        int max = row.getInt("max_attendees");
+        return row.wasNull() ? null : (int) Math.max(0, max - going);
     }
 
     private static ResponseStatusException badRequest(String reason) {

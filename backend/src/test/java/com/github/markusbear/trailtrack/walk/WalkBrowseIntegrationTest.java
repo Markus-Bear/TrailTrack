@@ -156,4 +156,35 @@ class WalkBrowseIntegrationTest {
         assertThat(walks.stream().filter(w -> ours.contains(w.id())).findFirst().orElseThrow().distanceKm())
                 .isEqualTo(1.1);
     }
+
+    @Test
+    @DisplayName("an organiser's own list has cancelled and recent walks too: those to come first, then the past")
+    void ownWalksIncludeCancelledAndRecent() {
+        walk(near, "Near 29 days ago", Duration.ofDays(-29), WalkStatus.SCHEDULED, null);
+        walk(near, "Near 31 days ago", Duration.ofDays(-31), WalkStatus.SCHEDULED, null);
+
+        List<MyWalk> walks = browseService.mine(organiser.getId());
+
+        assertThat(walks).extracting(MyWalk::title).containsExactly("Far tomorrow", "Near in 2 days",
+                "Near cancelled", "Near in 10 days", "Near yesterday", "Near 29 days ago");
+        assertThat(walks).allMatch(MyWalk::organisedByMe);
+        assertThat(walks.get(2).status()).isEqualTo(WalkStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("someone else's own list has only the walks they joined, not those they left")
+    void ownWalksAreThoseJoined() {
+        long left = walk(near, "Left", Duration.ofDays(4), WalkStatus.SCHEDULED, null);
+        rsvp(walkRepository.findById(left).orElseThrow(), friend, RsvpStatus.CANCELLED);
+        long maybe = walk(near, "Maybe", Duration.ofDays(5), WalkStatus.SCHEDULED, null);
+        rsvp(walkRepository.findById(maybe).orElseThrow(), friend, RsvpStatus.INTERESTED);
+
+        List<MyWalk> walks = browseService.mine(friend.getId());
+
+        assertThat(walks).extracting(MyWalk::title).containsExactly("Near in 2 days", "Maybe");
+        assertThat(walks).extracting(MyWalk::myRsvp).containsExactly(RsvpStatus.GOING, RsvpStatus.INTERESTED);
+        assertThat(walks.get(0).placesLeft()).isEqualTo(3);
+        assertThat(walks.get(0).organiserName()).isEqualTo("Browse Organiser");
+        assertThat(walks).noneMatch(MyWalk::organisedByMe);
+    }
 }
