@@ -15,7 +15,7 @@ import java.time.Instant;
  * @param meetingPoint where to meet, or null if not given or the caller is not logged in
  * @param maxAttendees the most people who can go, or null for no limit
  * @param status SCHEDULED, CANCELLED, COMPLETED or REMOVED
- * @param organiserName the organiser's display name
+ * @param organiserName the organiser's display name, or "Hidden" if the walk was removed
  * @param going how many people are going, including the organiser
  * @param interested how many people are interested
  * @param placesLeft how many more can go, or null for no limit

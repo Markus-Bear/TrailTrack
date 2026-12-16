@@ -94,18 +94,22 @@ public class WalkRsvpService {
 
     /**
      * Who is going or interested. Only the organiser and people who are
-     * going can see it.
+     * going can see it. Nobody can once the walk is removed.
      *
      * @param walkId the walk
      * @param userId the logged-in user, from their token
      * @return the people going, then the people interested, each in the
      *         order they joined
      * @throws WalkNotFoundException if there is no such walk
-     * @throws ErrorResponseException 403 if the user is not going
+     * @throws ErrorResponseException 403 if the user is not going, or 409 if
+     *         the walk has been removed
      */
     @Transactional(readOnly = true)
     public List<AttendeeResponse> attendees(long walkId, long userId) {
         WalkEvent walk = walkRepository.findById(walkId).orElseThrow(() -> new WalkNotFoundException(walkId));
+        if (walk.getStatus() == WalkStatus.REMOVED) {
+            throw removed();
+        }
         List<WalkAttendee> attendees = attendeeRepository.findComing(walkId);
         boolean going = attendees.stream()
                 .anyMatch(rsvp -> rsvp.getStatus() == RsvpStatus.GOING && rsvp.getUser().getId() == userId);
@@ -160,7 +164,7 @@ public class WalkRsvpService {
             throw error(HttpStatus.CONFLICT, "This walk has been cancelled");
         }
         if (walk.getStatus() == WalkStatus.REMOVED) {
-            throw error(HttpStatus.CONFLICT, "This walk has been removed");
+            throw removed();
         }
         if (walk.getStatus() == WalkStatus.COMPLETED || !walk.getScheduledAt().isAfter(Instant.now())) {
             throw error(HttpStatus.CONFLICT, "This walk has already started");
@@ -169,6 +173,10 @@ public class WalkRsvpService {
 
     private static boolean isOrganiser(WalkEvent walk, long userId) {
         return walk.getOrganiser().getId() == userId;
+    }
+
+    private static ErrorResponseException removed() {
+        return error(HttpStatus.CONFLICT, "This walk has been removed");
     }
 
     private static ErrorResponseException organiserCannotLeave() {

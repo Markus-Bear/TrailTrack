@@ -25,6 +25,8 @@ public class WalkService {
 
     /** Shown instead of the title of a walk an administrator has removed. */
     static final String REMOVED_TITLE = "Removed walk";
+    /** Shown instead of the name of the organiser of a removed walk. */
+    static final String REMOVED_ORGANISER = "Hidden";
 
     private final WalkEventRepository walkRepository;
     private final WalkAttendeeRepository attendeeRepository;
@@ -114,7 +116,7 @@ public class WalkService {
      * @param callerId the logged-in user, or null for a guest
      * @return the walk, with the caller's own RSVP if they have one; guests
      *         are not told the meeting point. A walk that was removed is returned
-     *         without its text
+     *         without its text or its organiser's name
      * @throws WalkNotFoundException if there is no such walk
      */
     @Transactional(readOnly = true)
@@ -136,7 +138,8 @@ public class WalkService {
                 removed ? REMOVED_TITLE : walk.getTitle(), removed ? null : walk.getDescription(),
                 walk.getScheduledAt(), removed || callerId == null ? null : walk.getMeetingPoint(),
                 walk.getMaxAttendees(), walk.getStatus(),
-                walk.getOrganiser().getDisplayName(), going, interested, placesLeft, myRsvp,
+                removed ? REMOVED_ORGANISER : walk.getOrganiser().getDisplayName(), going, interested, placesLeft,
+                myRsvp,
                 walk.getOrganiser().getId().equals(callerId));
     }
 

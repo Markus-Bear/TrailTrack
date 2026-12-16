@@ -391,11 +391,11 @@ the debug key.
 | GET | `/api/walks/{id}` | No      | Returns a walk with how many are going and interested, plus the meeting point and the caller's own RSVP if logged in; never the attendee list |
 | PUT | `/api/walks/{id}/rsvp` | Yes     | Says the user is `GOING` or `INTERESTED`; 409 if the walk is full, cancelled or has started |
 | DELETE | `/api/walks/{id}/rsvp` | Yes     | Cancels the user's answer; organisers cannot leave their own walk |
-| GET | `/api/walks/{id}/attendees` | Yes     | Lists who is going or interested; only for the organiser and people who are going |
+| GET | `/api/walks/{id}/attendees` | Yes     | Lists who is going or interested; only for the organiser and people who are going; 409 if the walk was removed |
 | POST | `/api/walks/{id}/cancel` | Yes     | Cancels the walk; only for its organiser |
 | POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
 | POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |
-| DELETE | `/api/admin/walks/{id}` | Admin   | Takes down a walk: nobody can join it and its title, description and meeting point are hidden |
+| DELETE | `/api/admin/walks/{id}` | Admin   | Takes down a walk: nobody can join it and its title, description, meeting point, organiser and attendees are hidden |
 | DELETE | `/api/admin/reports/{id}` | Admin  | Takes down a condition report, so it no longer counts towards any trail's conditions |
 
 Endpoints that need a login expect the token from register or login in an

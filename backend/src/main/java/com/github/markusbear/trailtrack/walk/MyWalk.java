@@ -11,7 +11,7 @@ import java.time.Instant;
  * @param title the walk's name, or "Removed walk" if it was removed
  * @param scheduledAt when it starts
  * @param status SCHEDULED, CANCELLED, COMPLETED or REMOVED
- * @param organiserName the organiser's display name
+ * @param organiserName the organiser's display name, or "Hidden" if the walk was removed
  * @param going how many people are going, including the organiser
  * @param placesLeft how many more can go, or null for no limit
  * @param myRsvp the user's answer, GOING or INTERESTED

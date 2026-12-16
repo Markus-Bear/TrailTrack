@@ -116,7 +116,11 @@ class ModerationIntegrationTest {
             assertThat(read).hasStatusOk();
             assertThat(read).bodyJson().extractingPath("$.status").isEqualTo("REMOVED");
             assertThat(read).bodyJson().extractingPath("$.trailName").isEqualTo("Moderation Test Loop");
-            assertThat(read).bodyText().doesNotContain("Rude");
+            assertThat(read).bodyJson().extractingPath("$.organiserName").isEqualTo("Hidden");
+            assertThat(read).bodyText().doesNotContain("Rude").doesNotContain("Mary");
+        }
+        for (String reader : new String[] {tom, mary}) {
+            assertThat(call(HttpMethod.GET, "/api/walks/" + walk + "/attendees", reader, null)).hasStatus(409);
         }
         assertThat(call(HttpMethod.PUT, "/api/walks/" + walk + "/rsvp", tom, "{\"status\": \"INTERESTED\"}"))
                 .hasStatus(409);
@@ -132,7 +136,8 @@ class ModerationIntegrationTest {
         var mine = call(HttpMethod.GET, "/api/walks/mine", tom, null);
 
         assertThat(mine).bodyJson().extractingPath("$[0].status").isEqualTo("REMOVED");
-        assertThat(mine).bodyText().doesNotContain("Rude");
+        assertThat(mine).bodyJson().extractingPath("$[0].organiserName").isEqualTo("Hidden");
+        assertThat(mine).bodyText().doesNotContain("Rude").doesNotContain("Mary");
     }
 
     @Test
