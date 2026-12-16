@@ -5,9 +5,11 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,8 +17,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST endpoints for community walks. Creating a walk needs a login; browsing
- * and reading walks do not.
+ * REST endpoints for community walks. Browsing and reading walks is open to
+ * anyone; everything else needs a login.
  */
 @RestController
 @RequestMapping("/api/walks")
@@ -24,10 +26,12 @@ public class WalkController {
 
     private final WalkService walkService;
     private final WalkBrowseService browseService;
+    private final WalkRsvpService rsvpService;
 
-    public WalkController(WalkService walkService, WalkBrowseService browseService) {
+    public WalkController(WalkService walkService, WalkBrowseService browseService, WalkRsvpService rsvpService) {
         this.walkService = walkService;
         this.browseService = browseService;
+        this.rsvpService = rsvpService;
     }
 
     /**
@@ -70,5 +74,55 @@ public class WalkController {
     @GetMapping("/{id}")
     public WalkResponse get(@PathVariable long id, @AuthenticationPrincipal Jwt token) {
         return walkService.get(id, token == null ? null : Long.parseLong(token.getSubject()));
+    }
+
+    /**
+     * Says the user is going or interested, replacing any earlier answer.
+     *
+     * @param id the walk's id
+     * @param token the logged-in user's token
+     * @param request the answer
+     * @return the updated walk
+     */
+    @PutMapping("/{id}/rsvp")
+    public WalkResponse respond(@PathVariable long id, @AuthenticationPrincipal Jwt token,
+                                @Valid @RequestBody RsvpRequest request) {
+        return rsvpService.respond(id, Long.parseLong(token.getSubject()), request.status());
+    }
+
+    /**
+     * Cancels the user's answer.
+     *
+     * @param id the walk's id
+     * @param token the logged-in user's token
+     * @return the updated walk
+     */
+    @DeleteMapping("/{id}/rsvp")
+    public WalkResponse leave(@PathVariable long id, @AuthenticationPrincipal Jwt token) {
+        return rsvpService.leave(id, Long.parseLong(token.getSubject()));
+    }
+
+    /**
+     * Who is coming, only for the organiser and people coming themselves.
+     *
+     * @param id the walk's id
+     * @param token the logged-in user's token
+     * @return the attendees
+     */
+    @GetMapping("/{id}/attendees")
+    public List<AttendeeResponse> attendees(@PathVariable long id, @AuthenticationPrincipal Jwt token) {
+        return rsvpService.attendees(id, Long.parseLong(token.getSubject()));
+    }
+
+    /**
+     * Cancels the walk, only for its organiser.
+     *
+     * @param id the walk's id
+     * @param token the logged-in user's token
+     * @return the cancelled walk
+     */
+    @PostMapping("/{id}/cancel")
+    public WalkResponse cancel(@PathVariable long id, @AuthenticationPrincipal Jwt token) {
+        return rsvpService.cancel(id, Long.parseLong(token.getSubject()));
     }
 }

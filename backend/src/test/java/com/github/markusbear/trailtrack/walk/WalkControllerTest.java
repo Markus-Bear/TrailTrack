@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
@@ -42,6 +43,9 @@ class WalkControllerTest {
 
     @MockitoBean
     private WalkBrowseService browseService;
+
+    @MockitoBean
+    private WalkRsvpService rsvpService;
 
     private MvcTestResult create(String json) {
         return mvc.post().uri("/api/walks").contentType(MediaType.APPLICATION_JSON).content(json)
@@ -162,6 +166,27 @@ class WalkControllerTest {
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "lat and lon must be given together"));
 
         assertThat(mvc.get().uri("/api/walks?lat=53.0").exchange()).hasStatus(400);
+    }
+
+    @Test
+    @DisplayName("an answer must be GOING or INTERESTED")
+    void invalidAnswersAreRejected() {
+        for (String body : List.of("{}", "{\"status\": \"CANCELLED\"}", "{\"status\": \"MAYBE\"}")) {
+            assertThat(mvc.put().uri("/api/walks/70/rsvp").contentType(MediaType.APPLICATION_JSON).content(body)
+                    .with(jwt().jwt(token -> token.subject("5"))).exchange()).hasStatus(400);
+        }
+        verifyNoInteractions(rsvpService);
+    }
+
+    @Test
+    @DisplayName("joining, leaving, cancelling and the attendee list all return 401 without a login token")
+    void walkActionsRequireToken() {
+        assertThat(mvc.put().uri("/api/walks/70/rsvp").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\": \"GOING\"}").exchange()).hasStatus(401);
+        assertThat(mvc.delete().uri("/api/walks/70/rsvp").exchange()).hasStatus(401);
+        assertThat(mvc.post().uri("/api/walks/70/cancel").exchange()).hasStatus(401);
+        assertThat(mvc.get().uri("/api/walks/70/attendees").exchange()).hasStatus(401);
+        verifyNoInteractions(rsvpService);
     }
 
     @Test

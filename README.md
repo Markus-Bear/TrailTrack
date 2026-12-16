@@ -356,6 +356,10 @@ the debug key.
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
 | POST | `/api/walks` | Yes     | Organises a walk on a trail; the organiser is going |
 | GET | `/api/walks/{id}` | No      | Returns a walk with how many are going and interested, and the caller's own RSVP if logged in; never the attendee list |
+| PUT | `/api/walks/{id}/rsvp` | Yes     | Says the user is `GOING` or `INTERESTED`; 409 if the walk is full, cancelled or has started |
+| DELETE | `/api/walks/{id}/rsvp` | Yes     | Cancels the user's answer; organisers cannot leave their own walk |
+| GET | `/api/walks/{id}/attendees` | Yes     | Lists who is going or interested; only for the organiser and people on the list |
+| POST | `/api/walks/{id}/cancel` | Yes     | Cancels the walk; only for its organiser |
 | POST | `/api/admin/trails/import` | Admin   | Imports County Laois trails from the Sport Ireland register and rebuilds the shared path network |
 | POST | `/api/admin/trails/network` | Admin  | Rebuilds the shared path network on its own |
 
