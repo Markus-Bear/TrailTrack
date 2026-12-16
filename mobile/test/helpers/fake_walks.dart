@@ -30,28 +30,78 @@ WalkSummary testWalk(
   organisedByMe: organisedByMe,
 );
 
-/// Records each request and answers with [upcoming] or [mine], or throws
-/// [error].
+/// The walk as `GET /api/walks/{id}` returns it, 3 days from now with 8
+/// people going, 3 interested and no limit. Values in [changes] replace those.
+WalkDetail testWalkDetail([Map<String, Object?> changes = const {}]) =>
+    WalkDetail.fromJson({
+      'id': 1,
+      'trailId': 9,
+      'trailName': 'Glenbarrow - Waterfall Loop',
+      'title': 'Sunday loop',
+      'description': 'An easy loop at a chatty pace.',
+      'scheduledAt': DateTime.now()
+          .add(const Duration(days: 3))
+          .toUtc()
+          .toIso8601String(),
+      'meetingPoint': 'Trailhead car park',
+      'status': 'SCHEDULED',
+      'organiserName': 'Mary',
+      'going': 8,
+      'interested': 3,
+      'placesLeft': null,
+      'myRsvp': null,
+      'organisedByMe': false,
+      ...changes,
+    });
+
+/// Records each request and answers with [upcoming], [mine], [detail] or
+/// [people], or throws [error].
 class FakeWalkApi extends WalkApi {
-  FakeWalkApi({this.upcoming = const [], this.mine = const [], this.error});
+  FakeWalkApi({
+    this.upcoming = const [],
+    this.mine = const [],
+    this.detail = const {},
+    this.people = const [],
+    this.error,
+  });
 
   List<WalkSummary> upcoming;
   List<WalkSummary> mine;
+
+  /// The opened walk's changes to [testWalkDetail]. Answering, leaving and
+  /// cancelling update it.
+  Map<String, Object?> detail;
+  List<Attendee> people;
   ApiException? error;
+
+  /// Thrown when the user answers, leaves or cancels.
+  ApiException? refusal;
+
+  /// Thrown when asking who is coming.
+  ApiException? peopleError;
+
+  /// When set, the answer to who is coming waits for it.
+  Completer<void>? holdPeople;
   final calls = <String>[];
 
   /// When set, requests wait for it before answering.
   Completer<void>? hold;
 
-  Future<List<WalkSummary>> _answer(
-    String call,
-    List<WalkSummary> walks,
-  ) async {
+  Future<T> _answer<T>(String call, T answer) async {
     calls.add(call);
     final failure = error;
     await hold?.future;
     if (failure != null) throw failure;
-    return walks;
+    return answer;
+  }
+
+  Future<WalkDetail> _change(String call, Map<String, Object?> changes) {
+    if (refusal != null) {
+      calls.add(call);
+      return Future.error(refusal!);
+    }
+    detail = {...detail, ...changes};
+    return _answer(call, testWalkDetail(detail));
   }
 
   @override
@@ -71,4 +121,29 @@ class FakeWalkApi extends WalkApi {
   @override
   Future<List<WalkSummary>> fetchMine(String token) =>
       _answer('mine $token', mine);
+
+  @override
+  Future<WalkDetail> fetchWalk(int id, {String? token}) => _answer(
+    'walk ${token ?? 'guest'}',
+    testWalkDetail({...detail, if (token == null) 'meetingPoint': null}),
+  );
+
+  @override
+  Future<WalkDetail> respond(int id, RsvpStatus status, String token) =>
+      _change('respond ${status.apiName}', {'myRsvp': status.apiName});
+
+  @override
+  Future<WalkDetail> leave(int id, String token) =>
+      _change('leave', {'myRsvp': null});
+
+  @override
+  Future<WalkDetail> cancel(int id, String token) =>
+      _change('cancel', {'status': 'CANCELLED'});
+
+  @override
+  Future<List<Attendee>> fetchAttendees(int id, String token) async {
+    await holdPeople?.future;
+    if (peopleError != null) throw peopleError!;
+    return _answer('attendees', people);
+  }
 }
