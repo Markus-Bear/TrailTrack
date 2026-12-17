@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
@@ -45,6 +47,10 @@ class FakeDetailTrailApi extends TrailApi {
   List<List<LatLng>>? route;
   int calls = 0;
 
+  /// When set, the details or the route are not returned until it completes.
+  Completer<void>? hold;
+  Completer<void>? holdRoute;
+
   /// The ids asked for, in order.
   final List<int> requested = [];
 
@@ -52,12 +58,16 @@ class FakeDetailTrailApi extends TrailApi {
   Future<TrailDetail> fetchTrailDetail(int id) async {
     calls++;
     requested.add(id);
+    await hold?.future;
     if (error != null) throw error!;
     return detail ?? testTrailDetail();
   }
 
   @override
-  Future<List<List<LatLng>>?> fetchRoute(int id) async => route;
+  Future<List<List<LatLng>>?> fetchRoute(int id) async {
+    await holdRoute?.future;
+    return route;
+  }
 }
 
 /// A straight 300 m route around 53.1225, -7.45, near Glenbarrow.
