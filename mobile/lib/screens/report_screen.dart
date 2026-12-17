@@ -8,6 +8,7 @@ import '../services/report_api.dart';
 import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/report_view_model.dart';
+import '../widgets/condition_style.dart';
 import 'login_screen.dart';
 import 'pick_location_screen.dart';
 
@@ -287,18 +288,6 @@ class _ConditionTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  static IconData _icon(ConditionType type) => switch (type) {
-    ConditionType.clear => Icons.check_circle_outline,
-    ConditionType.mud => Icons.landslide_outlined,
-    ConditionType.flooding => Icons.flood_outlined,
-    ConditionType.fallenTree => Icons.forest_outlined,
-    ConditionType.stormDamage => Icons.thunderstorm_outlined,
-    ConditionType.closure => Icons.block,
-    ConditionType.forestryWork => Icons.agriculture_outlined,
-    ConditionType.livestock => Icons.pets,
-    ConditionType.other => Icons.more_horiz,
-  };
-
   @override
   Widget build(BuildContext context) {
     final colours = Theme.of(context).colorScheme;
@@ -320,7 +309,7 @@ class _ConditionTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(_icon(type), size: 28),
+              Icon(type.outlinedIcon, size: 28),
               const SizedBox(height: 6),
               Text(
                 type.label,
