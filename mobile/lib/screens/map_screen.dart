@@ -183,7 +183,7 @@ class _MapScreenState extends State<MapScreen> {
           for (final reports in perRoute)
             for (final report in reports)
               if (seen.add(report.id)) report,
-        ];
+        ]..sort(ConditionReport.worstFirst);
       });
     } on TrailApiException {
       // Pins are extra information; the map works without them.
@@ -286,7 +286,8 @@ class _MapScreenState extends State<MapScreen> {
               if (_pins.isNotEmpty)
                 MarkerLayer(
                   markers: [
-                    for (final report in _pins)
+                    // The last marker is on top and gets the tap.
+                    for (final report in _pins.reversed)
                       Marker(
                         point: report.location!,
                         width: 40,
