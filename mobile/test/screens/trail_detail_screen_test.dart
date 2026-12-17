@@ -7,11 +7,14 @@ import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/screens/trail_detail_screen.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
+import 'package:trailtrack/theme/app_theme.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
+import 'package:trailtrack/widgets/condition_style.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_report_api.dart';
 import '../helpers/fake_trail_detail.dart';
+import '../helpers/large_text.dart';
 
 Future<void> _open(
   WidgetTester tester,
@@ -22,6 +25,7 @@ Future<void> _open(
   await tester.pumpWidget(
     withAuth(
       MaterialApp(
+        theme: AppTheme.light,
         home: TrailDetailScreen(
           trailId: 9,
           trailName: 'Glenbarrow - Waterfall Loop',
@@ -40,9 +44,10 @@ void main() {
     await _open(tester, FakeDetailTrailApi());
 
     expect(find.text('3.2 km'), findsOneWidget);
-    expect(find.text('Moderate'), findsOneWidget);
-    expect(find.text('1 hour'), findsOneWidget);
-    expect(find.text('Mud, moderate | 2 hours ago'), findsOneWidget);
+    // The trail's difficulty and the severity of the mud.
+    expect(find.text('Moderate'), findsNWidgets(2));
+    expect(find.text('1 h'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mud, moderate, 2 hours ago'), findsOneWidget);
     expect(find.textContaining('Muddy by the waterfall steps'), findsOneWidget);
   });
 
@@ -125,9 +130,9 @@ void main() {
       FakeDetailTrailApi(detail: testTrailDetail(reports: [shared])),
     );
 
-    expect(
+    await tester.scrollUntilVisible(
       find.textContaining('On the shared path with Glenbarrow - Eco Walk'),
-      findsOneWidget,
+      100,
     );
   });
 
@@ -243,7 +248,7 @@ void main() {
     await tester.fling(find.text('3.2 km'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.textContaining('may be out of date'), findsOneWidget);
-    expect(find.text('Mud, moderate | 2 hours ago'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mud, moderate, 2 hours ago'), findsOneWidget);
 
     api.error = null;
     await tester.tap(find.text('Retry'));
@@ -261,5 +266,47 @@ void main() {
 
     expect(find.text('This trail is no longer available.'), findsOneWidget);
     expect(find.text('Report condition'), findsNothing);
+  });
+
+  testWidgets('conditions are in two columns and an odd one fills its row, '
+      'also with large text', (tester) async {
+    useLargeText(tester);
+    ConditionReport report(int id, ConditionType type, Severity? severity) =>
+        ConditionReport(
+          id: id,
+          conditionType: type,
+          severity: severity,
+          note: null,
+          reportedAt: DateTime.now().subtract(const Duration(hours: 2)),
+        );
+    final reports = [
+      report(1, ConditionType.stormDamage, Severity.moderate),
+      report(2, ConditionType.mud, Severity.high),
+      report(3, ConditionType.clear, null),
+    ];
+
+    Future<List<Rect>> tiles(int count) async {
+      await tester.pumpWidget(const SizedBox());
+      await _open(
+        tester,
+        FakeDetailTrailApi(
+          detail: testTrailDetail(reports: reports.sublist(0, count)),
+        ),
+      );
+      final found = find.byType(ConditionTile);
+      return [for (var i = 0; i < count; i++) tester.getRect(found.at(i))];
+    }
+
+    const full = 360 - 2 * 16;
+    expect((await tiles(1)).single.width, full);
+
+    final two = await tiles(2);
+    expect(two[0].width, (full - 10) / 2);
+    expect(two[1].topLeft, two[0].topRight + const Offset(10, 0));
+    expect(two[1].size, two[0].size);
+
+    final three = await tiles(3);
+    expect(three[2].width, full);
+    expect(three[2].top, three[0].bottom + 10);
   });
 }
