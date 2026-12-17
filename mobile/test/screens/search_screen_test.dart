@@ -36,9 +36,7 @@ Future<void> _open(
 }
 
 void main() {
-  testWidgets('lists trails A to Z with their latest condition', (
-    tester,
-  ) async {
+  testWidgets('lists trails A to Z with their worst condition', (tester) async {
     await _open(
       tester,
       FakeSearchTrailApi([
@@ -49,7 +47,7 @@ void main() {
 
     expect(find.text('2 trails, A to Z'), findsOneWidget);
     expect(find.text('Mud, moderate'), findsOneWidget);
-    expect(find.text('No recent reports'), findsOneWidget);
+    expect(find.text('No current conditions'), findsOneWidget);
     expect(find.text('Moderate | 3.2 km'), findsNWidgets(2));
   });
 
@@ -214,6 +212,23 @@ void main() {
     expect(picked, 'Glenbarrow - Waterfall Loop');
   });
 
+  testWidgets('a result says how many conditions its trail has besides the '
+      'worst', (tester) async {
+    useLargeText(tester);
+    final api = FakeSearchTrailApi([
+      searchResult(9, 'Glenbarrow - Waterfall Loop', moreConditions: 2),
+    ]);
+    await _open(tester, api);
+    expect(find.text('Mud, moderate'), findsOneWidget);
+    expect(find.text('+2 more'), findsOneWidget);
+
+    api.results = [searchResult(9, 'Glenbarrow - Waterfall Loop')];
+    await tester.tap(find.text('Easy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mud, moderate'), findsOneWidget);
+    expect(find.textContaining('more'), findsNothing);
+  });
+
   testWidgets('the last trail is not behind the navigation buttons', (
     tester,
   ) async {
@@ -225,7 +240,7 @@ void main() {
     );
     await expectAboveNavigationButtons(
       tester,
-      find.text('No recent reports').last,
+      find.text('No current conditions').last,
     );
   });
 }

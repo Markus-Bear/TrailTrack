@@ -154,6 +154,20 @@ void main() {
     expect(find.text('Recent reports'), findsNothing);
   });
 
+  testWidgets(
+    'a trail whose reports no longer apply has no current conditions',
+    (tester) async {
+      await _open(
+        tester,
+        FakeDetailTrailApi(detail: testTrailDetail(current: const [])),
+      );
+
+      expect(find.text('No current conditions'), findsOneWidget);
+      expect(find.text('No recent reports'), findsNothing);
+      expect(find.text('Recent reports'), findsOneWidget);
+    },
+  );
+
   testWidgets('a trail that no longer exists says so, with no Retry', (
     tester,
   ) async {

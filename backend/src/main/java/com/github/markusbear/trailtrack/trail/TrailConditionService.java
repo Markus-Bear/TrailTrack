@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -24,6 +23,16 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class TrailConditionService {
+
+    /** Reports of the same condition at most this far apart are about the same problem. */
+    static final double SAME_SPOT_METRES = 100;
+
+    /** Closures come first, whatever their severity. Only CLEAR has no severity. */
+    private static final Comparator<ReportResponse> WORST_FIRST = Comparator
+            .comparing((ReportResponse report) -> report.conditionType() == ConditionType.CLOSURE)
+            .thenComparing(ReportResponse::severity, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(ReportResponse::reportedAt)
+            .reversed();
 
     private final ConditionReportRepository reportRepository;
 
@@ -70,24 +79,41 @@ public class TrailConditionService {
     }
 
     /**
-     * The newest report of each condition type that has not expired. A CLEAR
-     * report means the trail was fine at that time, so reports older than
-     * the newest CLEAR are left out, even once that CLEAR has expired.
+     * The problems on a trail that have not expired, or the newest report if
+     * it says the trail is clear. A newer report replaces an older one of the
+     * same type if both are at about the same spot or neither has a location.
+     * A CLEAR report means the trail was fine at that time, so reports older
+     * than the newest CLEAR are left out, even once that CLEAR has expired.
      *
      * @param newestFirst one trail's reports, newest first
      * @param now the time to check expiry against
-     * @return at most one report per condition type, newest first
+     * @return the conditions, closures first, then the highest severity, then the newest
      */
     static List<ReportResponse> currentConditions(List<ReportResponse> newestFirst, Instant now) {
-        Map<ConditionType, ReportResponse> latest = new LinkedHashMap<>();
+        List<ReportResponse> current = new ArrayList<>();
         for (ReportResponse report : newestFirst) {
-            if (report.conditionType().isCurrent(report.reportedAt(), now)) {
-                latest.putIfAbsent(report.conditionType(), report);
+            boolean isClear = report.conditionType() == ConditionType.CLEAR;
+            // A problem reported after a CLEAR contradicts it, even once the problem has expired.
+            boolean contradicted = isClear && report != newestFirst.getFirst();
+            if (report.conditionType().isCurrent(report.reportedAt(), now) && !contradicted
+                    && current.stream().noneMatch(newer -> replaces(newer, report))) {
+                current.add(report);
             }
-            if (report.conditionType() == ConditionType.CLEAR) {
+            if (isClear) {
                 break;
             }
         }
-        return List.copyOf(latest.values());
+        current.sort(WORST_FIRST);
+        return List.copyOf(current);
+    }
+
+    private static boolean replaces(ReportResponse newer, ReportResponse older) {
+        if (newer.conditionType() != older.conditionType()) {
+            return false;
+        }
+        if (newer.location() == null || older.location() == null) {
+            return newer.location() == older.location();
+        }
+        return newer.location().metresTo(older.location()) <= SAME_SPOT_METRES;
     }
 }

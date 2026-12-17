@@ -25,7 +25,7 @@ class TrailDetail {
   final String? description;
   final String? website;
 
-  /// The newest report of each condition type, newest first.
+  /// The conditions now: closures, then the highest severity, then the newest.
   final List<ConditionReport> currentConditions;
 
   /// The reports that have not expired, newest first.

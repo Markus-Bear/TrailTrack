@@ -191,7 +191,7 @@ check_writing() {
   check "it shows on a route sharing that path" true "$([ "$sharing" != none ] && echo true)"
   call GET /api/trails/search
   check "search shows it for that route too" "$id" \
-    "$(json ".[] | select(.id == $sharing) | .latestReport.id")"
+    "$(json ".[] | select(.id == $sharing) | .worstCondition.id")"
   call POST "/api/trails/$trail/reports" "$mary" "{\"conditionType\": \"MUD\", \"severity\": \"LOW\",
     \"clientRef\": \"$(uuidgen)\", \"location\": {\"latitude\": 52, \"longitude\": -9}}"
   check "a location far from the trail is refused" 400 "$status"

@@ -225,7 +225,7 @@ class _DetailBody extends StatelessWidget {
         Text('Current conditions', style: text.titleSmall),
         const SizedBox(height: 8),
         if (detail.currentConditions.isEmpty)
-          const _NoReports()
+          _NoConditions(hasReports: detail.recentReports.isNotEmpty)
         else
           _ConditionTiles(detail.currentConditions, now: now),
         if (route != null && located.isNotEmpty) ...[
@@ -337,9 +337,12 @@ class _ConditionTiles extends StatelessWidget {
   }
 }
 
-/// Shown instead of the conditions when nobody has reported any lately.
-class _NoReports extends StatelessWidget {
-  const _NoReports();
+/// Shown instead of the conditions when there are none.
+class _NoConditions extends StatelessWidget {
+  const _NoConditions({required this.hasReports});
+
+  /// Whether there are recent reports, which then no longer apply.
+  final bool hasReports;
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +360,7 @@ class _NoReports extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'No recent reports',
+                    hasReports ? 'No current conditions' : 'No recent reports',
                     style: text.bodyLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),

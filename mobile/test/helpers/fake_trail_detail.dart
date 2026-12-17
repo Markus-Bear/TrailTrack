@@ -9,6 +9,7 @@ import 'package:trailtrack/services/trail_api.dart';
 /// The Glenbarrow Waterfall Loop with one mud report from two hours ago.
 TrailDetail testTrailDetail({
   List<ConditionReport>? reports,
+  List<ConditionReport>? current,
   List<SharedPath> sharedPaths = const [],
 }) {
   final recent =
@@ -30,7 +31,7 @@ TrailDetail testTrailDetail({
     timeToComplete: '1 hour',
     description: 'A loop past the Glenbarrow waterfall.',
     website: null,
-    currentConditions: recent,
+    currentConditions: current ?? recent,
     recentReports: recent,
     sharedPaths: sharedPaths,
   );

@@ -7,23 +7,28 @@ import 'package:trailtrack/models/trail_search_result.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
 
-TrailSearchResult searchResult(int id, String name, {double? distanceKm}) =>
-    TrailSearchResult(
-      id: id,
-      name: name,
-      difficulty: Difficulty.moderate,
-      lengthKm: 3.2,
-      distanceKm: distanceKm,
-      latestReport: id == 9
-          ? ConditionReport(
-              id: 3,
-              conditionType: ConditionType.mud,
-              severity: Severity.moderate,
-              note: null,
-              reportedAt: DateTime.now(),
-            )
-          : null,
-    );
+TrailSearchResult searchResult(
+  int id,
+  String name, {
+  double? distanceKm,
+  int moreConditions = 0,
+}) => TrailSearchResult(
+  id: id,
+  name: name,
+  difficulty: Difficulty.moderate,
+  lengthKm: 3.2,
+  distanceKm: distanceKm,
+  worstCondition: id == 9
+      ? ConditionReport(
+          id: 3,
+          conditionType: ConditionType.mud,
+          severity: Severity.moderate,
+          note: null,
+          reportedAt: DateTime.now(),
+        )
+      : null,
+  moreConditions: moreConditions,
+);
 
 /// Records each search and answers with [results].
 class FakeSearchTrailApi extends TrailApi {

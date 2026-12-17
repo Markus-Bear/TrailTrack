@@ -12,8 +12,10 @@ import com.github.markusbear.trailtrack.report.ReportResponse;
  * @param waymarkColour colour of the route's signs, e.g. "blue", or "unknown"
  * @param distanceKm kilometres from the searcher to the nearest point of the
  *        trail, null when searching by name only
- * @param latestReport the trail's newest current condition, or null
+ * @param worstCondition the worst of the trail's current conditions (a closure
+ *        first, then the highest severity, then the newest), or null
+ * @param moreConditions how many other current conditions the trail has
  */
 public record TrailSearchResult(Long id, String name, String difficulty, Double lengthKm, String waymarkColour,
-                                Double distanceKm, ReportResponse latestReport) {
+                                Double distanceKm, ReportResponse worstCondition, int moreConditions) {
 }
