@@ -287,4 +287,27 @@ void main() {
     await expectLater(sending, completes);
     await expectLater(locating, completes);
   });
+
+  test('nothing can be sent while the position is being found', () async {
+    final api = FakeReportApi();
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer();
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+      location: location,
+    )..selectCondition(ConditionType.mud);
+
+    final locating = model.useMyLocation();
+    expect(model.canSubmit, isFalse);
+    expect(await model.submit(), isNull);
+    expect(api.sent, isEmpty);
+
+    location.hold!.complete();
+    await locating;
+    expect(model.canSubmit, isTrue);
+    await model.submit();
+    expect(api.sent.single['location'], glenbarrowCarPark);
+  });
 }

@@ -260,7 +260,11 @@ class _ReportFormState extends State<_ReportForm> {
                           dimension: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Submit report'),
+                      : Text(
+                          model.locating
+                              ? 'Finding your location...'
+                              : 'Submit report',
+                        ),
                 ),
               ],
             ),

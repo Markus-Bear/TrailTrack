@@ -112,7 +112,8 @@ class ReportViewModel extends ChangeNotifier {
       _conditionType != null && _conditionType != ConditionType.clear;
 
   /// Whether Submit is enabled: a condition is chosen and nothing is sending.
-  bool get canSubmit => _conditionType != null && !_busy;
+  /// Not while the position is being found, as the report would go without it.
+  bool get canSubmit => _conditionType != null && !_busy && !_locating;
 
   /// Chooses the condition being reported.
   void selectCondition(ConditionType type) {
@@ -138,10 +139,11 @@ class ReportViewModel extends ChangeNotifier {
   /// Sends the report.
   ///
   /// @param note optional extra detail
-  /// @return the stored report, or null if it could not be sent
+  /// @return the stored report, or null if it could not be sent or
+  ///         [canSubmit] is false
   Future<ConditionReport?> submit({String? note}) async {
     final type = _conditionType;
-    if (type == null || _busy) return null;
+    if (type == null || !canSubmit) return null;
     final _Contents contents = (
       type: type,
       severity: needsSeverity ? _severity : null,

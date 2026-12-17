@@ -345,4 +345,53 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(results.single, isNull);
   });
+
+  testWidgets('Submit says the position is being found and waits for it', (
+    tester,
+  ) async {
+    final api = FakeReportApi();
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer();
+    await _open(tester, api, location: location);
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pump();
+    final waiting = find.widgetWithText(
+      FilledButton,
+      'Finding your location...',
+    );
+    expect(tester.widget<FilledButton>(waiting).onPressed, isNull);
+
+    location.hold!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(api.sent.single['location'], glenbarrowCarPark);
+  });
+
+  testWidgets('a report can still be sent when the position is not found', (
+    tester,
+  ) async {
+    final api = FakeReportApi();
+    await _open(
+      tester,
+      api,
+      location: FakeLocationService(
+        const LocationUnavailable('Could not find your location.'),
+      ),
+    );
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    expect(api.sent.single['location'], isNull);
+  });
 }
