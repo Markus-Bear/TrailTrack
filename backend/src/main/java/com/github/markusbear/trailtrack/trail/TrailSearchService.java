@@ -114,7 +114,7 @@ public class TrailSearchService {
             byTrail.computeIfAbsent(report.getTrail().getId(), id -> new ArrayList<>())
                     .add(ReportResponse.from(report));
         }
-        byTrail.forEach((trailId, newestFirst) -> TrailDetailService.currentConditions(newestFirst, now)
+        byTrail.forEach((trailId, newestFirst) -> TrailConditionService.currentConditions(newestFirst, now)
                 .stream()
                 .findFirst()
                 .ifPresent(report -> latest.put(trailId, report)));
