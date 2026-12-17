@@ -1,13 +1,5 @@
 package com.github.markusbear.trailtrack.trail;
 
-import com.github.markusbear.trailtrack.report.ConditionReport;
-import com.github.markusbear.trailtrack.report.ConditionReportRepository;
-import com.github.markusbear.trailtrack.report.ConditionType;
-import com.github.markusbear.trailtrack.report.ReportResponse;
-import com.github.markusbear.trailtrack.report.ReportStatus;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,11 +21,11 @@ public class TrailSearchService {
     static final double MAX_RADIUS_KM = 100;
 
     private final TrailRepository trailRepository;
-    private final ConditionReportRepository reportRepository;
+    private final TrailConditionService conditionService;
 
-    public TrailSearchService(TrailRepository trailRepository, ConditionReportRepository reportRepository) {
+    public TrailSearchService(TrailRepository trailRepository, TrailConditionService conditionService) {
         this.trailRepository = trailRepository;
-        this.reportRepository = reportRepository;
+        this.conditionService = conditionService;
     }
 
     /**
@@ -67,14 +59,15 @@ public class TrailSearchService {
         List<TrailSearchRow> rows = lat == null
                 ? trailRepository.searchByName(pattern)
                 : trailRepository.searchNear(lon, lat, radius * 1000, pattern);
-        Map<Long, ReportResponse> latest = latestReports(rows);
+        Map<Long, TrailConditions> conditions = conditionService.conditionsOf(
+                rows.stream().map(TrailSearchRow::getId).toList());
 
         return rows.stream()
                 .map(row -> new TrailSearchResult(row.getId(), row.getName(), row.getDifficulty(),
                         row.getLengthKm(),
                         WaymarkColour.fromDescription(row.getWaymarking()).name().toLowerCase(Locale.ROOT),
                         row.getDistanceMetres() == null ? null : row.getDistanceMetres() / 1000,
-                        latest.get(row.getId())))
+                        conditions.get(row.getId()).current().stream().findFirst().orElse(null)))
                 .toList();
     }
 
@@ -95,30 +88,6 @@ public class TrailSearchService {
                 .replace("%", "\\%")
                 .replace("_", "\\_");
         return "%" + escaped + "%";
-    }
-
-    /**
-     * Each trail's newest current condition: the first of its current
-     * conditions, so expired reports and reports before a CLEAR are skipped.
-     */
-    private Map<Long, ReportResponse> latestReports(List<TrailSearchRow> rows) {
-        Map<Long, ReportResponse> latest = new HashMap<>();
-        if (rows.isEmpty()) {
-            return latest;
-        }
-        List<Long> ids = rows.stream().map(TrailSearchRow::getId).toList();
-        Instant now = Instant.now();
-        Map<Long, List<ReportResponse>> byTrail = new HashMap<>();
-        for (ConditionReport report : reportRepository.findRecentForTrails(ids,
-                now.minus(ConditionType.LONGEST_LIFETIME), ReportStatus.REMOVED)) {
-            byTrail.computeIfAbsent(report.getTrail().getId(), id -> new ArrayList<>())
-                    .add(ReportResponse.from(report));
-        }
-        byTrail.forEach((trailId, newestFirst) -> TrailConditionService.currentConditions(newestFirst, now)
-                .stream()
-                .findFirst()
-                .ifPresent(report -> latest.put(trailId, report)));
-        return latest;
     }
 
     private static ResponseStatusException badRequest(String reason) {

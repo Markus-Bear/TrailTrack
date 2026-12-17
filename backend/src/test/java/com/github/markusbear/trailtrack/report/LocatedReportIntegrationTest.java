@@ -151,6 +151,16 @@ class LocatedReportIntegrationTest {
     }
 
     @Test
+    @DisplayName("search shows a report on shared path for every route its trail page shows it on")
+    void searchAgreesWithTrailPage() {
+        ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
+
+        assertThat(latestInSearch("Located Test Main").id()).isEqualTo(report.id());
+        assertThat(latestInSearch("Located Test Sharing").id()).isEqualTo(report.id());
+        assertThat(latestInSearch("Located Test Crossing")).isNull();
+    }
+
+    @Test
     @DisplayName("a report taken down by an administrator is gone from routes sharing its path and from search")
     void removedReportIsGoneEverywhere() {
         ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
