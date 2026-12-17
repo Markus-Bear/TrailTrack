@@ -42,6 +42,7 @@ class ReportViewModel extends ChangeNotifier {
   bool _busy = false;
   String? _error;
   bool _sessionExpired = false;
+  bool _disposed = false;
 
   /// The reference each version of the report was sent with. The same version
   /// keeps its reference, so sending it again after a lost reply does not
@@ -76,7 +77,7 @@ class ReportViewModel extends ChangeNotifier {
   Future<void> useMyLocation() async {
     _locating = true;
     _locationError = null;
-    notifyListeners();
+    _notify();
     final result = await _locationService.currentPosition(
       allowLastKnown: false,
     );
@@ -87,7 +88,7 @@ class ReportViewModel extends ChangeNotifier {
         _locationError = '$reason You can pick the place on the map instead.';
     }
     _locating = false;
-    notifyListeners();
+    _notify();
   }
 
   /// Sets the report's location to a point picked on the map.
@@ -95,7 +96,7 @@ class ReportViewModel extends ChangeNotifier {
     _location = point;
     _locationError = null;
     _error = null;
-    notifyListeners();
+    _notify();
   }
 
   /// Removes the location, so the report is sent without one.
@@ -103,7 +104,7 @@ class ReportViewModel extends ChangeNotifier {
     _location = null;
     _locationError = null;
     _error = null;
-    notifyListeners();
+    _notify();
   }
 
   /// Clear reports have no severity.
@@ -117,13 +118,13 @@ class ReportViewModel extends ChangeNotifier {
   void selectCondition(ConditionType type) {
     _conditionType = type;
     _error = null;
-    notifyListeners();
+    _notify();
   }
 
   /// Chooses how bad the condition is.
   void selectSeverity(Severity severity) {
     _severity = severity;
-    notifyListeners();
+    _notify();
   }
 
   /// Removes the request to log in, once the user has. The report is kept as
@@ -131,7 +132,7 @@ class ReportViewModel extends ChangeNotifier {
   void loggedInAgain() {
     _sessionExpired = false;
     _error = null;
-    notifyListeners();
+    _notify();
   }
 
   /// Sends the report.
@@ -140,7 +141,7 @@ class ReportViewModel extends ChangeNotifier {
   /// @return the stored report, or null if it could not be sent
   Future<ConditionReport?> submit({String? note}) async {
     final type = _conditionType;
-    if (type == null) return null;
+    if (type == null || _busy) return null;
     final _Contents contents = (
       type: type,
       severity: needsSeverity ? _severity : null,
@@ -152,7 +153,7 @@ class ReportViewModel extends ChangeNotifier {
     _busy = true;
     _error = null;
     _sessionExpired = false;
-    notifyListeners();
+    _notify();
     try {
       return await _auth.asUser(
         (token) => _api.submit(
@@ -171,7 +172,17 @@ class ReportViewModel extends ChangeNotifier {
       return null;
     } finally {
       _busy = false;
-      notifyListeners();
+      _notify();
     }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

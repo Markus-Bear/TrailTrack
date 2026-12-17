@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -310,5 +312,37 @@ void main() {
     expect(find.textContaining('another account'), findsOneWidget);
     expect(results.single, isNull);
     expect(api.sent, hasLength(1));
+  });
+
+  testWidgets('Back does nothing while the report is being sent', (
+    tester,
+  ) async {
+    final api = FakeReportApi()..hold = Completer();
+    final results = await _open(tester, api);
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pump();
+    await tester.tap(find.byType(BackButton));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('What did you find?'), findsOneWidget);
+
+    api.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(results.single?.id, 50);
+  });
+
+  testWidgets('Back closes the form when nothing is being sent', (
+    tester,
+  ) async {
+    final results = await _open(tester, FakeReportApi());
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(results.single, isNull);
   });
 }

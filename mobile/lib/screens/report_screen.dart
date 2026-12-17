@@ -117,149 +117,153 @@ class _ReportFormState extends State<_ReportForm> {
   Widget build(BuildContext context) {
     final model = context.watch<ReportViewModel>();
     final text = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Report condition'),
-            Text(
-              widget.trailName,
-              style: text.bodySmall,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('What did you find?', style: text.titleSmall),
-          const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.15,
+    // Leaving while the report is being sent would hide whether it was stored.
+    return PopScope(
+      canPop: !model.busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final type in ConditionType.values)
-                _ConditionTile(
-                  type: type,
-                  selected: model.conditionType == type,
-                  onTap: () => model.selectCondition(type),
-                ),
+              const Text('Report condition'),
+              Text(
+                widget.trailName,
+                style: text.bodySmall,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
-          if (model.needsSeverity) ...[
-            const SizedBox(height: 20),
-            Text('How bad is it?', style: text.titleSmall),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('What did you find?', style: text.titleSmall),
             const SizedBox(height: 8),
-            SegmentedButton<Severity>(
-              segments: [
-                for (final s in Severity.values)
-                  ButtonSegment(value: s, label: Text(s.label)),
-              ],
-              selected: {model.severity},
-              onSelectionChanged: (choice) =>
-                  model.selectSeverity(choice.first),
-            ),
-          ],
-          const SizedBox(height: 20),
-          Text('Where is it? (optional)', style: text.titleSmall),
-          const SizedBox(height: 4),
-          if (model.location == null) ...[
-            Wrap(
-              spacing: 8,
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.15,
               children: [
-                OutlinedButton.icon(
-                  onPressed: model.locating ? null : model.useMyLocation,
-                  icon: const Icon(Icons.my_location),
-                  label: const Text('Use my location'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: model.locating ? null : _pickOnMap,
-                  icon: const Icon(Icons.map_outlined),
-                  label: const Text('Pick on the map'),
-                ),
+                for (final type in ConditionType.values)
+                  _ConditionTile(
+                    type: type,
+                    selected: model.conditionType == type,
+                    onTap: () => model.selectCondition(type),
+                  ),
               ],
             ),
-            if (model.locating) const LinearProgressIndicator(),
-            if (model.locationError != null)
-              Text(
-                model.locationError!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            if (model.needsSeverity) ...[
+              const SizedBox(height: 20),
+              Text('How bad is it?', style: text.titleSmall),
+              const SizedBox(height: 8),
+              SegmentedButton<Severity>(
+                segments: [
+                  for (final s in Severity.values)
+                    ButtonSegment(value: s, label: Text(s.label)),
+                ],
+                selected: {model.severity},
+                onSelectionChanged: (choice) =>
+                    model.selectSeverity(choice.first),
               ),
-          ] else
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.location_on),
-              title: const Text('Location added'),
-              subtitle: const Text(
-                'Shown as a pin on the nearest point of the trail',
-              ),
-              trailing: Wrap(
+            ],
+            const SizedBox(height: 20),
+            Text('Where is it? (optional)', style: text.titleSmall),
+            const SizedBox(height: 4),
+            if (model.location == null) ...[
+              Wrap(
+                spacing: 8,
                 children: [
-                  TextButton(
-                    onPressed: _pickOnMap,
-                    child: const Text('Change'),
+                  OutlinedButton.icon(
+                    onPressed: model.locating ? null : model.useMyLocation,
+                    icon: const Icon(Icons.my_location),
+                    label: const Text('Use my location'),
                   ),
-                  TextButton(
-                    onPressed: model.clearLocation,
-                    child: const Text('Remove'),
+                  OutlinedButton.icon(
+                    onPressed: model.locating ? null : _pickOnMap,
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Pick on the map'),
                   ),
                 ],
               ),
+              if (model.locating) const LinearProgressIndicator(),
+              if (model.locationError != null)
+                Text(
+                  model.locationError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ] else
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.location_on),
+                title: const Text('Location added'),
+                subtitle: const Text(
+                  'Shown as a pin on the nearest point of the trail',
+                ),
+                trailing: Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: _pickOnMap,
+                      child: const Text('Change'),
+                    ),
+                    TextButton(
+                      onPressed: model.clearLocation,
+                      child: const Text('Remove'),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLength: 500,
+              maxLines: 3,
+              minLines: 1,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Note (optional)',
+                hintText: 'For example, deep mud by the footbridge',
+              ),
             ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _note,
-            maxLength: 500,
-            maxLines: 3,
-            minLines: 1,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Note (optional)',
-              hintText: 'For example, deep mud by the footbridge',
-            ),
-          ),
-        ],
-      ),
-      // Errors sit just above Submit, where the user is already looking.
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (model.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    model.error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+          ],
+        ),
+        // Errors sit just above Submit, where the user is already looking.
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (model.error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      model.error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
+                if (model.sessionExpired)
+                  TextButton(onPressed: _logIn, child: const Text('Log in')),
+                FilledButton(
+                  onPressed: model.canSubmit ? _submit : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  child: model.busy
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Submit report'),
                 ),
-              if (model.sessionExpired)
-                TextButton(onPressed: _logIn, child: const Text('Log in')),
-              FilledButton(
-                onPressed: model.canSubmit ? _submit : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                child: model.busy
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Submit report'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

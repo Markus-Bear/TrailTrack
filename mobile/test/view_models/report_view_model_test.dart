@@ -266,4 +266,25 @@ void main() {
 
     expect(model.belongsToUser, isFalse);
   });
+
+  test('a form closed while sending or locating gets no updates', () async {
+    final api = FakeReportApi()..hold = Completer();
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer();
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+      location: location,
+    )..selectCondition(ConditionType.mud);
+
+    final sending = model.submit();
+    final locating = model.useMyLocation();
+    model.dispose();
+    api.hold!.complete();
+    location.hold!.complete();
+
+    await expectLater(sending, completes);
+    await expectLater(locating, completes);
+  });
 }
