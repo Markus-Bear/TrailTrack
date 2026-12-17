@@ -2,24 +2,28 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/condition_report.dart';
+import '../services/api_client.dart';
 import '../services/location_service.dart';
 import '../services/report_api.dart';
 import 'auth_view_model.dart';
 
 /// The report form's state: the chosen condition and severity, the optional
-/// location, and sending the report.
+/// location and sending the report. The form belongs to the user who opened
+/// it.
 class ReportViewModel extends ChangeNotifier {
   ReportViewModel({
     required this._api,
     required this._auth,
     required this.trailId,
     LocationService? location,
-  }) : _locationService = location ?? const DeviceLocationService();
+  }) : _locationService = location ?? const DeviceLocationService(),
+       _userId = _auth.user?.id;
 
   final ReportApi _api;
   final AuthViewModel _auth;
   final LocationService _locationService;
   final int trailId;
+  final int? _userId;
 
   LatLng? _location;
   bool _locating = false;
@@ -44,6 +48,9 @@ class ReportViewModel extends ChangeNotifier {
 
   /// Whether the user must log in again before the report can be sent.
   bool get sessionExpired => _sessionExpired;
+
+  /// Whether the user logged in is still the one who opened the form.
+  bool get belongsToUser => _auth.user?.id == _userId;
 
   /// Where the problem is, or null if the user has not added a location.
   LatLng? get location => _location;
@@ -123,36 +130,28 @@ class ReportViewModel extends ChangeNotifier {
   /// @return the stored report, or null if it could not be sent
   Future<ConditionReport?> submit({String? note}) async {
     final type = _conditionType;
-    final token = _auth.accessToken;
     if (type == null) return null;
-    if (token == null) {
-      _sessionExpired = true;
-      _error = 'Please log in to report conditions.';
-      notifyListeners();
-      return null;
-    }
 
     _busy = true;
     _error = null;
     _sessionExpired = false;
     notifyListeners();
-    _clientRef ??= newClientRef();
+    final clientRef = _clientRef ??= newClientRef();
     try {
-      return await _api.submit(
-        trailId: trailId,
-        token: token,
-        conditionType: type,
-        severity: needsSeverity ? _severity : null,
-        note: note,
-        clientRef: _clientRef!,
-        location: _location,
+      return await _auth.asUser(
+        (token) => _api.submit(
+          trailId: trailId,
+          token: token,
+          conditionType: type,
+          severity: needsSeverity ? _severity : null,
+          note: note,
+          clientRef: clientRef,
+          location: _location,
+        ),
       );
-    } on ReportApiException catch (e) {
+    } on ApiException catch (e) {
       _error = e.message;
-      if (e.sessionExpired) {
-        _sessionExpired = true;
-        await _auth.logout();
-      }
+      _sessionExpired = e.loginNeeded;
       return null;
     } finally {
       _busy = false;

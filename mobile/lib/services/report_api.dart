@@ -6,21 +6,6 @@ import 'package:latlong2/latlong.dart';
 import '../models/condition_report.dart';
 import 'api_client.dart';
 
-/// Thrown when a condition report cannot be submitted.
-class ReportApiException implements Exception {
-  const ReportApiException(this.message, {this.sessionExpired = false});
-
-  /// A message that can be shown to the user.
-  final String message;
-
-  /// Whether the login token was missing or expired, so the user must log
-  /// in again before reporting.
-  final bool sessionExpired;
-
-  @override
-  String toString() => 'ReportApiException: $message';
-}
-
 /// Client for submitting condition reports.
 class ReportApi {
   /// @param baseUrl backend base URL, defaults to the app's own
@@ -38,8 +23,8 @@ class ReportApi {
   /// @param clientRef a UUID made once per report, see [newClientRef]
   /// @param location optional: where on the trail the problem is
   /// @return the stored report
-  /// @throws ReportApiException if the report is rejected, the session has
-  ///         expired, or the server cannot be reached
+  /// @throws ApiException if the report is rejected, the login has expired or
+  ///         the server cannot be reached
   Future<ConditionReport> submit({
     required int trailId,
     required String token,
@@ -69,16 +54,20 @@ class ReportApi {
       );
       return ConditionReport.fromJson(report as Map<String, dynamic>);
     } on ApiException catch (e) {
-      throw ReportApiException(switch (e) {
-        ApiException(noConnection: true) => 'No connection, try again.',
-        ApiException(loginNeeded: true) => e.message,
-        // Too many reports: the message says how long to wait.
-        ApiException(statusCode: 429) => e.message,
-        ApiException(statusCode: 404) => 'This trail is no longer available.',
-        _ =>
-          e.fieldErrors['location'] ??
-              'The report could not be sent. Please try again.',
-      }, sessionExpired: e.loginNeeded);
+      throw ApiException(
+        switch (e) {
+          ApiException(noConnection: true) => 'No connection, try again.',
+          ApiException(loginNeeded: true) => e.message,
+          // Too many reports: the message says how long to wait.
+          ApiException(statusCode: 429) => e.message,
+          ApiException(statusCode: 404) => 'This trail is no longer available.',
+          _ =>
+            e.fieldErrors['location'] ??
+                'The report could not be sent. Please try again.',
+        },
+        statusCode: e.statusCode,
+        fieldErrors: e.fieldErrors,
+      );
     }
   }
 }

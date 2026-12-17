@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
+import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/report_api.dart';
 
 /// Records submitted reports, failing with each of [errors] in turn first.
 class FakeReportApi extends ReportApi {
-  FakeReportApi({List<ReportApiException>? errors}) : errors = errors ?? [];
+  FakeReportApi({List<ApiException>? errors}) : errors = errors ?? [];
 
-  final List<ReportApiException> errors;
+  final List<ApiException> errors;
   final sent = <Map<String, Object?>>[];
+
+  /// When set, reports are not answered until this completes.
+  Completer<void>? hold;
 
   @override
   Future<ConditionReport> submit({
@@ -28,6 +34,7 @@ class FakeReportApi extends ReportApi {
       'clientRef': clientRef,
       'location': location,
     });
+    await hold?.future;
     if (errors.isNotEmpty) throw errors.removeAt(0);
     return ConditionReport(
       id: 50,

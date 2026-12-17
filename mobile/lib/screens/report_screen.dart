@@ -81,9 +81,21 @@ class _ReportFormState extends State<_ReportForm> {
     if (report != null && mounted) Navigator.of(context).pop(report);
   }
 
+  /// Keeps what was filled in, unless somebody else logs in.
   Future<void> _logIn() async {
     final model = context.read<ReportViewModel>();
-    if (await LoginScreen.open(context)) model.loggedInAgain();
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await LoginScreen.open(context) || !mounted) return;
+    if (model.belongsToUser) {
+      model.loggedInAgain();
+      return;
+    }
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('You logged in to another account, so the form closed.'),
+      ),
+    );
+    Navigator.of(context).pop();
   }
 
   Future<void> _pickOnMap() async {

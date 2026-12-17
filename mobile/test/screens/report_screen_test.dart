@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/app_user.dart';
+import 'package:trailtrack/models/auth_session.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/screens/report_screen.dart';
+import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
@@ -20,6 +23,7 @@ Future<List<ConditionReport?>> _open(
   ReportApi api, {
   LocationService? location,
   TrailApi? trailApi,
+  AuthSession? session,
 }) async {
   // A phone-sized screen (360 x 800), so the whole form fits as on a device.
   tester.view.physicalSize = const Size(1080, 2400);
@@ -28,7 +32,7 @@ Future<List<ConditionReport?>> _open(
   final results = <ConditionReport?>[];
   final auth = AuthViewModel(
     api: FakeAuthApi(),
-    store: InMemorySessionStore(testSession()),
+    store: InMemorySessionStore(session ?? testSession()),
   );
   await auth.restore();
   await tester.pumpWidget(
@@ -61,6 +65,22 @@ Future<List<ConditionReport?>> _open(
   await tester.tap(find.text('Home'));
   await tester.pumpAndSettle();
   return results;
+}
+
+/// Taps Log in on the form and logs in as the test hiker.
+Future<void> _logInAgain(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(TextButton, 'Log in'));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Email'),
+    'hiker@example.com',
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Password'),
+    'correct horse',
+  );
+  await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+  await tester.pumpAndSettle();
 }
 
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
@@ -209,7 +229,7 @@ void main() {
     tester,
   ) async {
     final api = FakeReportApi(
-      errors: [const ReportApiException('No connection, try again.')],
+      errors: [const ApiException('No connection, try again.')],
     );
     await _open(tester, api);
 
@@ -230,9 +250,9 @@ void main() {
       'report they filled in', (tester) async {
     final api = FakeReportApi(
       errors: [
-        const ReportApiException(
+        const ApiException(
           'Your login has expired. Please log in again.',
-          sessionExpired: true,
+          statusCode: 401,
         ),
       ],
     );
@@ -248,18 +268,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(TextButton, 'Log in'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Email'),
-      'hiker@example.com',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Password'),
-      'correct horse',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
-    await tester.pumpAndSettle();
+    await _logInAgain(tester);
 
     expect(find.text('Stepping stones covered'), findsOneWidget);
     expect(find.textContaining('login has expired'), findsNothing);
@@ -270,5 +279,36 @@ void main() {
     expect(results.single?.conditionType, ConditionType.flooding);
     expect(api.sent.last['note'], 'Stepping stones covered');
     expect(api.sent.last['clientRef'], api.sent.first['clientRef']);
+  });
+
+  testWidgets('the form closes if somebody else logs in', (tester) async {
+    final api = FakeReportApi(
+      errors: [const ApiException('expired', statusCode: 401)],
+    );
+    final results = await _open(
+      tester,
+      api,
+      session: AuthSession(
+        accessToken: 'other-token',
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
+        user: const AppUser(
+          id: 6,
+          displayName: 'Tom',
+          email: 'tom@example.com',
+          role: 'HIKER',
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    await _logInAgain(tester);
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.textContaining('another account'), findsOneWidget);
+    expect(results.single, isNull);
+    expect(api.sent, hasLength(1));
   });
 }

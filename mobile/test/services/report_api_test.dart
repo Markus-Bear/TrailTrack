@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
+import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/report_api.dart';
 
 ReportApi _apiAnswering(int status, {List<http.Request>? sent}) => ReportApi(
@@ -23,13 +24,13 @@ ReportApi _apiAnswering(int status, {List<http.Request>? sent}) => ReportApi(
   }),
 );
 
-Future<ReportApiException> _errorFrom(Future<void> call) async {
+Future<ApiException> _errorFrom(Future<void> call) async {
   try {
     await call;
-  } on ReportApiException catch (e) {
+  } on ApiException catch (e) {
     return e;
   }
-  fail('Expected ReportApiException');
+  fail('Expected ApiException');
 }
 
 Future<ConditionReport> _submitMud(ReportApi api, {String? note}) => api.submit(
@@ -98,7 +99,7 @@ void main() {
     final error = await _errorFrom(_submitMud(api));
 
     expect(error.message, 'The location must be within 100 m of the trail');
-    expect(error.sessionExpired, isFalse);
+    expect(error.loginNeeded, isFalse);
   });
 
   test('a clear report is sent without a severity', () async {
@@ -123,9 +124,9 @@ void main() {
     expect(report.conditionType, ConditionType.mud);
   });
 
-  test('an expired login is reported as a session problem', () async {
+  test('an expired login asks for a login', () async {
     final error = await _errorFrom(_submitMud(_apiAnswering(401)));
-    expect(error.sessionExpired, isTrue);
+    expect(error.loginNeeded, isTrue);
   });
 
   test('too many reports says how long to wait', () async {
@@ -151,7 +152,7 @@ void main() {
     final error = await _errorFrom(_submitMud(api));
 
     expect(error.message, 'No connection, try again.');
-    expect(error.sessionExpired, isFalse);
+    expect(error.loginNeeded, isFalse);
   });
 
   test('newClientRef makes distinct version 4 UUIDs', () {

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:trailtrack/services/location_service.dart';
+import 'package:trailtrack/models/app_user.dart';
+import 'package:trailtrack/models/auth_session.dart';
 import 'package:trailtrack/models/condition_report.dart';
-import 'package:trailtrack/services/report_api.dart';
+import 'package:trailtrack/services/api_client.dart';
+import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 import 'package:trailtrack/view_models/report_view_model.dart';
 
@@ -78,7 +82,7 @@ void main() {
     'a retry after a dropped connection reuses the same clientRef',
     () async {
       final api = FakeReportApi(
-        errors: [const ReportApiException('No connection, try again.')],
+        errors: [const ApiException('No connection, try again.')],
       );
       final model = ReportViewModel(
         api: api,
@@ -100,7 +104,7 @@ void main() {
     final auth = await _loggedIn(store);
     final model = ReportViewModel(
       api: FakeReportApi(
-        errors: [const ReportApiException('expired', sessionExpired: true)],
+        errors: [const ApiException('expired', statusCode: 401)],
       ),
       auth: auth,
       trailId: 9,
@@ -177,4 +181,53 @@ void main() {
       expect(api.sent.single['location'], isNull);
     },
   );
+
+  test(
+    'a report refused for an old login leaves a newer login alone',
+    () async {
+      final auth = await _loggedIn(
+        InMemorySessionStore(
+          AuthSession(
+            accessToken: 'old-token',
+            expiresAt: DateTime.now().add(const Duration(days: 1)),
+            user: testSession().user,
+          ),
+        ),
+      );
+      final api = FakeReportApi(
+        errors: [const ApiException('expired', statusCode: 401)],
+      )..hold = Completer();
+      final model = ReportViewModel(api: api, auth: auth, trailId: 9)
+        ..selectCondition(ConditionType.mud);
+
+      final sending = model.submit();
+      await auth.login(email: 'hiker@example.com', password: 'correct horse');
+      api.hold!.complete();
+      await sending;
+
+      expect(api.sent.single['token'], 'old-token');
+      expect(auth.accessToken, 'signed-token');
+    },
+  );
+
+  test('the form does not belong to somebody else who logs in', () async {
+    final store = InMemorySessionStore(testSession());
+    final auth = await _loggedIn(store);
+    final model = ReportViewModel(api: FakeReportApi(), auth: auth, trailId: 9);
+    expect(model.belongsToUser, isTrue);
+
+    store.saved = AuthSession(
+      accessToken: 'other-token',
+      expiresAt: DateTime.now().add(const Duration(days: 7)),
+      user: const AppUser(
+        id: 6,
+        displayName: 'Tom',
+        email: 'tom@example.com',
+        role: 'HIKER',
+      ),
+    );
+    await auth.restore();
+
+    expect(model.belongsToUser, isFalse);
+  });
 }
