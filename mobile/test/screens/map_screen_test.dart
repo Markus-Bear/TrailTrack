@@ -196,6 +196,50 @@ void main() {
     expect(find.text('Moderate | 1.0 km'), findsOneWidget);
   });
 
+  testWidgets('a tap just outside a site pin selects it and a tap on a pin '
+      'never selects its neighbour', (tester) async {
+    Trail route(int id, double lon) => Trail(
+      id: id,
+      name: 'Site $id - Loop',
+      difficulty: Difficulty.easy,
+      lengthKm: 2,
+      lines: [
+        [LatLng(53.0, lon), LatLng(53.05, lon)],
+      ],
+      siteId: 'site-$id',
+      siteName: 'Site $id',
+    );
+    // The third site is far away, so the map opens with the others close.
+    final api = _FakeTrailApi([
+      route(1, -7.3),
+      route(2, -7.225),
+      route(3, -5.6),
+    ]);
+
+    Future<void> expectTap(int pin, double dx, String name) async {
+      await tester.pumpWidget(const SizedBox());
+      await _pumpMap(tester, api);
+      await tester.pump();
+      await tester.pump();
+      final pins = find.byType(SitePin);
+      expect(
+        tester.getCenter(pins.at(1)).dx - tester.getCenter(pins.at(0)).dx,
+        inInclusiveRange(29, 35),
+      );
+      await tester.tapAt(tester.getCenter(pins.at(pin)) + Offset(dx, 0));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        tester.widget<SelectionCard>(find.byType(SelectionCard)).site.name,
+        name,
+      );
+    }
+
+    await expectTap(0, 12, 'Site 1');
+    await expectTap(1, -12, 'Site 2');
+    await expectTap(0, -21, 'Site 1');
+    await expectTap(1, 21, 'Site 2');
+  });
+
   testWidgets(
     'a selected site shows the located reports of all its routes once each, '
     'and a chip narrows them to that route',
