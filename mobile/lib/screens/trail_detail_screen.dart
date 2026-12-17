@@ -100,7 +100,7 @@ class _TrailDetailView extends StatelessWidget {
                   icon: const Icon(Icons.add_comment_outlined),
                   label: const Text('Report condition'),
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
+                    minimumSize: const Size.fromHeight(56),
                   ),
                 ),
               ),
@@ -314,7 +314,7 @@ class _Fact extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 value,
-                style: text.titleSmall,
+                style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

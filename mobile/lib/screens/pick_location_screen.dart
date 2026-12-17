@@ -98,7 +98,7 @@ class _PickLocationScreenState extends State<PickLocationScreen> {
                 ? null
                 : () => Navigator.of(context).pop(_picked),
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(56),
             ),
             child: const Text('Use this spot'),
           ),

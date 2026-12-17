@@ -11,6 +11,7 @@ for Ireland.
 | `lib/services` | Backend API clients, the saved login session and the phone's location |
 | `lib/view_models` | Screen state and logic (MVVM, with `provider`) |
 | `lib/screens` | One file per screen |
+| `lib/theme` | The app's colours, text styles and shapes |
 | `lib/widgets` | Widgets shared between screens, and the map's overlays and route styles |
 
 The map screen keeps its own state for now; newer screens use a view model.

@@ -30,6 +30,8 @@ class TrailMiniMap extends StatelessWidget {
   final List<MapPin> pins;
   final ValueChanged<LatLng>? onTap;
 
+  static const _routeColour = Color(0xFF3C6939);
+
   @override
   Widget build(BuildContext context) {
     final colours = Theme.of(context).colorScheme;
@@ -62,7 +64,7 @@ class TrailMiniMap extends StatelessWidget {
               Polyline(
                 points: line,
                 strokeWidth: 5,
-                color: colours.primary,
+                color: _routeColour,
                 borderStrokeWidth: 1.5,
                 borderColor: Colors.white,
               ),

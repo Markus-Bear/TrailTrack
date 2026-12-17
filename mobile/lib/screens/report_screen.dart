@@ -253,7 +253,7 @@ class _ReportFormState extends State<_ReportForm> {
                 FilledButton(
                   onPressed: model.canSubmit ? _submit : null,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
+                    minimumSize: const Size.fromHeight(56),
                   ),
                   child: model.busy
                       ? const SizedBox.square(
