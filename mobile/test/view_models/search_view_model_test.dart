@@ -118,4 +118,32 @@ void main() {
 
     expect(model.results.single.name, 'New result');
   });
+
+  test(
+    'a search that finishes after the screen is closed is ignored',
+    () async {
+      final api = FakeSearchTrailApi()..hold = Completer<void>();
+      final model = _model(api);
+
+      final searching = model.search();
+      model.dispose();
+      api.hold!.complete();
+
+      await expectLater(searching, completes);
+    },
+  );
+
+  test('a position found after the screen is closed is not searched', () async {
+    final api = FakeSearchTrailApi();
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer<void>();
+    final model = _model(api, location);
+
+    final turningOn = model.setNearMe(true);
+    model.dispose();
+    location.hold!.complete();
+
+    await expectLater(turningOn, completes);
+    expect(api.searches, isEmpty);
+  });
 }

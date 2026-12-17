@@ -35,6 +35,7 @@ class SearchViewModel extends ChangeNotifier {
   String? _locationMessage;
   Timer? _typing;
   int _latestRequest = 0;
+  bool _disposed = false;
 
   /// Kept only in memory, for the searches made while the screen is open.
   LatLng? _position;
@@ -73,8 +74,9 @@ class SearchViewModel extends ChangeNotifier {
     }
     _nearMe = true;
     _loading = true;
-    notifyListeners();
+    _notify();
     final result = await _location.currentPosition();
+    if (_disposed) return;
     switch (result) {
       case LocationFound(:final position):
         _position = position;
@@ -102,7 +104,7 @@ class SearchViewModel extends ChangeNotifier {
     final request = ++_latestRequest;
     _loading = true;
     _error = null;
-    notifyListeners();
+    _notify();
     final near = _nearMe ? _position : null;
     try {
       final results = await _api.searchTrails(
@@ -119,13 +121,20 @@ class SearchViewModel extends ChangeNotifier {
     } finally {
       if (request == _latestRequest) {
         _loading = false;
-        notifyListeners();
+        _notify();
       }
     }
   }
 
+  /// Does nothing once the screen is closed, as a search or a position can
+  /// still arrive after that.
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _typing?.cancel();
     super.dispose();
   }
