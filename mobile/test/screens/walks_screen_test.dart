@@ -4,11 +4,13 @@ import 'package:trailtrack/models/walk.dart';
 import 'package:trailtrack/screens/walks_screen.dart';
 import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/location_service.dart';
+import 'package:trailtrack/theme/app_theme.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_search.dart';
 import '../helpers/fake_walks.dart';
+import '../helpers/large_text.dart';
 
 Future<void> _open(
   WidgetTester tester,
@@ -26,6 +28,7 @@ Future<void> _open(
   await tester.pumpWidget(
     withAuth(
       MaterialApp(
+        theme: AppTheme.light,
         home: WalksScreen(
           api: api,
           location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
@@ -50,8 +53,8 @@ void main() {
       find.text(walkTime(walk.scheduledAt, DateTime.now())),
       findsOneWidget,
     );
-    expect(find.text('8 going | 4 places left'), findsOneWidget);
-    expect(find.text('Organised by Mary'), findsOneWidget);
+    expect(find.text('4 places left'), findsOneWidget);
+    expect(find.text('8 going, organised by Mary'), findsOneWidget);
   });
 
   testWidgets('coming back from a walk shows what changed meanwhile', (
@@ -67,7 +70,7 @@ void main() {
     api.upcoming = [testWalk(1, 'Sunday loop', placesLeft: 2)];
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('8 going | 2 places left'), findsOneWidget);
+    expect(find.text('2 places left'), findsOneWidget);
   });
 
   testWidgets('Near me lists nearby walks with their distance', (tester) async {
@@ -80,7 +83,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.calls.last, startsWith('near'));
-    expect(find.text('8 going | 1.2 km away'), findsOneWidget);
+    expect(find.text('1.2 km away'), findsOneWidget);
     expect(find.textContaining('within 25 km'), findsOneWidget);
   });
 
@@ -91,7 +94,7 @@ void main() {
 
     await tester.tap(find.text('Mine'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Log in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -147,9 +150,9 @@ void main() {
     expect(find.text('You are interested'), findsNothing);
     expect(find.text('Cancelled by the organiser'), findsOneWidget);
     expect(find.text('Removed by an administrator'), findsOneWidget);
-    expect(find.text('Organised by Mary'), findsNWidgets(2));
+    expect(find.text('8 going, organised by Mary'), findsNWidgets(2));
     await tester.scrollUntilVisible(find.text('Yesterday'), 200);
-    expect(find.text('Organised by you'), findsOneWidget);
+    expect(find.text('8 going, organised by you'), findsOneWidget);
     expect(find.text('Already started'), findsOneWidget);
   });
 
@@ -176,10 +179,40 @@ void main() {
     final api = FakeWalkApi();
     await _open(tester, api);
     expect(find.text('No walks are planned yet.'), findsOneWidget);
+    expect(find.text('Tap Create walk to start one.'), findsOneWidget);
 
     api.upcoming = [testWalk(1, 'Sunday loop')];
     await tester.drag(find.byType(ListView), const Offset(0, 400));
     await tester.pumpAndSettle();
     expect(find.text('Sunday loop'), findsOneWidget);
+  });
+
+  testWidgets('a walk says if it is full, has no limit or is off', (
+    tester,
+  ) async {
+    useLargeText(tester);
+    final api = FakeWalkApi(
+      upcoming: [testWalk(1, 'Full walk', placesLeft: 0)],
+    );
+    await _open(tester, api);
+    expect(find.text('Full'), findsOneWidget);
+
+    for (final walk in [
+      testWalk(2, 'No limit'),
+      testWalk(3, 'Off', placesLeft: 0, status: WalkStatus.cancelled),
+      testWalk(4, 'Started', placesLeft: 4, inTime: const Duration(hours: -1)),
+      testWalk(5, 'Next year', inTime: const Duration(days: 400)),
+    ]) {
+      api.upcoming = [walk];
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text(walk.title), findsOneWidget);
+      expect(
+        find.text(walkTime(walk.scheduledAt, DateTime.now())),
+        findsOneWidget,
+      );
+      expect(find.text('Full'), findsNothing);
+      expect(find.textContaining('places left'), findsNothing);
+    }
   });
 }

@@ -104,11 +104,13 @@ class WalkSummary {
   /// e.g. "8 going | 4 places left | 1.2 km away".
   String get summary => [
     '$going going',
-    ?_places,
+    ?places,
     if (distanceKm != null) '${distanceKm!.toStringAsFixed(1)} km away',
   ].join(' | ');
 
-  String? get _places => switch (placesLeft) {
+  /// How many more can go, e.g. "4 places left" or "full". Null if there is no
+  /// limit or the walk is off.
+  String? get places => switch (placesLeft) {
     _ when isOff => null,
     null => null,
     0 => 'full',
@@ -170,10 +172,13 @@ class WalkDetail extends WalkSummary {
   bool get holdsLimitedPlace =>
       myRsvp == RsvpStatus.going && placesLeft != null;
 
+  /// e.g. "8 going, 3 interested".
+  String get people => '$going going, $interested interested';
+
   /// e.g. "8 going | 3 interested | 4 places left".
   @override
   String get summary =>
-      ['$going going', '$interested interested', ?_places].join(' | ');
+      ['$going going', '$interested interested', ?places].join(' | ');
 }
 
 /// Someone who is going on a walk or interested in it.
