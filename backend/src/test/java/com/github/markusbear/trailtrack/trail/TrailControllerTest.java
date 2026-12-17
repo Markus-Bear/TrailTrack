@@ -92,7 +92,7 @@ class TrailControllerTest {
     @DisplayName("GET /api/trails/search works without logging in and passes on the search")
     void searchReturnsResults() {
         when(trailSearchService.search("glen", 53.15, -7.44, 10.0, List.of("Easy", "Moderate"))).thenReturn(List.of(
-                new TrailSearchResult(9L, "Glenbarrow - Waterfall Loop", "Moderate", 3.0, "blue", 1.2, null)));
+                new TrailSearchResult(9L, "Glenbarrow - Waterfall Loop", "Moderate", 3.0, "blue", 1.2, null, 0)));
 
         var response = mvc.get().uri("/api/trails/search?q=glen&lat=53.15&lon=-7.44&radiusKm=10"
                 + "&difficulty=Easy,Moderate").exchange();

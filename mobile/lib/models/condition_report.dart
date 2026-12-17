@@ -80,6 +80,23 @@ class ConditionReport {
       ? conditionType.label
       : '${conditionType.label}, ${severity!.label.toLowerCase()}';
 
+  /// Orders reports like the backend does: closures first, then the highest
+  /// severity, then the newest.
+  ///
+  /// @param a a report
+  /// @param b another report
+  /// @return a negative number if a comes before b
+  static int worstFirst(ConditionReport a, ConditionReport b) {
+    int closure(ConditionReport report) =>
+        report.conditionType == ConditionType.closure ? 1 : 0;
+    int severity(ConditionReport report) => report.severity?.index ?? -1;
+    return [
+      closure(b) - closure(a),
+      severity(b) - severity(a),
+      b.reportedAt.compareTo(a.reportedAt),
+    ].firstWhere((order) => order != 0, orElse: () => 0);
+  }
+
   /// Parses one of the backend's report objects.
   ///
   /// @param json the report

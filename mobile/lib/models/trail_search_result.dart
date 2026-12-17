@@ -9,7 +9,8 @@ class TrailSearchResult {
     required this.difficulty,
     required this.lengthKm,
     required this.distanceKm,
-    required this.latestReport,
+    required this.worstCondition,
+    this.moreConditions = 0,
   });
 
   final int id;
@@ -21,8 +22,11 @@ class TrailSearchResult {
   /// null when searching by name only.
   final double? distanceKm;
 
-  /// The trail's newest current condition, or null.
-  final ConditionReport? latestReport;
+  /// The worst of the trail's current conditions, or null if it has none.
+  final ConditionReport? worstCondition;
+
+  /// How many other current conditions the trail has.
+  final int moreConditions;
 
   /// e.g. "Moderate | 3.2 km | 1.2 km away".
   String get summary => [
@@ -36,14 +40,15 @@ class TrailSearchResult {
   /// @param json the result
   /// @return the result
   factory TrailSearchResult.fromJson(Map<String, dynamic> json) {
-    final latest = json['latestReport'] as Map<String, dynamic>?;
+    final worst = json['worstCondition'] as Map<String, dynamic>?;
     return TrailSearchResult(
       id: (json['id'] as num).toInt(),
       name: (json['name'] as String).trim(),
       difficulty: Difficulty.parse(json['difficulty'] as String?),
       lengthKm: (json['lengthKm'] as num?)?.toDouble(),
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-      latestReport: latest == null ? null : ConditionReport.fromJson(latest),
+      worstCondition: worst == null ? null : ConditionReport.fromJson(worst),
+      moreConditions: (json['moreConditions'] as num?)?.toInt() ?? 0,
     );
   }
 }

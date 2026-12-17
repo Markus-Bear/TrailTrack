@@ -55,17 +55,23 @@ class _FakeTrailApi extends TrailApi {
   }
 }
 
-ConditionReport _located(int id, int trailId, LatLng at, {String? trailName}) =>
-    ConditionReport(
-      id: id,
-      conditionType: ConditionType.fallenTree,
-      severity: Severity.high,
-      note: null,
-      reportedAt: DateTime.now().subtract(const Duration(hours: 1)),
-      trailId: trailId,
-      trailName: trailName,
-      location: at,
-    );
+ConditionReport _located(
+  int id,
+  int trailId,
+  LatLng at, {
+  String? trailName,
+  ConditionType type = ConditionType.fallenTree,
+  Severity severity = Severity.high,
+}) => ConditionReport(
+  id: id,
+  conditionType: type,
+  severity: severity,
+  note: null,
+  reportedAt: DateTime.now().subtract(const Duration(hours: 1)),
+  trailId: trailId,
+  trailName: trailName,
+  location: at,
+);
 
 Finder get _reportPins => find.descendant(
   of: find.byType(MarkerLayer),
@@ -312,6 +318,70 @@ void main() {
       find.textContaining('Reported on Glenbarrow - Waterfall Loop'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a tap on several pins at one spot shows the worst report, on '
+      'one route and on all routes of a site', (tester) async {
+    const spot = LatLng(53.1, -7.4);
+    const line = [LatLng(53.0, -7.4), LatLng(53.2, -7.4)];
+    Trail route(int id, String name) => Trail(
+      id: id,
+      name: 'Glenbarrow - $name',
+      difficulty: Difficulty.moderate,
+      lengthKm: 2,
+      lines: [line],
+      siteId: 'site-3',
+      siteName: 'Glenbarrow',
+    );
+    final api = _FakeTrailApi(
+      [route(1, 'Waterfall Loop'), route(2, 'Eco Walk')],
+      reports: {
+        1: [
+          _located(50, 1, spot),
+          _located(
+            51,
+            1,
+            spot,
+            type: ConditionType.mud,
+            severity: Severity.low,
+          ),
+        ],
+        2: [
+          _located(
+            52,
+            2,
+            spot,
+            type: ConditionType.closure,
+            severity: Severity.low,
+          ),
+          _located(
+            53,
+            2,
+            spot,
+            type: ConditionType.livestock,
+            severity: Severity.moderate,
+          ),
+        ],
+      },
+    );
+    for (final (chip, pins, worst) in [
+      ('Waterfall Loop', 2, 'Fallen tree, high'),
+      (null, 4, 'Closure, low'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pumpMap(tester, api);
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byType(SitePin));
+      await tester.pump(const Duration(milliseconds: 500));
+      if (chip != null) await tester.tap(find.text(chip));
+      await tester.pumpAndSettle();
+      expect(_reportPins, findsNWidgets(pins));
+
+      await tester.tapAt(tester.getCenter(_reportPins.first));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('$worst | 1 hour ago'), findsOneWidget);
+    }
   });
 
   testWidgets('clearing the selection removes the pins', (tester) async {

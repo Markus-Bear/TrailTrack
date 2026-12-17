@@ -66,7 +66,7 @@ class TrailSearchServiceTest {
             assertThat(r.name()).isEqualTo("Glenbarrow - Waterfall Loop");
             assertThat(r.waymarkColour()).isEqualTo("blue");
             assertThat(r.distanceKm()).isNull();
-            assertThat(r.latestReport()).isNull();
+            assertThat(r.worstCondition()).isNull();
         });
         verify(trails, never()).searchNear(any(Double.class), any(Double.class), any(Double.class), anyString(),
                 anyBoolean(), any());
@@ -85,22 +85,24 @@ class TrailSearchServiceTest {
     }
 
     @Test
-    @DisplayName("each result carries its trail's newest current condition, if it has one")
-    void attachesLatestReport() {
+    @DisplayName("each result carries its trail's worst condition and how many more there are")
+    void attachesWorstCondition() {
         ReportResponse mud = new ReportResponse(3L, 9L, ConditionType.MUD, Severity.HIGH, null, ReportStatus.OPEN,
                 Instant.now(), "Glenbarrow - Waterfall Loop", null);
-        ReportResponse older = new ReportResponse(2L, 9L, ConditionType.CLOSURE, Severity.HIGH, null,
+        ReportResponse closure = new ReportResponse(2L, 9L, ConditionType.CLOSURE, Severity.HIGH, null,
                 ReportStatus.OPEN, Instant.now().minusSeconds(60), "Glenbarrow - Waterfall Loop", null);
         when(trails.searchByName(eq("%"), eq(true), any())).thenReturn(List.of(
                 new Row(9L, "Glenbarrow - Waterfall Loop", "Moderate", 3.0, null, null),
                 new Row(10L, "Glenbarrow - Eco Walk", "Easy", 2.0, null, null)));
         when(conditions.conditionsOf(List.of(9L, 10L))).thenReturn(Map.of(
-                9L, new TrailConditions(List.of(mud, older), List.of(mud, older)), 10L, NONE));
+                9L, new TrailConditions(List.of(closure, mud), List.of(mud, closure)), 10L, NONE));
 
         List<TrailSearchResult> results = service.search(null, null, null, null, null);
 
-        assertThat(results.get(0).latestReport()).isEqualTo(mud);
-        assertThat(results.get(1).latestReport()).isNull();
+        assertThat(results.get(0).worstCondition()).isEqualTo(closure);
+        assertThat(results.get(0).moreConditions()).isEqualTo(1);
+        assertThat(results.get(1).worstCondition()).isNull();
+        assertThat(results.get(1).moreConditions()).isZero();
     }
 
     @Test

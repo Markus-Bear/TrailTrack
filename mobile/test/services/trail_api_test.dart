@@ -135,7 +135,13 @@ void main() {
                 'difficulty': 'Moderate',
                 'lengthKm': 3.2,
                 'distanceKm': 1.25,
-                'latestReport': null,
+                'worstCondition': {
+                  'id': 3,
+                  'conditionType': 'MUD',
+                  'severity': 'HIGH',
+                  'reportedAt': '2026-10-24T10:00:00Z',
+                },
+                'moreConditions': 2,
               },
             ]),
             200,
@@ -161,6 +167,8 @@ void main() {
       });
       expect(requested[1].queryParameters, isEmpty);
       expect(near.single.summary, 'Moderate | 3.2 km | 1.3 km away');
+      expect(near.single.worstCondition!.summary, 'Mud, high');
+      expect(near.single.moreConditions, 2);
     },
   );
 

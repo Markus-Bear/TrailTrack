@@ -20,4 +20,19 @@ public record ReportLocation(
         @DecimalMin(value = "-180", message = "Longitude must be between -180 and 180")
         @DecimalMax(value = "180", message = "Longitude must be between -180 and 180")
         Double longitude) {
+
+    private static final double EARTH_RADIUS_METRES = 6_371_000;
+
+    /**
+     * @param other another position
+     * @return the distance to it in a straight line
+     */
+    public double metresTo(ReportLocation other) {
+        double lat1 = Math.toRadians(latitude);
+        double lat2 = Math.toRadians(other.latitude);
+        double halfNorth = Math.sin((lat2 - lat1) / 2);
+        double halfEast = Math.sin(Math.toRadians(other.longitude - longitude) / 2);
+        double a = halfNorth * halfNorth + Math.cos(lat1) * Math.cos(lat2) * halfEast * halfEast;
+        return 2 * EARTH_RADIUS_METRES * Math.asin(Math.sqrt(a));
+    }
 }

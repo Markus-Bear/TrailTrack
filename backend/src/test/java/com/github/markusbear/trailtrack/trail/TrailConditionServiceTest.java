@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.github.markusbear.trailtrack.report.ConditionReport;
 import com.github.markusbear.trailtrack.report.ConditionReportRepository;
 import com.github.markusbear.trailtrack.report.ConditionType;
+import com.github.markusbear.trailtrack.report.ReportLocation;
 import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
 import com.github.markusbear.trailtrack.report.Severity;
@@ -29,6 +30,19 @@ class TrailConditionServiceTest {
     private static ReportResponse report(long id, ConditionType type, String time) {
         return new ReportResponse(id, 9L, type, type == ConditionType.CLEAR ? null : Severity.LOW, null,
                 ReportStatus.OPEN, Instant.parse(time), "Glenbarrow - Waterfall Loop", null);
+    }
+
+    // A report of the given severity, hoursAgo before NOW, metresNorth of a point on the trail or without a location.
+    private static ReportResponse report(long id, ConditionType type, Severity severity, int hoursAgo,
+                                         Integer metresNorth) {
+        return new ReportResponse(id, 9L, type, severity, null, ReportStatus.OPEN,
+                NOW.minus(Duration.ofHours(hoursAgo)), "Glenbarrow - Waterfall Loop",
+                metresNorth == null ? null : new ReportLocation(53.12 + metresNorth / 111_195.0, -7.45));
+    }
+
+    private static List<Long> current(ReportResponse... newestFirst) {
+        return TrailConditionService.currentConditions(List.of(newestFirst), NOW).stream()
+                .map(ReportResponse::id).toList();
     }
 
     private record Shared(Long getTrailId, Long getReportId) implements SharedReportRow {
@@ -51,27 +65,89 @@ class TrailConditionServiceTest {
     }
 
     @Test
-    @DisplayName("current conditions are the newest report of each condition type")
-    void currentConditionsAreNewestPerType() {
-        List<ReportResponse> newestFirst = List.of(
-                report(4, ConditionType.MUD, "2026-10-23T10:00:00Z"),
-                report(3, ConditionType.FALLEN_TREE, "2026-10-22T10:00:00Z"),
-                report(2, ConditionType.MUD, "2026-10-21T10:00:00Z"));
-
-        assertThat(TrailConditionService.currentConditions(newestFirst, NOW)).extracting(ReportResponse::id)
-                .containsExactly(4L, 3L);
+    @DisplayName("a newer report without a location replaces an older one of the same type without a location")
+    void newerReportReplacesOlder() {
+        assertThat(current(
+                report(3, ConditionType.MUD, Severity.LOW, 1, null),
+                report(2, ConditionType.FALLEN_TREE, Severity.LOW, 2, null),
+                report(1, ConditionType.MUD, Severity.HIGH, 3, null))).containsExactly(3L, 2L);
     }
 
     @Test
-    @DisplayName("a CLEAR report replaces the conditions reported before it")
-    void clearReplacesOlderConditions() {
-        List<ReportResponse> newestFirst = List.of(
-                report(4, ConditionType.MUD, "2026-10-23T10:00:00Z"),
-                report(3, ConditionType.CLEAR, "2026-10-22T10:00:00Z"),
-                report(2, ConditionType.FLOODING, "2026-10-21T10:00:00Z"));
+    @DisplayName("a newer report replaces an older one of the same type up to 100 m away, but not further away")
+    void sameSpotIsWithin100Metres() {
+        assertThat(current(
+                report(2, ConditionType.FALLEN_TREE, Severity.LOW, 1, 99),
+                report(1, ConditionType.FALLEN_TREE, Severity.HIGH, 2, 0))).containsExactly(2L);
+        assertThat(current(
+                report(2, ConditionType.FALLEN_TREE, Severity.LOW, 1, 101),
+                report(1, ConditionType.FALLEN_TREE, Severity.HIGH, 2, 0))).containsExactly(1L, 2L);
+    }
 
-        assertThat(TrailConditionService.currentConditions(newestFirst, NOW)).extracting(ReportResponse::id)
-                .containsExactly(4L, 3L);
+    @Test
+    @DisplayName("reports with and without a location never replace each other")
+    void locatedAndUnlocatedReportsBothStay() {
+        assertThat(current(
+                report(3, ConditionType.FALLEN_TREE, Severity.LOW, 1, null),
+                report(2, ConditionType.FALLEN_TREE, Severity.LOW, 2, 0),
+                report(1, ConditionType.FALLEN_TREE, Severity.LOW, 3, null))).containsExactly(3L, 2L);
+    }
+
+    @Test
+    @DisplayName("a different condition at the same spot is not replaced")
+    void otherTypesAtTheSameSpotStay() {
+        assertThat(current(
+                report(2, ConditionType.MUD, Severity.LOW, 1, 0),
+                report(1, ConditionType.FALLEN_TREE, Severity.LOW, 2, 0))).containsExactly(2L, 1L);
+    }
+
+    @Test
+    @DisplayName("a report that was replaced does not replace another one further along")
+    void replacedReportReplacesNothing() {
+        assertThat(current(
+                report(3, ConditionType.MUD, Severity.LOW, 1, 0),
+                report(2, ConditionType.MUD, Severity.LOW, 2, 80),
+                report(1, ConditionType.MUD, Severity.LOW, 3, 160))).containsExactly(3L, 1L);
+    }
+
+    @Test
+    @DisplayName("the highest severity is first, then the newest of those that are as bad")
+    void worstIsFirst() {
+        assertThat(current(
+                report(5, ConditionType.MUD, Severity.LOW, 1, null),
+                report(4, ConditionType.LIVESTOCK, Severity.MODERATE, 2, null),
+                report(3, ConditionType.FALLEN_TREE, Severity.HIGH, 3, null),
+                report(2, ConditionType.OTHER, Severity.MODERATE, 4, null),
+                report(1, ConditionType.FLOODING, Severity.HIGH, 5, null))).containsExactly(3L, 1L, 4L, 2L, 5L);
+    }
+
+    @Test
+    @DisplayName("closures come before every other condition, whatever their severity")
+    void closuresAreFirst() {
+        assertThat(current(
+                report(4, ConditionType.FALLEN_TREE, Severity.HIGH, 1, null),
+                report(3, ConditionType.CLOSURE, Severity.LOW, 2, 500),
+                report(2, ConditionType.LIVESTOCK, Severity.MODERATE, 3, null),
+                report(1, ConditionType.CLOSURE, Severity.MODERATE, 4, 0))).containsExactly(1L, 3L, 4L, 2L);
+    }
+
+    @Test
+    @DisplayName("a CLEAR report is the only condition until a newer problem is reported")
+    void clearIsCurrentUntilANewerProblem() {
+        ReportResponse flooding = report(1, ConditionType.FLOODING, Severity.HIGH, 3, null);
+        ReportResponse clear = report(2, ConditionType.CLEAR, null, 2, null);
+        ReportResponse mud = report(3, ConditionType.MUD, Severity.LOW, 1, null);
+
+        assertThat(current(clear, flooding)).containsExactly(2L);
+        assertThat(current(mud, clear, flooding)).containsExactly(3L);
+    }
+
+    @Test
+    @DisplayName("a CLEAR report does not come back once the newer problem has expired")
+    void clearDoesNotComeBack() {
+        assertThat(current(
+                report(2, ConditionType.FLOODING, Severity.HIGH, 4 * 24, null),
+                report(1, ConditionType.CLEAR, null, 5 * 24, null))).isEmpty();
     }
 
     @Test
@@ -129,6 +205,22 @@ class TrailConditionServiceTest {
         assertThat(conditions.get(9L).recent()).extracting(ReportResponse::trailName)
                 .containsExactly("Trail 11", "Trail 9");
         assertThat(conditions.get(10L).current()).extracting(ReportResponse::id).containsExactly(2L);
+    }
+
+    @Test
+    @DisplayName("a problem on shared path leaves out the trail's own older CLEAR report")
+    void sharedPathReportLeavesOutClear() {
+        when(reports.findRecentForTrails(any(), any(), eq(ReportStatus.REMOVED)))
+                .thenReturn(List.of(stored(1L, 9L, ConditionType.CLEAR, Duration.ofHours(5))));
+        when(reports.findLocatedOnSharedPaths(eq(List.of(9L)), any(), eq("REMOVED")))
+                .thenReturn(List.of(new Shared(9L, 2L)));
+        when(reports.findAllById(List.of(2L)))
+                .thenReturn(List.of(stored(2L, 11L, ConditionType.FALLEN_TREE, Duration.ofHours(1))));
+
+        TrailConditions conditions = service.conditionsOf(List.of(9L)).get(9L);
+
+        assertThat(conditions.current()).extracting(ReportResponse::id).containsExactly(2L);
+        assertThat(conditions.recent()).extracting(ReportResponse::id).containsExactly(2L, 1L);
     }
 
     @Test

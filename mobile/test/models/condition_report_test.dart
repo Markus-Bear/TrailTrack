@@ -47,6 +47,26 @@ void main() {
       expect(unlocated.trailName, isNull);
     });
 
+    test('worst first means closures, then the severity, then the newest', () {
+      ConditionReport report(int id, ConditionType type, Severity? severity) =>
+          ConditionReport(
+            id: id,
+            conditionType: type,
+            severity: severity,
+            note: null,
+            reportedAt: DateTime.utc(2026, 10, id),
+          );
+      final reports = [
+        report(5, ConditionType.clear, null),
+        report(4, ConditionType.mud, Severity.low),
+        report(3, ConditionType.flooding, Severity.high),
+        report(2, ConditionType.fallenTree, Severity.high),
+        report(1, ConditionType.closure, Severity.low),
+      ]..sort(ConditionReport.worstFirst);
+
+      expect(reports.map((r) => r.id), [1, 3, 2, 4, 5]);
+    });
+
     test('a clear report has no severity', () {
       final report = ConditionReport.fromJson({
         'id': 4,

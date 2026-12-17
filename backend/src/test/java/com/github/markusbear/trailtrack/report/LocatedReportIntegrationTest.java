@@ -88,12 +88,16 @@ class LocatedReportIntegrationTest {
     }
 
     private ReportResponse report(long trailId, ConditionType type, ReportLocation location) {
-        return reportService.submit(trailId, userId,
-                new SubmitReportRequest(type, Severity.HIGH, null, UUID.randomUUID(), location)).report();
+        return report(trailId, type, Severity.HIGH, location);
     }
 
-    private ReportResponse latestInSearch(String name) {
-        return trailSearchService.search(name, null, null, null, null).getFirst().latestReport();
+    private ReportResponse report(long trailId, ConditionType type, Severity severity, ReportLocation location) {
+        return reportService.submit(trailId, userId,
+                new SubmitReportRequest(type, severity, null, UUID.randomUUID(), location)).report();
+    }
+
+    private ReportResponse worstInSearch(String name) {
+        return trailSearchService.search(name, null, null, null, null).getFirst().worstCondition();
     }
 
     @BeforeEach
@@ -155,9 +159,35 @@ class LocatedReportIntegrationTest {
     void searchAgreesWithTrailPage() {
         ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
 
-        assertThat(latestInSearch("Located Test Main").id()).isEqualTo(report.id());
-        assertThat(latestInSearch("Located Test Sharing").id()).isEqualTo(report.id());
-        assertThat(latestInSearch("Located Test Crossing")).isNull();
+        assertThat(worstInSearch("Located Test Main").id()).isEqualTo(report.id());
+        assertThat(worstInSearch("Located Test Sharing").id()).isEqualTo(report.id());
+        assertThat(worstInSearch("Located Test Crossing")).isNull();
+    }
+
+    @Test
+    @DisplayName("a newer, smaller problem elsewhere hides a worse one on neither of the routes that share the path")
+    void worseProblemElsewhereStays() {
+        ReportResponse worse = report(main, ConditionType.FALLEN_TREE, Severity.HIGH, at(300, 0));
+        ReportResponse smaller = report(sharing, ConditionType.FALLEN_TREE, Severity.LOW, at(700, 3));
+        report(main, ConditionType.FALLEN_TREE, Severity.LOW, null);
+
+        assertThat(trailDetailService.getTrailDetail(main).currentConditions()).hasSize(3)
+                .first().extracting(ReportResponse::id).isEqualTo(worse.id());
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions())
+                .extracting(ReportResponse::id).containsExactly(worse.id(), smaller.id());
+        assertThat(worstInSearch("Located Test Sharing").id()).isEqualTo(worse.id());
+    }
+
+    @Test
+    @DisplayName("a newer report at the same spot replaces the older one, whichever route it was made on")
+    void newerReportAtTheSameSpotReplaces() {
+        report(main, ConditionType.FALLEN_TREE, Severity.HIGH, at(500, 0));
+        ReportResponse newer = report(sharing, ConditionType.FALLEN_TREE, Severity.LOW, at(540, 3));
+
+        assertThat(trailDetailService.getTrailDetail(main).currentConditions())
+                .extracting(ReportResponse::id).containsExactly(newer.id());
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions())
+                .extracting(ReportResponse::id).containsExactly(newer.id());
     }
 
     @Test
@@ -165,13 +195,13 @@ class LocatedReportIntegrationTest {
     void removedReportIsGoneEverywhere() {
         ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
         assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).hasSize(1);
-        assertThat(latestInSearch("Located Test Main").id()).isEqualTo(report.id());
+        assertThat(worstInSearch("Located Test Main").id()).isEqualTo(report.id());
 
         moderationService.removeReport(report.id(), 999);
 
         assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
         assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
-        assertThat(latestInSearch("Located Test Main")).isNull();
+        assertThat(worstInSearch("Located Test Main")).isNull();
     }
 
     @Test
@@ -208,7 +238,7 @@ class LocatedReportIntegrationTest {
 
         assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
         assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
-        assertThat(latestInSearch("Located Test Sharing")).isNull();
+        assertThat(worstInSearch("Located Test Sharing")).isNull();
 
         ReportResponse newer = report(main, ConditionType.FLOODING, at(500, 1));
 

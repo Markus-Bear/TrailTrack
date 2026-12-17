@@ -83,6 +83,6 @@ class TrailDetailIntegrationTest {
         assertThat(response).bodyJson().extractingPath("$.recentReports[*].conditionType")
                 .asArray().containsExactly("FALLEN_TREE", "MUD", "CLOSURE");
         assertThat(response).bodyJson().extractingPath("$.currentConditions[*].conditionType")
-                .asArray().containsExactly("FALLEN_TREE", "MUD", "CLOSURE");
+                .asArray().containsExactly("CLOSURE", "FALLEN_TREE", "MUD");
     }
 }

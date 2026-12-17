@@ -207,7 +207,7 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final latest = result.latestReport;
+    final worst = result.worstCondition;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -231,10 +231,24 @@ class _ResultRow extends StatelessWidget {
                     ),
                     Text(result.summary, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 8),
-                    if (latest == null)
-                      const _NoReportsPill()
+                    if (worst == null)
+                      const _NoConditionsPill()
                     else
-                      ConditionPill(latest),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ConditionPill(worst),
+                          if (result.moreConditions > 0)
+                            Text(
+                              '+${result.moreConditions} more',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -247,9 +261,9 @@ class _ResultRow extends StatelessWidget {
   }
 }
 
-/// Takes the place of a [ConditionPill] for a trail without reports.
-class _NoReportsPill extends StatelessWidget {
-  const _NoReportsPill();
+/// Takes the place of a [ConditionPill] for a trail without any.
+class _NoConditionsPill extends StatelessWidget {
+  const _NoConditionsPill();
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +276,7 @@ class _NoReportsPill extends StatelessWidget {
         border: Border.all(color: colours.outline, width: 1.5),
       ),
       child: Text(
-        'No recent reports',
+        'No current conditions',
         style: TextStyle(
           color: colours.onSurface,
           fontSize: 14,

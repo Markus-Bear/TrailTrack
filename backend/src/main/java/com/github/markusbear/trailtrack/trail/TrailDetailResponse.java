@@ -16,7 +16,8 @@ import java.util.List;
  * @param description the register's description, may be null
  * @param website a page about the trail, may be null
  * @param waymarkColour colour of the route's signs, e.g. "blue", or "unknown"
- * @param currentConditions the newest report of each condition type, newest first
+ * @param currentConditions the conditions now, closures first, then the highest
+ *        severity, then the newest
  * @param recentReports the reports that have not expired, newest first
  * @param sharedPaths the other routes that use part of the same path, the
  *        longest shared length first
