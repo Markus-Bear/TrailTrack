@@ -68,10 +68,11 @@ class TrailApi {
     return TrailDetail.fromJson(detail as Map<String, dynamic>);
   }
 
-  /// Searches trails by name and, with a position, by distance. The position
-  /// is sent only with this request.
+  /// Searches trails by name, by difficulty and, with a position, by distance.
+  /// The position is sent only with this request.
   ///
   /// @param query text the trail name must contain, or null for any name
+  /// @param difficulties the difficulties to look for, or none for all trails
   /// @param near the searcher's position, or null to search by name only
   /// @param radiusKm how far from [near] to look
   /// @return matching trails, nearest first with a position, otherwise A to Z
@@ -79,11 +80,14 @@ class TrailApi {
   ///         with an error
   Future<List<TrailSearchResult>> searchTrails({
     String? query,
+    Set<Difficulty> difficulties = const {},
     LatLng? near,
     double? radiusKm,
   }) async {
     final results = await _get('/api/trails/search', {
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      if (difficulties.isNotEmpty)
+        'difficulty': difficulties.map((d) => d.label).join(','),
       if (near != null) ...{
         'lat': '${near.latitude}',
         'lon': '${near.longitude}',

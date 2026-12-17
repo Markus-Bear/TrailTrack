@@ -52,33 +52,61 @@ class ErrorBanner extends StatelessWidget {
   }
 }
 
-/// Map pin for a site, showing how many routes start there.
+/// Map pin for a site, showing how many routes start there. Screen readers
+/// are given the larger [SitePinArea] instead.
 class SitePin extends StatelessWidget {
   const SitePin({super.key, required this.site, required this.onTap});
+
+  /// The pin's width and height.
+  static const double size = 28;
 
   final TrailSite site;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.black26)],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          '${site.routes.length}',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
+    return ExcludeSemantics(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.black26)],
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '${site.routes.length}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The invisible area around a [SitePin], which makes it easier to tap. It
+/// belongs under every pin, so that it never covers a neighbouring one.
+class SitePinArea extends StatelessWidget {
+  const SitePinArea({super.key, required this.site, required this.onTap});
+
+  /// The area's width and height.
+  static const double size = 48;
+
+  final TrailSite site;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = site.routes.length;
+    return Semantics(
+      label: '${site.name}, $count ${count == 1 ? 'route' : 'routes'}',
+      button: true,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap),
     );
   }
 }

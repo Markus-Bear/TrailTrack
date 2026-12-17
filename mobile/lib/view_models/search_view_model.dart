@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../models/trail.dart';
 import '../models/trail_search_result.dart';
 import '../services/location_service.dart';
 import '../services/trail_api.dart';
 
-/// The search screen's state: the search text, "Near me" and its radius,
-/// and the results.
+/// The search screen's state: the search text, the difficulties, "Near me"
+/// with its radius and the results.
 class SearchViewModel extends ChangeNotifier {
   SearchViewModel({
     required this._api,
@@ -19,6 +20,13 @@ class SearchViewModel extends ChangeNotifier {
   /// The radius choices offered with "Near me", in kilometres.
   static const radiusOptions = [5.0, 10.0, 25.0];
 
+  /// The difficulties that can be searched for.
+  static const difficultyOptions = [
+    Difficulty.easy,
+    Difficulty.moderate,
+    Difficulty.challenging,
+  ];
+
   final TrailApi _api;
   final LocationService _location;
 
@@ -26,6 +34,7 @@ class SearchViewModel extends ChangeNotifier {
   final Duration typingDelay;
 
   String _query = '';
+  final _difficulties = <Difficulty>{};
   bool _nearMe = false;
   double _radiusKm = 10;
   List<TrailSearchResult> _results = const [];
@@ -35,11 +44,20 @@ class SearchViewModel extends ChangeNotifier {
   String? _locationMessage;
   Timer? _typing;
   int _latestRequest = 0;
+  bool _disposed = false;
 
   /// Kept only in memory, for the searches made while the screen is open.
   LatLng? _position;
 
   String get query => _query;
+
+  /// The chosen difficulties; none means trails of every difficulty.
+  Set<Difficulty> get difficulties => Set.unmodifiable(_difficulties);
+
+  /// Whether choosing another difficulty could find more trails.
+  bool get canWidenDifficulties =>
+      _difficulties.isNotEmpty &&
+      _difficulties.length < difficultyOptions.length;
   bool get nearMe => _nearMe;
   double get radiusKm => _radiusKm;
   List<TrailSearchResult> get results => _results;
@@ -73,8 +91,9 @@ class SearchViewModel extends ChangeNotifier {
     }
     _nearMe = true;
     _loading = true;
-    notifyListeners();
+    _notify();
     final result = await _location.currentPosition();
+    if (_disposed) return;
     switch (result) {
       case LocationFound(:final position):
         _position = position;
@@ -92,21 +111,31 @@ class SearchViewModel extends ChangeNotifier {
     await search();
   }
 
+  /// Adds or removes a difficulty and searches again.
+  Future<void> setDifficulty(Difficulty difficulty, bool chosen) async {
+    chosen ? _difficulties.add(difficulty) : _difficulties.remove(difficulty);
+    await search();
+  }
+
   /// Runs the search with the current settings. Results from an older search
   /// that finishes late are ignored. While "Near me" is still finding the
   /// position, nothing is sent: [setNearMe] searches once it has it, with the
-  /// text and radius chosen in the meantime.
+  /// text, difficulties and radius chosen in the meantime.
   Future<void> search() async {
     _typing?.cancel();
-    if (_nearMe && _position == null) return;
+    if (_nearMe && _position == null) {
+      _notify();
+      return;
+    }
     final request = ++_latestRequest;
     _loading = true;
     _error = null;
-    notifyListeners();
+    _notify();
     final near = _nearMe ? _position : null;
     try {
       final results = await _api.searchTrails(
         query: _query,
+        difficulties: {..._difficulties},
         near: near,
         radiusKm: near == null ? null : _radiusKm,
       );
@@ -119,13 +148,20 @@ class SearchViewModel extends ChangeNotifier {
     } finally {
       if (request == _latestRequest) {
         _loading = false;
-        notifyListeners();
+        _notify();
       }
     }
   }
 
+  /// Does nothing once the screen is closed, as a search or a position can
+  /// still arrive after that.
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _typing?.cancel();
     super.dispose();
   }

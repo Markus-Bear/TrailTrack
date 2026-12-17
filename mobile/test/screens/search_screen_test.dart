@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/screens/search_screen.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
@@ -108,5 +109,93 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Report condition'), findsOneWidget);
+  });
+
+  testWidgets('difficulty chips filter the search, also with near me', (
+    tester,
+  ) async {
+    final api = FakeSearchTrailApi();
+    await _open(tester, api);
+    expect(find.byType(FilterChip), findsNWidgets(3));
+    expect(find.text('Unknown'), findsNothing);
+
+    await tester.tap(find.text('Easy'));
+    await tester.tap(find.text('Challenging'));
+    await tester.tap(find.text('Near me'));
+    await tester.pumpAndSettle();
+
+    final chosen = {Difficulty.easy, Difficulty.challenging};
+    expect(api.searches.last.difficulties, chosen);
+    expect(api.searches.last.near, glenbarrowCarPark);
+    expect(
+      tester
+          .widgetList<FilterChip>(find.byType(FilterChip))
+          .map((chip) => chip.selected),
+      [true, false, true],
+    );
+
+    await tester.tap(find.text('Easy'));
+    await tester.tap(find.text('Challenging'));
+    await tester.pumpAndSettle();
+    expect(api.searches.last.difficulties, isEmpty);
+  });
+
+  testWidgets('no results with a difficulty chosen suggests choosing more', (
+    tester,
+  ) async {
+    await _open(tester, FakeSearchTrailApi(const []));
+    expect(find.text('No trails found.'), findsOneWidget);
+
+    await tester.tap(find.text('Easy'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No trails found. Try more difficulties.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Near me'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'No trails found. Try a wider radius or choose more difficulties.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Moderate'));
+    await tester.tap(find.text('Challenging'));
+    await tester.pumpAndSettle();
+    expect(find.text('No trails found. Try a wider radius.'), findsOneWidget);
+  });
+
+  testWidgets('a trail can be picked with a difficulty chosen', (tester) async {
+    final api = FakeSearchTrailApi();
+    String? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => picked = (await SearchScreen.pick(
+              context,
+              api: api,
+              location: FakeLocationService(
+                const LocationFound(glenbarrowCarPark),
+              ),
+            ))?.name,
+            child: const Text('Pick'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Pick'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Moderate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Glenbarrow - Waterfall Loop'));
+    await tester.pumpAndSettle();
+
+    expect(api.searches.last.difficulties, {Difficulty.moderate});
+    expect(picked, 'Glenbarrow - Waterfall Loop');
   });
 }

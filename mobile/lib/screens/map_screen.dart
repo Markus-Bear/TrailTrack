@@ -57,6 +57,11 @@ class _MapScreenState extends State<MapScreen> {
   bool _mapReady = false;
   bool _zoomedIn = false;
 
+  /// The sites shown as pins. National Waymarked Ways are already visible as
+  /// long yellow lines, so they get no pin.
+  Iterable<TrailSite> get _pinnedSites =>
+      _sites.where((s) => !isNationalWay(s.routes.first));
+
   /// The phone's position, once the user asks to see it. Kept only on the
   /// map, never sent anywhere.
   LatLng? _myPosition;
@@ -317,15 +322,21 @@ class _MapScreenState extends State<MapScreen> {
               if (!_zoomedIn && _selectedSite == null)
                 MarkerLayer(
                   markers: [
-                    // National Waymarked Ways are already visible as long
-                    // yellow lines, so they get no pin.
-                    for (final site in _sites.where(
-                      (s) => !isNationalWay(s.routes.first),
-                    ))
+                    for (final site in _pinnedSites)
                       Marker(
                         point: site.location,
-                        width: 28,
-                        height: 28,
+                        width: SitePinArea.size,
+                        height: SitePinArea.size,
+                        child: SitePinArea(
+                          site: site,
+                          onTap: () => _selectSite(site),
+                        ),
+                      ),
+                    for (final site in _pinnedSites)
+                      Marker(
+                        point: site.location,
+                        width: SitePin.size,
+                        height: SitePin.size,
                         child: SitePin(
                           site: site,
                           onTap: () => _selectSite(site),

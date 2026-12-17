@@ -1,5 +1,6 @@
 package com.github.markusbear.trailtrack.trail;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,6 +45,8 @@ public interface TrailRepository extends JpaRepository<Trail, Long> {
      * Trails whose names match a LIKE pattern, ignoring case, A to Z.
      *
      * @param pattern a LIKE pattern, with a backslash as its escape character
+     * @param anyDifficulty whether to return trails of every difficulty, also those without one
+     * @param difficulties the difficulties to return otherwise, in lower case, never empty
      * @return up to 50 matching trails
      */
     @Query(value = """
@@ -51,10 +54,13 @@ public interface TrailRepository extends JpaRepository<Trail, Long> {
                    waymarking AS "waymarking", CAST(NULL AS double precision) AS "distanceMetres"
             FROM trails
             WHERE name ILIKE :pattern ESCAPE '\\'
+              AND (:anyDifficulty OR lower(trim(difficulty)) IN (:difficulties))
             ORDER BY name
             LIMIT 50
             """, nativeQuery = true)
-    List<TrailSearchRow> searchByName(@Param("pattern") String pattern);
+    List<TrailSearchRow> searchByName(@Param("pattern") String pattern,
+                                      @Param("anyDifficulty") boolean anyDifficulty,
+                                      @Param("difficulties") Collection<String> difficulties);
 
     /**
      * Trails within a distance of a point whose names match a LIKE pattern,
@@ -65,6 +71,8 @@ public interface TrailRepository extends JpaRepository<Trail, Long> {
      * @param lat the searcher's latitude
      * @param radiusMetres how far from the point to look
      * @param pattern a LIKE pattern, with a backslash as its escape character; "%" matches every name
+     * @param anyDifficulty whether to return trails of every difficulty, also those without one
+     * @param difficulties the difficulties to return otherwise, in lower case, never empty
      * @return up to 50 trails, nearest first
      */
     @Query(value = """
@@ -76,11 +84,14 @@ public interface TrailRepository extends JpaRepository<Trail, Long> {
             WHERE name ILIKE :pattern ESCAPE '\\'
               AND ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
                              :radiusMetres)
+              AND (:anyDifficulty OR lower(trim(difficulty)) IN (:difficulties))
             ORDER BY "distanceMetres", name
             LIMIT 50
             """, nativeQuery = true)
     List<TrailSearchRow> searchNear(@Param("lon") double lon, @Param("lat") double lat,
-                                    @Param("radiusMetres") double radiusMetres, @Param("pattern") String pattern);
+                                    @Param("radiusMetres") double radiusMetres, @Param("pattern") String pattern,
+                                    @Param("anyDifficulty") boolean anyDifficulty,
+                                    @Param("difficulties") Collection<String> difficulties);
 
     /**
      * The point on a trail nearest to a position, found in EPSG:2157 so the

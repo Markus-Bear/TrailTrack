@@ -25,6 +25,7 @@ class _CountingTrailApi extends TrailApi {
   @override
   Future<List<TrailSearchResult>> searchTrails({
     String? query,
+    Set<Difficulty> difficulties = const {},
     LatLng? near,
     double? radiusKm,
   }) async => [searchResult(9, 'Glenbarrow - Waterfall Loop')];

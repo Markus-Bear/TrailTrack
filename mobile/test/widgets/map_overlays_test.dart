@@ -77,6 +77,35 @@ void main() {
     expect(find.text('2'), findsOneWidget);
   });
 
+  testWidgets('the area around a site pin can be tapped and has a label for '
+      'screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await _pump(
+      tester,
+      Center(
+        child: SizedBox.square(
+          dimension: SitePinArea.size,
+          child: SitePinArea(site: _site, onTap: () => taps++),
+        ),
+      ),
+    );
+
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(SitePinArea)) + const Offset(3, 3),
+    );
+    expect(taps, 1);
+    expect(
+      tester.getSemantics(find.byType(SitePinArea)),
+      matchesSemantics(
+        label: 'Oughaval Woods, 2 routes',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('legend explains sign colours and National Waymarked Ways', (
     tester,
   ) async {

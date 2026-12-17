@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/services/trail_api.dart';
 
 void main() {
@@ -119,7 +120,7 @@ void main() {
   });
 
   test(
-    'searchTrails sends the name, position and radius as parameters',
+    'searchTrails sends the name, difficulty and distance as parameters',
     () async {
       final requested = <Uri>[];
       final api = TrailApi(
@@ -144,6 +145,7 @@ void main() {
 
       final near = await api.searchTrails(
         query: ' glen ',
+        difficulties: {Difficulty.easy, Difficulty.challenging},
         near: const LatLng(53.1, -7.4),
         radiusKm: 10,
       );
@@ -152,6 +154,7 @@ void main() {
       expect(requested[0].path, '/api/trails/search');
       expect(requested[0].queryParameters, {
         'q': 'glen',
+        'difficulty': 'Easy,Challenging',
         'lat': '53.1',
         'lon': '-7.4',
         'radiusKm': '10.0',
