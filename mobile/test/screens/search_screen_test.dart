@@ -4,9 +4,12 @@ import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/screens/search_screen.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
+import 'package:trailtrack/theme/app_theme.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_search.dart';
+import '../helpers/large_text.dart';
+import '../helpers/navigation_buttons.dart';
 
 Future<void> _open(
   WidgetTester tester,
@@ -19,6 +22,7 @@ Future<void> _open(
   await tester.pumpWidget(
     withAuth(
       MaterialApp(
+        theme: AppTheme.light,
         home: SearchScreen(
           api: api,
           location:
@@ -98,7 +102,22 @@ void main() {
     await tester.tap(find.text('Near me'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No trails found. Try a wider radius.'), findsOneWidget);
+    expect(find.text('No trails found.'), findsOneWidget);
+    expect(find.text('Try a wider radius.'), findsOneWidget);
+  });
+
+  testWidgets('a name that finds nothing suggests a shorter one', (
+    tester,
+  ) async {
+    useLargeText(tester);
+    final api = FakeSearchTrailApi();
+    await _open(tester, api);
+    api.results = const [];
+
+    await tester.enterText(find.byType(TextField), 'Waterfal loop');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+
+    expect(find.text('Try a shorter name.'), findsOneWidget);
   });
 
   testWidgets('tapping a result opens its trail page', (tester) async {
@@ -145,27 +164,23 @@ void main() {
   ) async {
     await _open(tester, FakeSearchTrailApi(const []));
     expect(find.text('No trails found.'), findsOneWidget);
+    expect(find.textContaining('Try'), findsNothing);
 
     await tester.tap(find.text('Easy'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('No trails found. Try more difficulties.'),
-      findsOneWidget,
-    );
+    expect(find.text('Try more difficulties.'), findsOneWidget);
 
     await tester.tap(find.text('Near me'));
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'No trails found. Try a wider radius or choose more difficulties.',
-      ),
+      find.text('Try a wider radius or choose more difficulties.'),
       findsOneWidget,
     );
 
     await tester.tap(find.text('Moderate'));
     await tester.tap(find.text('Challenging'));
     await tester.pumpAndSettle();
-    expect(find.text('No trails found. Try a wider radius.'), findsOneWidget);
+    expect(find.text('Try a wider radius.'), findsOneWidget);
   });
 
   testWidgets('a trail can be picked with a difficulty chosen', (tester) async {
@@ -197,5 +212,20 @@ void main() {
 
     expect(api.searches.last.difficulties, {Difficulty.moderate});
     expect(picked, 'Glenbarrow - Waterfall Loop');
+  });
+
+  testWidgets('the last trail is not behind the navigation buttons', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      FakeSearchTrailApi([
+        for (var i = 1; i <= 20; i++) searchResult(i, 'Trail $i'),
+      ]),
+    );
+    await expectAboveNavigationButtons(
+      tester,
+      find.text('No recent reports').last,
+    );
   });
 }

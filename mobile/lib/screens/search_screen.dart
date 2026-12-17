@@ -5,6 +5,9 @@ import '../models/trail_search_result.dart';
 import '../services/location_service.dart';
 import '../services/trail_api.dart';
 import '../view_models/search_view_model.dart';
+import '../widgets/condition_style.dart';
+import '../widgets/icon_circle.dart';
+import '../widgets/message_card.dart';
 import 'trail_detail_screen.dart';
 
 /// Search trails by name and difficulty, or near the phone's position with "Near me".
@@ -87,7 +90,13 @@ class _SearchView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(picking ? 'Choose a trail' : 'Search trails')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          // Keeps the end of the list above the phone's navigation buttons.
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           TextField(
             autofocus: autofocus,
@@ -97,10 +106,9 @@ class _SearchView extends StatelessWidget {
             decoration: const InputDecoration(
               hintText: 'Search by name',
               prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -114,13 +122,22 @@ class _SearchView extends StatelessWidget {
                 ),
             ],
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Near me'),
-            subtitle: const Text('Uses your location'),
-            value: model.nearMe,
-            onChanged: model.setNearMe,
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: SwitchListTile(
+              secondary: const IconCircle(Icons.near_me),
+              title: Text(
+                'Near me',
+                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text('Uses your location'),
+              value: model.nearMe,
+              onChanged: model.setNearMe,
+            ),
           ),
+          const SizedBox(height: 12),
           if (model.locationMessage != null)
             Text(
               model.locationMessage!,
@@ -151,14 +168,17 @@ class _SearchView extends StatelessWidget {
           else if (model.error != null)
             _Message(message: model.error!, onRetry: model.search)
           else if (model.results.isEmpty)
-            _Message(
-              message: switch ((model.nearMe, model.canWidenDifficulties)) {
+            MessageCard(
+              icon: Icons.search_off,
+              title: 'No trails found.',
+              advice: switch ((model.nearMe, model.canWidenDifficulties)) {
                 (true, true) =>
-                  'No trails found. Try a wider radius or choose more '
-                      'difficulties.',
-                (true, false) => 'No trails found. Try a wider radius.',
-                (false, true) => 'No trails found. Try more difficulties.',
-                (false, false) => 'No trails found.',
+                  'Try a wider radius or choose more difficulties.',
+                (true, false) => 'Try a wider radius.',
+                (false, true) => 'Try more difficulties.',
+                (false, false) when model.query.trim().isNotEmpty =>
+                  'Try a shorter name.',
+                (false, false) => null,
               },
             )
           else ...[
@@ -166,8 +186,9 @@ class _SearchView extends StatelessWidget {
               '${model.results.length} '
               '${model.results.length == 1 ? 'trail' : 'trails'}, '
               '${model.resultsAreNearby ? 'nearest first' : 'A to Z'}',
-              style: text.bodySmall,
+              style: text.bodyMedium,
             ),
+            const SizedBox(height: 8),
             for (final result in model.results)
               _ResultRow(result: result, onTap: () => _choose(context, result)),
           ],
@@ -185,32 +206,78 @@ class _ResultRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final latest = result.latestReport;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(result.name),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(result.summary),
-          const SizedBox(height: 4),
-          Chip(
-            visualDensity: VisualDensity.compact,
-            label: Text(latest == null ? 'No recent reports' : latest.summary),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      result.name,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 17,
+                      ),
+                    ),
+                    Text(result.summary, style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: 8),
+                    if (latest == null)
+                      const _NoReportsPill()
+                    else
+                      ConditionPill(latest),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: theme.colorScheme.primary),
+            ],
           ),
-        ],
+        ),
       ),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
+    );
+  }
+}
+
+/// Takes the place of a [ConditionPill] for a trail without reports.
+class _NoReportsPill extends StatelessWidget {
+  const _NoReportsPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE4E9E2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colours.outline, width: 1.5),
+      ),
+      child: Text(
+        'No recent reports',
+        style: TextStyle(
+          color: colours.onSurface,
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.message, this.onRetry});
+  const _Message({required this.message, required this.onRetry});
 
   final String message;
-  final VoidCallback? onRetry;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -219,8 +286,7 @@ class _Message extends StatelessWidget {
       child: Column(
         children: [
           Text(message, textAlign: TextAlign.center),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );
