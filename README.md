@@ -324,6 +324,16 @@ migrations, which enable PostGIS and create the tables.
 
 ### Deploy the backend
 
+Back up the hosted database first, since a deploy can change its tables:
+
+```bash
+heroku pg:backups:capture -a trailtrack-api
+heroku pg:backups -a trailtrack-api
+```
+
+Carry on only when the newest backup in the list is marked `Completed`. To go
+back to it, use `heroku pg:backups:restore`.
+
 Commit the changes, then push the `backend/` folder to Heroku:
 
 ```bash
