@@ -9,6 +9,7 @@ import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/report_view_model.dart';
 import '../widgets/condition_style.dart';
+import '../widgets/icon_circle.dart';
 import 'login_screen.dart';
 import 'pick_location_screen.dart';
 
@@ -140,13 +141,17 @@ class _ReportFormState extends State<_ReportForm> {
           children: [
             Text('What did you find?', style: text.titleSmall),
             const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 3,
+            GridView(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                // Leaves room for a label on two lines, also with large text.
+                mainAxisExtent:
+                    41 + 47 * MediaQuery.textScalerOf(context).scale(14) / 14,
+              ),
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1.15,
               children: [
                 for (final type in ConditionType.values)
                   _ConditionTile(
@@ -157,37 +162,36 @@ class _ReportFormState extends State<_ReportForm> {
               ],
             ),
             if (model.needsSeverity) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               Text('How bad is it?', style: text.titleSmall),
               const SizedBox(height: 8),
-              SegmentedButton<Severity>(
-                segments: [
-                  for (final s in Severity.values)
-                    ButtonSegment(value: s, label: Text(s.label)),
-                ],
-                selected: {model.severity},
-                onSelectionChanged: (choice) =>
-                    model.selectSeverity(choice.first),
+              _SeverityButtons(
+                chosen: model.severity,
+                onChosen: model.selectSeverity,
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Text('Where is it? (optional)', style: text.titleSmall),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             if (model.location == null) ...[
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: model.locating ? null : model.useMyLocation,
-                    icon: const Icon(Icons.my_location),
-                    label: const Text('Use my location'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: model.locating ? null : _pickOnMap,
-                    icon: const Icon(Icons.map_outlined),
-                    label: const Text('Pick on the map'),
-                  ),
-                ],
+              // Makes both buttons the same height.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    _LocationButton(
+                      icon: Icons.my_location,
+                      label: 'Use my location',
+                      onPressed: model.locating ? null : model.useMyLocation,
+                    ),
+                    _LocationButton(
+                      icon: Icons.map_outlined,
+                      label: 'Pick on the map',
+                      onPressed: model.locating ? null : _pickOnMap,
+                    ),
+                  ],
+                ),
               ),
               if (model.locating) const LinearProgressIndicator(),
               if (model.locationError != null)
@@ -196,27 +200,11 @@ class _ReportFormState extends State<_ReportForm> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
             ] else
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.location_on),
-                title: const Text('Location added'),
-                subtitle: const Text(
-                  'Shown as a pin on the nearest point of the trail',
-                ),
-                trailing: Wrap(
-                  children: [
-                    TextButton(
-                      onPressed: _pickOnMap,
-                      child: const Text('Change'),
-                    ),
-                    TextButton(
-                      onPressed: model.clearLocation,
-                      child: const Text('Remove'),
-                    ),
-                  ],
-                ),
+              _LocationAdded(
+                onChange: _pickOnMap,
+                onRemove: model.clearLocation,
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: _note,
               maxLength: 500,
@@ -225,6 +213,7 @@ class _ReportFormState extends State<_ReportForm> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Note (optional)',
+                prefixIcon: Icon(Icons.edit_note),
                 hintText: 'For example, deep mud by the footbridge',
               ),
             ),
@@ -295,29 +284,180 @@ class _ConditionTile extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? colours.primaryContainer : colours.surface,
+        color: selected
+            ? colours.primaryContainer
+            : colours.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-            color: selected ? colours.primary : colours.outlineVariant,
-            width: selected ? 2 : 1,
+            color: selected ? colours.primary : colours.outline,
+            width: selected ? 3 : 1.5,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(type.outlinedIcon, size: 28),
+              Icon(type.outlinedIcon, size: 30, color: colours.primary),
               const SizedBox(height: 6),
-              Text(
-                type.label,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  type.label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The three severities side by side. The chosen one is filled with its own
+/// colour.
+class _SeverityButtons extends StatelessWidget {
+  const _SeverityButtons({required this.chosen, required this.onChosen});
+
+  final Severity chosen;
+  final ValueChanged<Severity> onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colours = ConditionColours.ofSeverity(chosen);
+    return SegmentedButton<Severity>(
+      expandedInsets: EdgeInsets.zero,
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        foregroundColor: theme.colorScheme.onSurface,
+        selectedBackgroundColor: colours.circle,
+        selectedForegroundColor: colours.onCircle,
+        textStyle: theme.textTheme.labelLarge?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      segments: [
+        for (final severity in Severity.values)
+          ButtonSegment(
+            value: severity,
+            // The icon is above the word, which keeps it on one line.
+            label: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 3,
+              children: [
+                if (severity == chosen)
+                  const Icon(Icons.check, size: 18)
+                else
+                  Icon(
+                    Icons.circle,
+                    size: 18,
+                    color: ConditionColours.ofSeverity(severity).circle,
+                  ),
+                Text(severity.label),
+              ],
+            ),
+          ),
+      ],
+      selected: {chosen},
+      onSelectionChanged: (choice) => onChosen(choice.first),
+    );
+  }
+}
+
+/// One of the two ways to add a location, taking half of the row.
+class _LocationButton extends StatelessWidget {
+  const _LocationButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+        ),
+        icon: Icon(icon, size: 20),
+        label: Text(label, textAlign: TextAlign.center),
+      ),
+    );
+  }
+}
+
+/// Says that the report has a location, which can be changed or removed.
+class _LocationAdded extends StatelessWidget {
+  const _LocationAdded({required this.onChange, required this.onRemove});
+
+  final VoidCallback onChange;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Column(
+          spacing: 4,
+          children: [
+            Row(
+              spacing: 12,
+              children: [
+                const IconCircle(Icons.location_on),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Location added',
+                        style: text.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Shown as a pin on the nearest point of the trail',
+                        style: text.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: onChange,
+                    child: const Text('Change'),
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: onRemove,
+                    child: const Text('Remove'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
