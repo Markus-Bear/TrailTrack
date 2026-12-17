@@ -54,17 +54,20 @@ class ReportViewModel extends ChangeNotifier {
   /// Why the phone's position could not be used, or null.
   String? get locationError => _locationError;
 
-  /// Adds the phone's current position as the report's location.
+  /// Adds the phone's current position as the report's location. An older
+  /// position is not used, as it would put the problem in the wrong place.
   Future<void> useMyLocation() async {
     _locating = true;
     _locationError = null;
     notifyListeners();
-    final result = await _locationService.currentPosition();
+    final result = await _locationService.currentPosition(
+      allowLastKnown: false,
+    );
     switch (result) {
       case LocationFound(:final position):
         _location = position;
       case LocationUnavailable(:final reason):
-        _locationError = reason;
+        _locationError = '$reason You can pick the place on the map instead.';
     }
     _locating = false;
     notifyListeners();

@@ -124,7 +124,10 @@ void main() {
     await tester.tap(find.text('Use my location'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Location permission was not given.'), findsOneWidget);
+    expect(
+      find.textContaining('Location permission was not given.'),
+      findsOneWidget,
+    );
     expect(find.text('Location added'), findsNothing);
   });
 

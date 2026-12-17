@@ -115,17 +115,22 @@ void main() {
 
   test('Use my location adds the phone\'s position and sends it', () async {
     final api = FakeReportApi();
+    final location = FakeLocationService(
+      const LocationFound(glenbarrowCarPark),
+    );
     final model = ReportViewModel(
       api: api,
       auth: await _loggedIn(),
       trailId: 9,
-      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+      location: location,
     );
 
     await model.useMyLocation();
     model.selectCondition(ConditionType.fallenTree);
     await model.submit();
 
+    // An old position would put the pin in the wrong place.
+    expect(location.allowedLastKnown, isFalse);
     expect(model.location, glenbarrowCarPark);
     expect(api.sent.single['location'], glenbarrowCarPark);
   });
@@ -143,7 +148,11 @@ void main() {
     await model.useMyLocation();
 
     expect(model.location, isNull);
-    expect(model.locationError, 'Location permission was not given.');
+    expect(
+      model.locationError,
+      'Location permission was not given. '
+      'You can pick the place on the map instead.',
+    );
     expect(model.locating, isFalse);
   });
 
