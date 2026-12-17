@@ -37,7 +37,8 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
     /**
      * Finds the reports of other routes that apply to the given trails: those
      * with a location on path the trail shares with the route. CLEAR reports
-     * are left out, as they describe the whole of the other route.
+     * are left out, as they describe the whole of the other route, and so are
+     * reports from before the newest CLEAR on the route they were made on.
      *
      * @param trailIds the trails, must not be empty
      * @param since only reports received at or after this time
@@ -54,6 +55,9 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
             WHERE mine.trail_id IN (:trailIds) AND r.hazard_location IS NOT NULL
               AND r.reported_at >= :since AND r.status <> :hidden AND r.condition_type <> 'CLEAR'
               AND ST_DWithin(s.geom::geography, r.hazard_location::geography, 10)
+              AND NOT EXISTS (SELECT 1 FROM condition_reports clear
+                              WHERE clear.trail_id = r.trail_id AND clear.condition_type = 'CLEAR'
+                                AND clear.status <> :hidden AND clear.reported_at > r.reported_at)
             """, nativeQuery = true)
     List<SharedReportRow> findLocatedOnSharedPaths(@Param("trailIds") Collection<Long> trailIds,
                                                    @Param("since") Instant since, @Param("hidden") String hidden);
