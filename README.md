@@ -12,8 +12,9 @@ TrailTrack is an Android app for hikers in Ireland, with two main features:
   websites, social media, and group chats.
 
 Trail routes come from the Sport Ireland National Trails Register, the
-authoritative record of waymarked trails in Ireland. Reporting is free, and
-offline support lets reports be submitted from areas with patchy signal.
+authoritative record of waymarked trails in Ireland. Reporting is free.
+Offline support is planned, so that reports written in areas with patchy
+signal are sent later.
 
 Final Year Project, BSc (Hons) Software Development, South East
 Technological University (SETU), Carlow.
@@ -28,7 +29,10 @@ with a demo video, screenshots, the roadmap, and each release's poster.
 ## Status
 
 Iteration 1 of 4 is complete and released as
-[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1).
+[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1), the latest
+release. Iteration 2 is in progress: community walks, reports with a location on
+the trail and reports that expire after a set time are built but not yet
+released.
 
 | Iteration 1 feature | Status |
 |---|---|
@@ -43,9 +47,9 @@ colour of its trail signs. Routes that start from the same trailhead are
 grouped into a site, such as the three loops at Oughaval Woods, so each route
 can be picked out and its difficulty and length shown.
 
-**Roadmap:** Iteration 2 adds community walks and live condition overlays on
-the map. Iteration 3 adds offline report queuing and moderation rules.
-Iteration 4 is testing and polish.
+**Roadmap:** Iteration 2 adds community walks, located reports and report
+lifetimes. Iteration 3 adds live condition overlays on the map, offline report
+queuing and moderation rules. Iteration 4 is testing and polish.
 
 ## Tech stack
 
@@ -393,7 +397,7 @@ the debug key.
 | GET | `/api/auth/me` | Yes     | Returns the logged-in user's account |
 | GET | `/api/trails` | No      | Returns every trail as GeoJSON, simplified for map display |
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=` | No      | Finds trails by name and/or within a radius of a position (nearest first), with each trail's latest condition |
-| GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired (including located reports from other routes on the same stretch of path) and the routes it shares path with |
+| GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired (including located reports from other routes on the same stretch of path, until a later `CLEAR` on that route) and the routes it shares path with |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
 | GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled or removed ones and those from the last 30 days |

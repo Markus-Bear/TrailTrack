@@ -56,12 +56,16 @@ class FakeLocationService implements LocationService {
   LocationResult result;
   int calls = 0;
 
+  /// Whether the last request allowed an older position.
+  bool? allowedLastKnown;
+
   /// When set, the position is not returned until this completes.
   Completer<void>? hold;
 
   @override
-  Future<LocationResult> currentPosition() async {
+  Future<LocationResult> currentPosition({bool allowLastKnown = true}) async {
     calls++;
+    allowedLastKnown = allowLastKnown;
     await hold?.future;
     return result;
   }

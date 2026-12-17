@@ -232,4 +232,34 @@ void main() {
       expect(trails.calls, 2);
     },
   );
+
+  testWidgets('a refresh that fails says so and can be tried again', (
+    tester,
+  ) async {
+    final api = FakeDetailTrailApi();
+    await _open(tester, api);
+
+    api.error = const TrailApiException('offline');
+    await tester.fling(find.text('3.2 km'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may be out of date'), findsOneWidget);
+    expect(find.text('Mud, moderate | 2 hours ago'), findsOneWidget);
+
+    api.error = null;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may be out of date'), findsNothing);
+  });
+
+  testWidgets('a trail removed since the page opened says so', (tester) async {
+    final api = FakeDetailTrailApi();
+    await _open(tester, api);
+
+    api.error = const TrailApiException('No such trail', notFound: true);
+    await tester.fling(find.text('3.2 km'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('This trail is no longer available.'), findsOneWidget);
+    expect(find.text('Report condition'), findsNothing);
+  });
 }

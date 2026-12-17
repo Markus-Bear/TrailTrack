@@ -74,15 +74,17 @@ class _TrailDetailView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(detail?.name ?? trailName)),
       body: switch ((detail, model.error)) {
-        (final TrailDetail d, _) => RefreshIndicator(
+        (final TrailDetail d, _) when !model.notFound => RefreshIndicator(
           onRefresh: model.load,
           child: _DetailBody(
             detail: d,
             route: model.route,
+            error: model.error,
+            onRetry: model.load,
             onOpenTrail: (path) => _openTrail(context, path),
           ),
         ),
-        (null, final String error) => LoadError(
+        (_, final String error) => LoadError(
           message: error,
           onRetry: model.notFound ? null : model.load,
         ),
@@ -148,7 +150,7 @@ class _TrailDetailView extends StatelessWidget {
     messenger.showSnackBar(
       const SnackBar(content: Text('Thanks, report submitted')),
     );
-    await model.load();
+    if (context.mounted) await model.load();
   }
 }
 
@@ -156,6 +158,8 @@ class _DetailBody extends StatelessWidget {
   const _DetailBody({
     required this.detail,
     required this.route,
+    required this.error,
+    required this.onRetry,
     required this.onOpenTrail,
   });
 
@@ -163,6 +167,10 @@ class _DetailBody extends StatelessWidget {
 
   /// The trail's route for the map of report locations, if it loaded.
   final List<List<LatLng>>? route;
+
+  /// Why the trail could not be refreshed, or null.
+  final String? error;
+  final VoidCallback onRetry;
   final ValueChanged<SharedPath> onOpenTrail;
 
   @override
@@ -178,6 +186,15 @@ class _DetailBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (error != null) ...[
+          Row(
+            children: [
+              Expanded(child: Text(error!)),
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
         Row(
           children: [
             _Fact(

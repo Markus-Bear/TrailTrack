@@ -1,16 +1,7 @@
 package com.github.markusbear.trailtrack.trail;
 
-import com.github.markusbear.trailtrack.report.ConditionReportRepository;
-import com.github.markusbear.trailtrack.report.ConditionType;
-import com.github.markusbear.trailtrack.report.ReportResponse;
-import com.github.markusbear.trailtrack.report.ReportStatus;
-import java.time.Instant;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +16,13 @@ public class TrailDetailService {
     static final int MAX_RECENT_REPORTS = 20;
 
     private final TrailRepository trailRepository;
-    private final ConditionReportRepository reportRepository;
+    private final TrailConditionService conditionService;
     private final TrailNetworkService networkService;
 
-    public TrailDetailService(TrailRepository trailRepository, ConditionReportRepository reportRepository,
+    public TrailDetailService(TrailRepository trailRepository, TrailConditionService conditionService,
                               TrailNetworkService networkService) {
         this.trailRepository = trailRepository;
-        this.reportRepository = reportRepository;
+        this.conditionService = conditionService;
         this.networkService = networkService;
     }
 
@@ -44,47 +35,12 @@ public class TrailDetailService {
     @Transactional(readOnly = true)
     public TrailDetailResponse getTrailDetail(long trailId) {
         Trail trail = trailRepository.findById(trailId).orElseThrow(() -> new TrailNotFoundException(trailId));
-        Instant now = Instant.now();
-        Instant since = now.minus(ConditionType.LONGEST_LIFETIME);
-        // The trail's own reports, plus located reports from routes sharing the same path there.
-        List<ReportResponse> newestFirst = Stream.concat(
-                        reportRepository.findRecentForTrail(trailId, since, ReportStatus.REMOVED).stream(),
-                        reportRepository.findLocatedOnSharedPath(trailId, since, ReportStatus.REMOVED.name())
-                                .stream())
-                .map(ReportResponse::from)
-                .sorted(Comparator.comparing(ReportResponse::reportedAt).reversed())
-                .toList();
-        List<ReportResponse> recent = newestFirst.stream()
-                .filter(report -> report.conditionType().isCurrent(report.reportedAt(), now))
-                .limit(MAX_RECENT_REPORTS)
-                .toList();
-
+        TrailConditions conditions = conditionService.conditionsOf(List.of(trailId)).get(trailId);
         return new TrailDetailResponse(trail.getId(), trail.getName(), trail.getDifficulty(), trail.getGrade(),
                 trail.getTrailType(), trail.getLengthKm(), trail.getTimeToComplete(), trail.getDescription(),
                 trail.getWebsite(),
                 WaymarkColour.fromDescription(trail.getWaymarking()).name().toLowerCase(Locale.ROOT),
-                currentConditions(newestFirst, now), recent, networkService.sharedPaths(trailId));
-    }
-
-    /**
-     * The newest report of each condition type that has not expired. A CLEAR
-     * report means the trail was fine at that time, so reports older than
-     * the newest CLEAR are left out, even once that CLEAR has expired.
-     *
-     * @param newestFirst one trail's reports, newest first
-     * @param now the time to check expiry against
-     * @return at most one report per condition type, newest first
-     */
-    static List<ReportResponse> currentConditions(List<ReportResponse> newestFirst, Instant now) {
-        Map<ConditionType, ReportResponse> latest = new LinkedHashMap<>();
-        for (ReportResponse report : newestFirst) {
-            if (report.conditionType().isCurrent(report.reportedAt(), now)) {
-                latest.putIfAbsent(report.conditionType(), report);
-            }
-            if (report.conditionType() == ConditionType.CLEAR) {
-                break;
-            }
-        }
-        return List.copyOf(latest.values());
+                conditions.current(), conditions.recent().stream().limit(MAX_RECENT_REPORTS).toList(),
+                networkService.sharedPaths(trailId));
     }
 }

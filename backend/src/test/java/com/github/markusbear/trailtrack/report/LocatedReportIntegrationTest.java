@@ -151,6 +151,16 @@ class LocatedReportIntegrationTest {
     }
 
     @Test
+    @DisplayName("search shows a report on shared path for every route its trail page shows it on")
+    void searchAgreesWithTrailPage() {
+        ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
+
+        assertThat(latestInSearch("Located Test Main").id()).isEqualTo(report.id());
+        assertThat(latestInSearch("Located Test Sharing").id()).isEqualTo(report.id());
+        assertThat(latestInSearch("Located Test Crossing")).isNull();
+    }
+
+    @Test
     @DisplayName("a report taken down by an administrator is gone from routes sharing its path and from search")
     void removedReportIsGoneEverywhere() {
         ReportResponse report = report(main, ConditionType.FALLEN_TREE, at(500, 1));
@@ -188,5 +198,43 @@ class LocatedReportIntegrationTest {
         report(main, ConditionType.CLEAR, at(500, 0));
 
         assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a CLEAR report ends its route's older reports on the routes sharing the path too")
+    void clearEndsOlderReportsOnEveryRoute() {
+        report(main, ConditionType.FALLEN_TREE, at(500, 1));
+        report(main, ConditionType.CLEAR, null);
+
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
+        assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
+        assertThat(latestInSearch("Located Test Sharing")).isNull();
+
+        ReportResponse newer = report(main, ConditionType.FLOODING, at(500, 1));
+
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions())
+                .extracting(ReportResponse::id).containsExactly(newer.id());
+    }
+
+    @Test
+    @DisplayName("a CLEAR report taken down by an administrator no longer ends anything")
+    void removedClearEndsNothing() {
+        ReportResponse tree = report(main, ConditionType.FALLEN_TREE, at(500, 1));
+        ReportResponse clear = report(main, ConditionType.CLEAR, null);
+
+        moderationService.removeReport(clear.id(), 999);
+
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions())
+                .extracting(ReportResponse::id).containsExactly(tree.id());
+    }
+
+    @Test
+    @DisplayName("a CLEAR report on one route does not end the reports made on another")
+    void clearOnAnotherRouteLeavesTheReport() {
+        ReportResponse tree = report(main, ConditionType.FALLEN_TREE, at(500, 1));
+        report(sharing, ConditionType.CLEAR, null);
+
+        assertThat(trailDetailService.getTrailDetail(main).currentConditions())
+                .extracting(ReportResponse::id).containsExactly(tree.id());
     }
 }

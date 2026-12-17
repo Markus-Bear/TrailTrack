@@ -175,7 +175,7 @@ check_writing() {
     \"location\": {\"latitude\": $lat, \"longitude\": $lon}}"
   call POST "/api/trails/$trail/reports" "$mary" "$report"
   check "a located report is stored" 201 "$status"
-  local id other seen=false
+  local id other sharing=none
   id="$(json .id)"
   call POST "/api/trails/$trail/reports" "$mary" "$report"
   check "sending it again does not store a copy" "200 $id" "$status $(json .id)"
@@ -183,9 +183,12 @@ check_writing() {
   check "it shows on the trail page" true "$(json "any(.currentConditions[]; .id == $id)")"
   for other in $shared; do
     call GET "/api/trails/$other"
-    [ "$(json "any(.currentConditions[]; .id == $id)")" = true ] && seen=true
+    [ "$(json "any(.currentConditions[]; .id == $id)")" = true ] && sharing="$other"
   done
-  check "it shows on a route sharing that path" true "$seen"
+  check "it shows on a route sharing that path" true "$([ "$sharing" != none ] && echo true)"
+  call GET /api/trails/search
+  check "search shows it for that route too" "$id" \
+    "$(json ".[] | select(.id == $sharing) | .latestReport.id")"
   call POST "/api/trails/$trail/reports" "$mary" "{\"conditionType\": \"MUD\", \"severity\": \"LOW\",
     \"clientRef\": \"$(uuidgen)\", \"location\": {\"latitude\": 52, \"longitude\": -9}}"
   check "a location far from the trail is refused" 400 "$status"

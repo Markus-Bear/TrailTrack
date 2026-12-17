@@ -25,8 +25,11 @@ class LocationUnavailable extends LocationResult {
 
 /// Finds the phone's current position, asking for permission the first time.
 abstract interface class LocationService {
+  /// @param allowLastKnown whether the last position the phone knew may be
+  ///        given when the current one cannot be found. It can be of any age,
+  ///        so it only suits uses where being far off does no harm
   /// @return the position, or why it is not available
-  Future<LocationResult> currentPosition();
+  Future<LocationResult> currentPosition({bool allowLastKnown = true});
 }
 
 /// [LocationService] backed by the phone's location services.
@@ -34,7 +37,7 @@ class DeviceLocationService implements LocationService {
   const DeviceLocationService();
 
   @override
-  Future<LocationResult> currentPosition() async {
+  Future<LocationResult> currentPosition({bool allowLastKnown = true}) async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       return const LocationUnavailable('Location is turned off on this phone.');
     }
@@ -59,11 +62,12 @@ class DeviceLocationService implements LocationService {
       );
       return LocationFound(LatLng(position.latitude, position.longitude));
     } on Exception {
-      // No fresh fix in time, e.g. under tree cover: the phone's last known
-      // position is usually close enough to find nearby trails.
-      final last = await Geolocator.getLastKnownPosition(
-        forceAndroidLocationManager: true,
-      );
+      // No fresh fix in time, e.g. under tree cover.
+      final last = allowLastKnown
+          ? await Geolocator.getLastKnownPosition(
+              forceAndroidLocationManager: true,
+            )
+          : null;
       if (last != null) {
         return LocationFound(LatLng(last.latitude, last.longitude));
       }
