@@ -12,8 +12,9 @@ TrailTrack is an Android app for hikers in Ireland, with two main features:
   websites, social media, and group chats.
 
 Trail routes come from the Sport Ireland National Trails Register, the
-authoritative record of waymarked trails in Ireland. Reporting is free, and
-offline support lets reports be submitted from areas with patchy signal.
+authoritative record of waymarked trails in Ireland. Reporting is free.
+Offline support is planned, so that reports written in areas with patchy
+signal are sent later.
 
 Final Year Project, BSc (Hons) Software Development, South East
 Technological University (SETU), Carlow.
@@ -28,7 +29,10 @@ with a demo video, screenshots, the roadmap, and each release's poster.
 ## Status
 
 Iteration 1 of 4 is complete and released as
-[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1).
+[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1), the latest
+release. Iteration 2 is in progress: community walks, reports with a location on
+the trail and reports that expire after a set time are built but not yet
+released.
 
 | Iteration 1 feature | Status |
 |---|---|
@@ -43,9 +47,9 @@ colour of its trail signs. Routes that start from the same trailhead are
 grouped into a site, such as the three loops at Oughaval Woods, so each route
 can be picked out and its difficulty and length shown.
 
-**Roadmap:** Iteration 2 adds community walks and live condition overlays on
-the map. Iteration 3 adds offline report queuing and moderation rules.
-Iteration 4 is testing and polish.
+**Roadmap:** Iteration 2 adds community walks, located reports and report
+lifetimes. Iteration 3 adds live condition overlays on the map, offline report
+queuing and moderation rules. Iteration 4 is testing and polish.
 
 ## Tech stack
 
