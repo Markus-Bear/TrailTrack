@@ -93,7 +93,7 @@ class LocatedReportIntegrationTest {
     }
 
     private ReportResponse latestInSearch(String name) {
-        return trailSearchService.search(name, null, null, null).getFirst().latestReport();
+        return trailSearchService.search(name, null, null, null, null).getFirst().latestReport();
     }
 
     @BeforeEach

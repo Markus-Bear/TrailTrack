@@ -396,7 +396,7 @@ the debug key.
 | POST | `/api/auth/login` | No      | Returns a login token for an email and password |
 | GET | `/api/auth/me` | Yes     | Returns the logged-in user's account |
 | GET | `/api/trails` | No      | Returns every trail as GeoJSON, simplified for map display |
-| GET | `/api/trails/search?q=&lat=&lon=&radiusKm=` | No      | Finds trails by name and/or within a radius of a position (nearest first), with each trail's latest condition |
+| GET | `/api/trails/search?q=&lat=&lon=&radiusKm=&difficulty=` | No      | Finds trails by name, by one or more difficulties (`Easy`, `Moderate`, `Challenging`) and/or within a radius of a position (nearest first), with each trail's latest condition |
 | GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions, the reports that have not expired (including located reports from other routes on the same stretch of path, until a later `CLEAR` on that route) and the routes it shares path with |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |

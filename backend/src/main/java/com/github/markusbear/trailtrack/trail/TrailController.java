@@ -48,19 +48,21 @@ public class TrailController {
     }
 
     /**
-     * Searches trails by name and, with a position, by distance.
+     * Searches trails by name, by difficulty and, with a position, by distance.
      *
      * @param q text the trail name must contain, optional
      * @param lat the searcher's latitude, optional, given with lon
      * @param lon the searcher's longitude, optional, given with lat
      * @param radiusKm search radius in kilometres, 10 if not given
+     * @param difficulty one or more of Easy, Moderate and Challenging, optional
      * @return matching trails, nearest first with a position, otherwise A to Z
      */
     @GetMapping("/search")
     public List<TrailSearchResult> search(@RequestParam(required = false) String q,
                                           @RequestParam(required = false) Double lat,
                                           @RequestParam(required = false) Double lon,
-                                          @RequestParam(required = false) Double radiusKm) {
-        return trailSearchService.search(q, lat, lon, radiusKm);
+                                          @RequestParam(required = false) Double radiusKm,
+                                          @RequestParam(required = false) List<String> difficulty) {
+        return trailSearchService.search(q, lat, lon, radiusKm, difficulty);
     }
 }

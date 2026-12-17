@@ -126,6 +126,9 @@ check_reading() {
   check "search by name finds it" true "$(json "any(.[]; .id == $trail)")"
   call GET "/api/trails/search?lat=$lat&lon=$lon&radiusKm=5"
   check "search near its start finds it" true "$(json "any(.[]; .id == $trail and .distanceKm < 0.1)")"
+  call GET "/api/trails/search?difficulty=Easy,Challenging"
+  check "search by difficulty finds only those" "Challenging Easy" \
+    "$(json '[.[].difficulty] | unique | join(" ")')"
   call GET /api/trails/999999999
   check "an unknown trail is not found" 404 "$status"
   call GET "/api/trails/search?lat=53"
