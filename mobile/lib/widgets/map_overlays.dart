@@ -184,7 +184,7 @@ class SelectionCard extends StatelessWidget {
                 FilledButton.tonal(
                   onPressed: () => onViewDetails!(route),
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
+                    minimumSize: const Size.fromHeight(52),
                   ),
                   child: const Text('View details'),
                 ),

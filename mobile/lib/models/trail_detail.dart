@@ -91,3 +91,23 @@ class SharedPath {
     lengthKm: (json['lengthKm'] as num).toDouble(),
   );
 }
+
+final _hours = RegExp(r'^(\d+) hours?$');
+final _minutes = RegExp(r'^(\d+) mins?$');
+final _hoursAndMinutes = RegExp(r'^(\d+) hours? (\d+) minutes?$');
+final _halfHours = RegExp(r'^(\d+)\.5 hours$');
+
+/// Shortens how long the register says a trail takes, e.g. "1 hour 30
+/// minutes" to "1 h 30 min". Text in any other form stays as it is.
+///
+/// @param text the register's text, or null
+/// @return the shorter text, or "-" if there is none
+String shortDuration(String? text) {
+  final time = text?.trim() ?? '';
+  if (time.isEmpty) return '-';
+  return time
+      .replaceFirstMapped(_hours, (m) => '${m[1]} h')
+      .replaceFirstMapped(_minutes, (m) => '${m[1]} min')
+      .replaceFirstMapped(_hoursAndMinutes, (m) => '${m[1]} h ${m[2]} min')
+      .replaceFirstMapped(_halfHours, (m) => '${m[1]} h 30 min');
+}

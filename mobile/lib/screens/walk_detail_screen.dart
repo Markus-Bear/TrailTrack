@@ -6,7 +6,9 @@ import '../services/trail_api.dart';
 import '../services/walk_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/walk_detail_view_model.dart';
+import '../widgets/condition_style.dart';
 import '../widgets/confirm.dart';
+import '../widgets/icon_circle.dart';
 import '../widgets/load_error.dart';
 import '../widgets/log_in_sheet.dart';
 import 'login_screen.dart';
@@ -55,7 +57,13 @@ class _WalkDetailView extends StatelessWidget {
         (final WalkDetail walk, _) when !model.notFound => RefreshIndicator(
           onRefresh: model.load,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              // Keeps the end of the list above the phone's navigation buttons.
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: _content(context, model, walk),
           ),
         ),
@@ -74,6 +82,7 @@ class _WalkDetailView extends StatelessWidget {
     WalkDetail walk,
   ) {
     final text = Theme.of(context).textTheme;
+    final colours = Theme.of(context).colorScheme;
     final isGuest = !context.watch<AuthViewModel>().isLoggedIn;
     final now = DateTime.now();
     final closed = walk.closedReason(now);
@@ -90,42 +99,62 @@ class _WalkDetailView extends StatelessWidget {
         const SizedBox(height: 12),
       ],
       Text(walk.title, style: text.titleLarge),
-      const SizedBox(height: 8),
-      _Fact(
-        label: 'Trail',
-        value: walk.trailName,
-        action: 'View trail',
-        onAction: () => _openTrail(context, walk),
-      ),
-      _Fact(label: 'When (Irish time)', value: walkTime(walk.scheduledAt, now)),
-      if (walk.status != WalkStatus.removed)
-        model.seenAsGuest
-            ? _Fact(
-                label: 'Meeting point',
-                value: 'Shown when you are logged in',
-                action: isGuest ? 'Log in' : null,
-                onAction: () => LoginScreen.open(context),
-              )
-            : _Fact(
-                label: 'Meeting point',
-                value: walk.meetingPoint ?? 'Not given',
+      const SizedBox(height: 14),
+      _Tiles(walk, now: now, isClosed: closed != null),
+      const SizedBox(height: 12),
+      Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+          child: Column(
+            children: [
+              _Fact(
+                icon: Icons.signpost_rounded,
+                label: 'Trail',
+                value: walk.trailName,
+                action: 'View trail',
+                onAction: () => _openTrail(context, walk),
               ),
-      if (walk.organisedByMe || walk.status != WalkStatus.removed)
-        _Fact(
-          label: 'Organiser',
-          value: walk.organisedByMe ? 'You' : walk.organiserName,
+              if (walk.status != WalkStatus.removed)
+                model.seenAsGuest
+                    ? _Fact(
+                        icon: Icons.place_rounded,
+                        label: 'Meeting point',
+                        value: 'Shown when you are logged in',
+                        action: isGuest ? 'Log in' : null,
+                        onAction: () => LoginScreen.open(context),
+                      )
+                    : _Fact(
+                        icon: Icons.place_rounded,
+                        label: 'Meeting point',
+                        value: walk.meetingPoint ?? 'Not given',
+                      ),
+              if (walk.organisedByMe || walk.status != WalkStatus.removed)
+                _Fact(
+                  icon: Icons.person_rounded,
+                  label: 'Organiser',
+                  value: walk.organisedByMe ? 'You' : walk.organiserName,
+                ),
+            ],
+          ),
         ),
+      ),
       if (walk.description != null) ...[
-        const SizedBox(height: 8),
-        Text(walk.description!),
+        const SizedBox(height: 16),
+        Text(
+          walk.description!,
+          style: text.bodyLarge?.copyWith(height: 1.5, letterSpacing: 0),
+        ),
       ],
-      const SizedBox(height: 16),
-      Text(walk.summary, style: text.titleSmall),
       if (closed == null) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         if (walk.organisedByMe)
           OutlinedButton(
             onPressed: model.busy ? null : () => _cancel(context),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colours.error,
+              side: BorderSide(color: colours.error, width: 1.5),
+            ),
             child: const Text('Cancel walk'),
           )
         else
@@ -136,12 +165,13 @@ class _WalkDetailView extends StatelessWidget {
             onLeave: () => _leave(context),
           ),
       ],
-      const SizedBox(height: 20),
+      const SizedBox(height: 24),
       if (walk.showsAttendees) ...[
         Text(
           closed == null ? 'Who is coming' : 'Who answered',
           style: text.titleSmall,
         ),
+        const SizedBox(height: 8),
         ..._attendees(model.attendees, failed: model.attendeesFailed),
       ] else if (walk.status != WalkStatus.removed)
         Text(
@@ -164,15 +194,28 @@ class _WalkDetailView extends StatelessWidget {
         child: Center(child: CircularProgressIndicator()),
       )
     else
-      for (final person in people)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.person_outline),
-          title: Text(person.name),
-          trailing: Text(
-            person.organiser ? 'Organiser' : person.status?.label ?? '',
-          ),
+      Card(
+        margin: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final (i, person) in people.indexed) ...[
+              if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                minTileHeight: 52,
+                leading: const IconCircle(
+                  Icons.person_rounded,
+                  size: 36,
+                  iconSize: 20,
+                ),
+                title: Text(person.name),
+                trailing: Text(
+                  person.organiser ? 'Organiser' : person.status?.label ?? '',
+                ),
+              ),
+            ],
+          ],
         ),
+      ),
   ];
 
   void _openTrail(BuildContext context, WalkDetail walk) {
@@ -264,15 +307,107 @@ class _WalkDetailView extends StatelessWidget {
   }
 }
 
-/// One line of facts about the walk, optionally with a button beside it.
+/// When the walk is and how many people are coming, side by side.
+class _Tiles extends StatelessWidget {
+  const _Tiles(this.walk, {required this.now, required this.isClosed});
+
+  final WalkDetail walk;
+  final DateTime now;
+
+  /// Whether the walk can no longer be joined, so its places do not matter.
+  final bool isClosed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = Theme.of(context).colorScheme;
+    final places = isClosed
+        ? null
+        : walk.isFull
+        ? 'Full'
+        : walk.places;
+    // Makes both tiles the same height.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          _Tile(
+            icon: Icons.event_rounded,
+            label: 'When (Irish time)',
+            value: walkTime(walk.scheduledAt, now),
+            colour: colours.primary,
+            onColour: colours.onPrimary,
+          ),
+          _Tile(
+            icon: Icons.groups_rounded,
+            label: places == null ? 'People' : walk.people,
+            value: places ?? walk.people,
+            colour: colours.primaryContainer,
+            onColour: colours.onPrimaryContainer,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.colour,
+    required this.onColour,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color colour;
+  final Color onColour;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colour,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 28, color: onColour),
+            const SizedBox(height: 8),
+            Text(label, style: TextStyle(color: onColour, fontSize: 14)),
+            Text(
+              value,
+              style: TextStyle(
+                color: onColour,
+                fontSize: 20,
+                height: 1.25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One fact about the walk after an icon, optionally with a button beside it.
 class _Fact extends StatelessWidget {
   const _Fact({
+    required this.icon,
     required this.label,
     required this.value,
     this.action,
     this.onAction,
   });
 
+  final IconData icon;
   final String label;
   final String value;
   final String? action;
@@ -280,14 +415,29 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      title: Text(label, style: Theme.of(context).textTheme.bodySmall),
-      subtitle: Text(value, style: Theme.of(context).textTheme.bodyLarge),
-      trailing: action == null
-          ? null
-          : TextButton(onPressed: onAction, child: Text(action!)),
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          IconCircle(icon),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: text.bodyMedium),
+                Text(
+                  value,
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+          if (action != null)
+            TextButton(onPressed: onAction, child: Text(action!)),
+        ],
+      ),
     );
   }
 }
@@ -304,18 +454,31 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colours = Theme.of(context).colorScheme;
+    final onColour = isOff ? colours.onErrorContainer : colours.onSurface;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
       decoration: BoxDecoration(
         color: isOff ? colours.errorContainer : colours.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
+        border: isOff
+            ? Border.all(color: ConditionColours.high.edge, width: 2)
+            : null,
       ),
-      child: Text(
-        message,
-        style: TextStyle(
-          color: isOff ? colours.onErrorContainer : colours.onSurface,
-          fontWeight: FontWeight.bold,
-        ),
+      child: Row(
+        spacing: 12,
+        children: [
+          Icon(isOff ? Icons.event_busy : Icons.schedule, color: onColour),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: onColour,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

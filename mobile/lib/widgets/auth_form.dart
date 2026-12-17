@@ -140,7 +140,7 @@ class SubmitButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FilledButton(
       onPressed: busy ? null : onPressed,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
       child: busy
           ? const SizedBox.square(
               dimension: 20,

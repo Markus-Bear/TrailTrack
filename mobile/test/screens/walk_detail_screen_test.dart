@@ -3,18 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trailtrack/models/walk.dart';
 import 'package:trailtrack/screens/walk_detail_screen.dart';
 import 'package:trailtrack/services/api_client.dart';
+import 'package:trailtrack/theme/app_theme.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_trail_detail.dart';
 import '../helpers/fake_walks.dart';
+import '../helpers/large_text.dart';
+import '../helpers/navigation_buttons.dart';
 
 Future<void> _open(
   WidgetTester tester,
   FakeWalkApi api, {
   bool loggedIn = true,
 }) async {
-  tester.view.physicalSize = const Size(1080, 2400);
+  // Tall enough for the whole page, so that nothing has to be scrolled to.
+  tester.view.physicalSize = const Size(1080, 3600);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final auth = AuthViewModel(
@@ -27,7 +31,12 @@ Future<void> _open(
     api: api,
     trailApi: FakeDetailTrailApi(),
   );
-  await tester.pumpWidget(withAuth(MaterialApp(home: screen), auth: auth));
+  await tester.pumpWidget(
+    withAuth(
+      MaterialApp(theme: AppTheme.light, home: screen),
+      auth: auth,
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -55,7 +64,7 @@ void main() {
       'Trailhead car park',
       'Mary',
       'An easy loop at a chatty pace.',
-      '8 going | 3 interested',
+      '8 going, 3 interested',
     ]) {
       expect(find.text(shown), findsOneWidget);
     }
@@ -203,5 +212,47 @@ void main() {
     expect(find.text('Cancelled by the organiser'), findsOneWidget);
     expect(find.text('Cancel walk'), findsNothing);
     expect(find.text('Who answered'), findsOneWidget);
+  });
+
+  testWidgets('the tiles say how many places are left, or only who is coming', (
+    tester,
+  ) async {
+    useLargeText(tester);
+    Future<void> expectTile(
+      Map<String, Object?> changes,
+      String label,
+      String value,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      await _open(tester, FakeWalkApi(detail: changes));
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(value), findsOneWidget);
+    }
+
+    const people = '8 going, 3 interested';
+    await expectTile({'placesLeft': 4}, people, '4 places left');
+    await expectTile({'placesLeft': 0}, people, 'Full');
+    await expectTile({}, 'People', people);
+    await expectTile(
+      {'placesLeft': 4, 'status': 'CANCELLED'},
+      'People',
+      people,
+    );
+  });
+
+  testWidgets('the last person is not behind the navigation buttons', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      FakeWalkApi(
+        detail: {'myRsvp': 'GOING'},
+        people: [
+          for (var i = 1; i <= 30; i++)
+            Attendee(name: 'Walker $i', status: RsvpStatus.going),
+        ],
+      ),
+    );
+    await expectAboveNavigationButtons(tester, find.text('Walker 30'));
   });
 }

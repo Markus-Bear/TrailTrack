@@ -9,6 +9,8 @@ import '../services/report_api.dart';
 import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/trail_detail_view_model.dart';
+import '../widgets/condition_style.dart';
+import '../widgets/icon_circle.dart';
 import '../widgets/load_error.dart';
 import '../widgets/log_in_sheet.dart';
 import '../widgets/trail_mini_map.dart';
@@ -100,7 +102,7 @@ class _TrailDetailView extends StatelessWidget {
                   icon: const Icon(Icons.add_comment_outlined),
                   label: const Text('Report condition'),
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
+                    minimumSize: const Size.fromHeight(56),
                   ),
                 ),
               ),
@@ -195,40 +197,41 @@ class _DetailBody extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        Row(
-          children: [
-            _Fact(
-              label: 'Length',
-              value: length == null ? '-' : '${length.toStringAsFixed(1)} km',
-            ),
-            const SizedBox(width: 8),
-            _Fact(label: 'Difficulty', value: detail.difficulty.label),
-            const SizedBox(width: 8),
-            _Fact(label: 'Time', value: detail.timeToComplete ?? '-'),
-          ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Fact(
+                label: 'Length',
+                value: length == null ? '-' : '${length.toStringAsFixed(1)} km',
+                flex: 3,
+              ),
+              const SizedBox(width: 8),
+              _Fact(
+                label: 'Difficulty',
+                value: detail.difficulty.label,
+                flex: 4,
+              ),
+              const SizedBox(width: 8),
+              _Fact(
+                label: 'Time',
+                value: shortDuration(detail.timeToComplete),
+                flex: 4,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         Text('Current conditions', style: text.titleSmall),
         const SizedBox(height: 8),
         if (detail.currentConditions.isEmpty)
-          Text('No recent reports', style: text.bodyMedium)
+          const _NoReports()
         else
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final report in detail.currentConditions)
-                Chip(
-                  label: Text(
-                    '${report.summary} | ${timeAgo(report.reportedAt, now)}',
-                  ),
-                ),
-            ],
-          ),
+          _ConditionTiles(detail.currentConditions, now: now),
         if (route != null && located.isNotEmpty) ...[
           const SizedBox(height: 16),
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(24),
             child: SizedBox(
               height: 220,
               child: TrailMiniMap(
@@ -242,48 +245,56 @@ class _DetailBody extends StatelessWidget {
           ),
         ],
         if (detail.recentReports.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Text('Recent reports', style: text.titleSmall),
-          for (final report in detail.recentReports)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: report.location == null
-                  ? null
-                  : const Icon(Icons.location_on),
-              title: Text(report.summary),
-              subtitle: Text(
-                [
-                  if (report.trailId != null &&
-                      report.trailId != detail.id &&
-                      report.trailName != null)
-                    'On the shared path with ${report.trailName}',
-                  if (report.note != null) report.note!,
-                  timeAgo(report.reportedAt, now),
-                ].join('\n'),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              child: Column(
+                children: [
+                  for (final report in detail.recentReports)
+                    _ReportRow(report, trailId: detail.id, now: now),
+                ],
               ),
             ),
+          ),
         ],
         if (detail.sharedPaths.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Text('Shares the path with', style: text.titleSmall),
-          for (final path in detail.sharedPaths)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.alt_route),
-              title: Text(path.name),
-              subtitle: Text('${path.lengthKm.toStringAsFixed(1)} km shared'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => onOpenTrail(path),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final path in detail.sharedPaths)
+                  ListTile(
+                    leading: const Icon(Icons.alt_route),
+                    title: Text(path.name),
+                    subtitle: Text(
+                      '${path.lengthKm.toStringAsFixed(1)} km shared',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => onOpenTrail(path),
+                  ),
+              ],
             ),
+          ),
         ],
         if (detail.description != null) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Text('About', style: text.titleSmall),
           const SizedBox(height: 4),
-          Text(detail.description!, style: text.bodyMedium),
+          Text(
+            detail.description!,
+            style: text.bodyMedium?.copyWith(fontSize: 15, height: 1.5),
+          ),
         ],
         if (detail.website != null) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Text('Website', style: text.titleSmall),
           const SizedBox(height: 4),
           SelectableText(detail.website!, style: text.bodySmall),
@@ -293,34 +304,165 @@ class _DetailBody extends StatelessWidget {
   }
 }
 
+/// The current conditions as tiles in two columns. An odd one at the end
+/// fills its row.
+class _ConditionTiles extends StatelessWidget {
+  const _ConditionTiles(this.reports, {required this.now});
+
+  final List<ConditionReport> reports;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      spacing: 10,
+      children: [
+        for (var i = 0; i < reports.length; i += 2)
+          if (i + 1 == reports.length)
+            ConditionTile(reports[i], now: now, wide: true)
+          else
+            // Makes the tiles in a row the same height.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  for (final report in reports.sublist(i, i + 2))
+                    Expanded(child: ConditionTile(report, now: now)),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// Shown instead of the conditions when nobody has reported any lately.
+class _NoReports extends StatelessWidget {
+  const _NoReports();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const IconCircle(Icons.edit_note_rounded, iconSize: 26),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No recent reports',
+                    style: text.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Walked it lately? Tap Report condition to tell others.',
+                    style: text.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the recent reports.
+class _ReportRow extends StatelessWidget {
+  const _ReportRow(this.report, {required this.trailId, required this.now});
+
+  final ConditionReport report;
+
+  /// The trail whose page this is.
+  final int trailId;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConditionCircle(report),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  report.summary,
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  [
+                    if (report.trailId != null &&
+                        report.trailId != trailId &&
+                        report.trailName != null)
+                      'On the shared path with ${report.trailName}',
+                    if (report.note != null) report.note!,
+                    timeAgo(report.reportedAt, now),
+                  ].join('\n'),
+                  style: text.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (report.location != null)
+            Icon(Icons.location_on, color: theme.colorScheme.primary),
+        ],
+      ),
+    );
+  }
+}
+
 /// One of the three facts at the top of the page, such as the length.
 class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value});
+  const _Fact({required this.label, required this.value, required this.flex});
 
   final String label;
   final String value;
+
+  /// Its share of the row's width.
+  final int flex;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Expanded(
-      child: Card.outlined(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          child: Column(
-            children: [
-              Text(label, style: text.labelSmall),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: text.titleSmall,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+      flex: flex,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(label, style: text.bodySmall),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

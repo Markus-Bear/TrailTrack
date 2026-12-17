@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
 import 'services/auth_api.dart';
 import 'services/session_store.dart';
+import 'theme/app_theme.dart';
 import 'view_models/auth_view_model.dart';
 
 Future<void> main() async {
@@ -30,7 +31,7 @@ class TrailTrackApp extends StatelessWidget {
         title: 'TrailTrack',
         // Hides the ribbon Flutter shows on debug builds.
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: const Color(0xFF2E7D32)),
+        theme: AppTheme.light,
         home: const HomeScreen(),
       ),
     );

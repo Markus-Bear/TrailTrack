@@ -12,12 +12,14 @@ import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
+import 'package:trailtrack/theme/app_theme.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_report_api.dart';
 import '../helpers/fake_search.dart';
 import '../helpers/fake_trail_detail.dart';
+import '../helpers/large_text.dart';
 
 /// Opens the form on top of a home page and returns what it closed with.
 Future<List<ConditionReport?>> _open(
@@ -40,6 +42,7 @@ Future<List<ConditionReport?>> _open(
   await tester.pumpWidget(
     withAuth(
       MaterialApp(
+        theme: AppTheme.light,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -393,5 +396,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.sent.single['location'], isNull);
+  });
+
+  testWidgets('the form fits with large text, with a location and a severity', (
+    tester,
+  ) async {
+    useLargeText(tester);
+    await _open(
+      tester,
+      FakeReportApi(),
+      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+    );
+    await tester.tap(find.text('Forestry work'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('High'));
+    await tester.tap(find.text('High'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location added'), findsOneWidget);
   });
 }

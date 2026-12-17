@@ -210,7 +210,6 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
   Widget build(BuildContext context) {
     final model = context.watch<CreateWalkViewModel>();
     final errors = model.fieldErrors;
-    const gap = SizedBox(height: 16);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -226,6 +225,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
             onChanged: model.clearErrors,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
               children: [
                 _PickerField(
                   controller: _trailName,
@@ -235,7 +235,6 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   missing: 'Choose a trail',
                   serverError: errors['trailId'],
                 ),
-                gap,
                 TextFormField(
                   controller: _title,
                   maxLength: 100,
@@ -277,7 +276,6 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                     ),
                   ],
                 ),
-                gap,
                 TextFormField(
                   controller: _meetingPoint,
                   maxLength: 200,
