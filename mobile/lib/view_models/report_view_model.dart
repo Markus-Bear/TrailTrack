@@ -7,6 +7,14 @@ import '../services/location_service.dart';
 import '../services/report_api.dart';
 import 'auth_view_model.dart';
 
+/// What a report says, to tell whether it was changed between two attempts.
+typedef _Contents = ({
+  ConditionType type,
+  Severity? severity,
+  String note,
+  LatLng? location,
+});
+
 /// The report form's state: the chosen condition and severity, the optional
 /// location and sending the report. The form belongs to the user who opened
 /// it.
@@ -35,9 +43,11 @@ class ReportViewModel extends ChangeNotifier {
   String? _error;
   bool _sessionExpired = false;
 
-  /// Made on the first attempt and kept for retries, so a report sent again
-  /// after a dropped connection is not stored twice.
-  String? _clientRef;
+  /// The reference each version of the report was sent with. The same version
+  /// keeps its reference, so sending it again after a lost reply does not
+  /// store it twice. A changed one needs its own: the backend answers a
+  /// reference it knows with the report it has, so the change would be lost.
+  final Map<_Contents, String> _clientRefs = {};
 
   ConditionType? get conditionType => _conditionType;
   Severity get severity => _severity;
@@ -131,22 +141,28 @@ class ReportViewModel extends ChangeNotifier {
   Future<ConditionReport?> submit({String? note}) async {
     final type = _conditionType;
     if (type == null) return null;
+    final _Contents contents = (
+      type: type,
+      severity: needsSeverity ? _severity : null,
+      note: (note ?? '').trim(),
+      location: _location,
+    );
+    final clientRef = _clientRefs.putIfAbsent(contents, newClientRef);
 
     _busy = true;
     _error = null;
     _sessionExpired = false;
     notifyListeners();
-    final clientRef = _clientRef ??= newClientRef();
     try {
       return await _auth.asUser(
         (token) => _api.submit(
           trailId: trailId,
           token: token,
-          conditionType: type,
-          severity: needsSeverity ? _severity : null,
-          note: note,
+          conditionType: contents.type,
+          severity: contents.severity,
+          note: contents.note,
           clientRef: clientRef,
-          location: _location,
+          location: contents.location,
         ),
       );
     } on ApiException catch (e) {

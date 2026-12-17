@@ -182,6 +182,42 @@ void main() {
     },
   );
 
+  test('a report changed after a lost reply is sent as a new one', () async {
+    const lost = ApiException('No connection, try again.');
+    final api = FakeReportApi(errors: [lost, lost, lost, lost, lost]);
+    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
+      ..selectCondition(ConditionType.mud);
+
+    await model.submit(note: 'By the bridge');
+    model.selectSeverity(Severity.high);
+    await model.submit(note: 'By the bridge');
+    await model.submit(note: 'By the second bridge');
+    model.setLocation(glenbarrowCarPark);
+    await model.submit(note: 'By the second bridge');
+    model.selectCondition(ConditionType.flooding);
+    await model.submit(note: 'By the second bridge');
+
+    expect({for (final report in api.sent) report['clientRef']}, hasLength(5));
+  });
+
+  test('changing a report back, or only its spaces, keeps the first '
+      'clientRef', () async {
+    const lost = ApiException('No connection, try again.');
+    final api = FakeReportApi(errors: [lost, lost]);
+    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
+      ..selectCondition(ConditionType.mud);
+
+    await model.submit(note: 'By the bridge');
+    model.selectCondition(ConditionType.flooding);
+    await model.submit(note: 'By the bridge');
+    model.selectCondition(ConditionType.mud);
+    await model.submit(note: ' By the bridge ');
+
+    final refs = [for (final report in api.sent) report['clientRef']];
+    expect(refs[1], isNot(refs[0]));
+    expect(refs[2], refs[0]);
+  });
+
   test(
     'a report refused for an old login leaves a newer login alone',
     () async {
