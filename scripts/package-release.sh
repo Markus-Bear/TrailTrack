@@ -2,13 +2,16 @@
 # Builds the files attached to a GitHub release, into build/release:
 #   TrailTrack-<tag>-source.zip   the code at the tag
 #   TrailTrack-<tag>-docs.zip     the backend and app code documentation
-#   TrailTrack-<tag>-debug.apk    the app, connecting to a backend on the
-#                                 computer running the Android emulator
-# Usage: ./scripts/package-release.sh v0.1
+#   TrailTrack-<tag>-<abi>.apk    the signed app, one for each CPU
+#                                 architecture, connecting to the hosted backend
+# Needs the upload key made by scripts/create-signing-key.sh.
+# Usage: ./scripts/package-release.sh <tag> [API base URL]
+# Example: ./scripts/package-release.sh v0.2
 
 set -euo pipefail
 
-tag="${1:?Usage: $0 <tag>, e.g. $0 v0.1}"
+tag="${1:?Usage: $0 <tag>, e.g. $0 v0.2}"
+api="${2:-https://trailtrack-api-d99178422c41.herokuapp.com}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$root/build/release"
 name="TrailTrack-$tag"
@@ -26,9 +29,24 @@ if [ -n "$(git -C "$root" status --porcelain)" ]; then
   echo "The working tree has uncommitted changes." >&2
   exit 1
 fi
+# v0.2 is version 0.2.0 in the backend and the app.
+version="${tag#v}"
+[[ "$version" == *.*.* ]] || version="$version.0"
+if ! grep -q "^version: $version+" "$root/mobile/pubspec.yaml" \
+    || ! grep -q "^version = '$version'$" "$root/backend/build.gradle"; then
+  echo "mobile/pubspec.yaml and backend/build.gradle must both say version $version." >&2
+  exit 1
+fi
 
 rm -rf "$out"
 mkdir -p "$out"
+
+# First, as it stops straight away without the upload key.
+echo "Signed APKs for $api"
+"$root/scripts/build-release-apk.sh" "$api" > /dev/null
+for abi in arm64-v8a armeabi-v7a x86_64; do
+  cp "$root/mobile/build/app/outputs/flutter-apk/app-$abi-release.apk" "$out/$name-$abi.apk"
+done
 
 echo "Source zip"
 git -C "$root" archive --format=zip --prefix="$name/" -o "$out/$name-source.zip" "$tag"
@@ -41,10 +59,6 @@ cp -R "$root/backend/build/docs/doxygen/html" "$staging/backend"
 cp -R "$root/mobile/build/docs/api" "$staging/app"
 (cd "$out" && zip -qr "$name-docs.zip" "$name-docs")
 rm -rf "$staging"
-
-echo "Debug APK"
-(cd "$root/mobile" && flutter build apk --debug > /dev/null)
-cp "$root/mobile/build/app/outputs/flutter-apk/app-debug.apk" "$out/$name-debug.apk"
 
 echo
 ls -lh "$out"

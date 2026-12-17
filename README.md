@@ -274,13 +274,17 @@ each GitHub release instead.
 
 After a version is tagged on `main`, this builds the files attached to its
 GitHub release into `build/release`: the code at the tag as a zip, the code
-documentation, and a debug APK of the app.
+documentation and signed APKs of the app that use the hosted backend.
 
 ```bash
-./scripts/package-release.sh v0.1
+./scripts/package-release.sh v0.2
 ```
 
-The working tree must be clean and checked out at the tag.
+The working tree must be clean and checked out at the tag, whose version must
+match `mobile/pubspec.yaml` and `backend/build.gradle`. Raise the build number
+(the part after `+` in `mobile/pubspec.yaml`) for every release, as Android
+only updates an app to a higher one. The APKs need the upload key from
+[Build the release app](#build-the-release-app).
 
 ### Build the website
 
