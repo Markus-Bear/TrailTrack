@@ -4,6 +4,7 @@ import 'package:trailtrack/config.dart';
 import 'package:trailtrack/models/auth_session.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/new_walk.dart';
+import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/walk.dart';
 import 'package:trailtrack/services/auth_api.dart';
 import 'package:trailtrack/services/report_api.dart';
@@ -36,6 +37,14 @@ void main() {
       radiusKm: 5,
     );
     expect(near.map((t) => t.id), contains(trail.id));
+
+    final rated = await trailApi.searchTrails(
+      difficulties: {Difficulty.easy, Difficulty.challenging},
+    );
+    expect(rated.map((t) => t.difficulty).toSet(), {
+      Difficulty.easy,
+      Difficulty.challenging,
+    });
   });
 
   test('upcoming walks can be read', () async {

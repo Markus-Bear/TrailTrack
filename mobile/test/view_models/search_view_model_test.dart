@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/view_models/search_view_model.dart';
 
@@ -145,5 +146,41 @@ void main() {
 
     await expectLater(turningOn, completes);
     expect(api.searches, isEmpty);
+  });
+
+  test('chosen difficulties are sent and clearing them finds all', () async {
+    final api = FakeSearchTrailApi();
+    final model = _model(api);
+
+    await model.setDifficulty(Difficulty.easy, true);
+    await model.setDifficulty(Difficulty.challenging, true);
+    expect(api.searches.last.difficulties, {
+      Difficulty.easy,
+      Difficulty.challenging,
+    });
+
+    await model.setDifficulty(Difficulty.easy, false);
+    await model.setDifficulty(Difficulty.challenging, false);
+    expect(api.searches.last.difficulties, isEmpty);
+  });
+
+  test('a difficulty chosen while the position is found is shown at once and '
+      'searched with it', () async {
+    final api = FakeSearchTrailApi();
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer<void>();
+    final model = _model(api, location);
+    final turningOn = model.setNearMe(true);
+    var changes = 0;
+    model.addListener(() => changes++);
+
+    await model.setDifficulty(Difficulty.easy, true);
+    expect(changes, 1);
+    expect(api.searches, isEmpty);
+
+    location.hold!.complete();
+    await turningOn;
+    expect(api.searches.single.near, glenbarrowCarPark);
+    expect(api.searches.single.difficulties, {Difficulty.easy});
   });
 }

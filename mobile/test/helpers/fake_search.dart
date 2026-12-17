@@ -31,7 +31,15 @@ class FakeSearchTrailApi extends TrailApi {
     : results = results ?? [searchResult(9, 'Glenbarrow - Waterfall Loop')];
 
   List<TrailSearchResult> results;
-  final searches = <({String? query, LatLng? near, double? radiusKm})>[];
+  final searches =
+      <
+        ({
+          String? query,
+          Set<Difficulty> difficulties,
+          LatLng? near,
+          double? radiusKm,
+        })
+      >[];
 
   /// When set, searches wait for it before answering.
   Completer<void>? hold;
@@ -39,10 +47,16 @@ class FakeSearchTrailApi extends TrailApi {
   @override
   Future<List<TrailSearchResult>> searchTrails({
     String? query,
+    Set<Difficulty> difficulties = const {},
     LatLng? near,
     double? radiusKm,
   }) async {
-    searches.add((query: query, near: near, radiusKm: radiusKm));
+    searches.add((
+      query: query,
+      difficulties: difficulties,
+      near: near,
+      radiusKm: radiusKm,
+    ));
     final answer = results;
     await hold?.future;
     return answer;

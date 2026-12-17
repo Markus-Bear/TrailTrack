@@ -7,7 +7,7 @@ import '../services/trail_api.dart';
 import '../view_models/search_view_model.dart';
 import 'trail_detail_screen.dart';
 
-/// Search trails by name, or near the phone's position with "Near me".
+/// Search trails by name and difficulty, or near the phone's position with "Near me".
 class SearchScreen extends StatelessWidget {
   const SearchScreen({
     super.key,
@@ -101,6 +101,19 @@ class _SearchView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final difficulty in SearchViewModel.difficultyOptions)
+                FilterChip(
+                  label: Text(difficulty.label),
+                  selected: model.difficulties.contains(difficulty),
+                  onSelected: (chosen) =>
+                      model.setDifficulty(difficulty, chosen),
+                ),
+            ],
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Near me'),
@@ -116,6 +129,7 @@ class _SearchView extends StatelessWidget {
           if (model.nearMe)
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final km in SearchViewModel.radiusOptions)
                   ChoiceChip(
@@ -138,9 +152,14 @@ class _SearchView extends StatelessWidget {
             _Message(message: model.error!, onRetry: model.search)
           else if (model.results.isEmpty)
             _Message(
-              message: model.nearMe
-                  ? 'No trails found. Try a wider radius.'
-                  : 'No trails found.',
+              message: switch ((model.nearMe, model.canWidenDifficulties)) {
+                (true, true) =>
+                  'No trails found. Try a wider radius or choose more '
+                      'difficulties.',
+                (true, false) => 'No trails found. Try a wider radius.',
+                (false, true) => 'No trails found. Try more difficulties.',
+                (false, false) => 'No trails found.',
+              },
             )
           else ...[
             Text(
