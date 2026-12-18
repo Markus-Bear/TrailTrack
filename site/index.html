@@ -46,26 +46,26 @@
 
   /* Hero */
   header { background: linear-gradient(160deg, #2E5E33 0%, #244A28 100%); color: #FFF; overflow: hidden; }
-  header .wrap { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center; padding-top: 72px; }
+  header .wrap { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center;
+    padding-top: 72px; padding-bottom: 72px; }
   header .eyebrow { color: #BFE0C1; }
   header h1 { font-size: clamp(46px, 7vw, 78px); line-height: 1; letter-spacing: -1.5px; margin: 10px 0 18px; }
   header .tagline { font-size: clamp(20px, 2.4vw, 26px); font-weight: 300; margin-bottom: 18px; }
   header p { max-width: 540px; opacity: 0.92; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 72px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
   .button { display: inline-block; padding: 13px 24px; border-radius: 999px; font-weight: 600; text-decoration: none;
     border: 2px solid #FFF; }
   .button.solid { background: #FFF; color: var(--green); }
   .button.outline { color: #FFF; }
   .button:hover { opacity: 0.9; }
-  .hero-phone { align-self: end; justify-self: center; width: min(320px, 100%); }
+  .hero-phone { justify-self: center; width: min(300px, 100%); }
   .phone { border: 9px solid #151815; border-radius: 34px; overflow: hidden; background: #151815;
     box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35); }
   .phone img, .phone video { width: 100%; display: block; }
-  .hero-phone .phone { border-bottom: 0; border-radius: 34px 34px 0 0; margin-bottom: -2px; }
 
   /* Numbers */
   .numbers { background: var(--green-light); }
-  .numbers .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding-top: 28px; padding-bottom: 28px; }
+  .numbers .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding-top: 28px; padding-bottom: 28px; }
   .number b { display: block; font-size: 34px; color: var(--green); line-height: 1.1; }
   .number span { color: var(--muted); font-size: 15px; }
 
@@ -87,6 +87,10 @@
   .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; }
   .feature p { color: var(--muted); font-size: 16px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; padding: 2px 8px;
+    border-radius: 999px; background: #FFF1D6; color: #8A5A00; vertical-align: 2px; }
+  h3 .tag { margin-left: 6px; }
+  .note { color: var(--muted); font-size: 15px; margin-top: 32px; }
 
   /* Screens */
   .screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
@@ -122,6 +126,7 @@
   .legend { font-size: 14px; color: var(--muted); margin-top: 12px; }
   .legend i { display: inline-block; width: 22px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
   .arch p { color: var(--muted); }
+  .mobile-only { display: none; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
   .chips span { font-size: 14px; padding: 6px 12px; border-radius: 999px; background: var(--green-light);
     color: var(--green); font-weight: 600; }
@@ -140,9 +145,10 @@
 
   @media (max-width: 900px) {
     header .wrap, .demo, .arch, .docs, footer .wrap { grid-template-columns: 1fr; }
-    .buttons { margin-bottom: 40px; }
-    .hero-phone { width: min(280px, 80%); }
-    .numbers .wrap { grid-template-columns: repeat(2, 1fr); }
+    header .wrap { padding-top: 48px; padding-bottom: 48px; }
+    .hero-phone { width: min(240px, 70%); }
+    .number b { font-size: 28px; }
+    .number span { font-size: 14px; }
     .cards, .features { grid-template-columns: 1fr; }
     .screens { grid-template-columns: repeat(2, 1fr); }
     .roadmap { grid-template-columns: 1fr; }
@@ -150,6 +156,15 @@
     section { padding: 60px 0; }
     nav .wrap { gap: 16px; }
     nav a { font-size: 14px; }
+    .mobile-only { display: block; }
+  }
+
+  @media (max-width: 600px) {
+    nav .wrap { flex-wrap: wrap; justify-content: space-between; height: auto; padding-top: 10px;
+      padding-bottom: 10px; column-gap: 10px; row-gap: 4px; overflow-x: visible; }
+    nav .brand { flex-basis: 100%; }
+    nav a { font-size: 13px; }
+    section, header { scroll-margin-top: 72px; }
   }
 </style>
 </head>
@@ -172,8 +187,8 @@
       <div class="eyebrow">Trail conditions for Ireland</div>
       <h1>TrailTrack</h1>
       <div class="tagline">Know what a trail is like before you set out.</div>
-      <p>An Android app for walkers in Ireland. See the latest conditions on official trails, report what you
-        find along the way, and soon, join group walks organised by local clubs.</p>
+      <p>An Android app for walkers in Ireland. See conditions on official trails, report what you find
+        and, from v0.2, join group walks.</p>
       <div class="buttons">
         <a class="button solid" href="https://github.com/Markus-Bear/TrailTrack/releases/latest">Download the latest release</a>
         <a class="button outline" href="#demo">Watch the demo</a>
@@ -190,7 +205,6 @@
     <div class="number"><b>28</b><span>trails in County Laois</span></div>
     <div class="number"><b>13</b><span>trail sites on the map</span></div>
     <div class="number"><b>9</b><span>condition types to report</span></div>
-    <div class="number"><b>4</b><span>releases planned</span></div>
   </div>
 </div>
 
@@ -203,8 +217,8 @@
     <div>
       <div class="eyebrow">Demo</div>
       <h2>See it in action</h2>
-      <p class="lead">A four-minute walkthrough of release v0.1: exploring the trail map, searching for trails
-        nearby, opening a trail's details, creating an account and reporting a fallen tree.</p>
+      <p class="lead">A four-minute tour of release v0.1: the trail map, searching nearby, trail details,
+        creating an account and reporting a fallen tree.</p>
       <div class="links">
         <a href="media/TrailTrack-v0.1-screencast-site.mp4" download>Download the video</a>
       </div>
@@ -217,20 +231,18 @@
     <div class="head">
       <div class="eyebrow">Why TrailTrack</div>
       <h2>Trail conditions change overnight</h2>
-      <p class="lead">Mud, flooding, fallen trees and forestry work can close a path at any time, but walkers plan
-        around information that is often out of date. Group walks are spread across club websites, social media
-        and group chats, with no single place to find one.</p>
+      <p class="lead">Mud, flooding, fallen trees and forestry work can close a path at any time. Walkers often
+        plan with out-of-date information. Group walks are spread across club websites, social media and group
+        chats, with no single place to find them.</p>
     </div>
     <div class="cards">
       <div class="card">
         <h3>Official trail data</h3>
-        <p>Every route comes from the Sport Ireland National Trails Register, drawn in the colours of its
-          waymark signs.</p>
+        <p>Every route comes from the Sport Ireland National Trails Register.</p>
       </div>
       <div class="card">
         <h3>Free condition reports</h3>
-        <p>Walkers report what they find on a trail, and anyone can read the reports, with or without an
-          account.</p>
+        <p>Walkers report what they find. Anyone can read the reports, with or without an account.</p>
       </div>
       <div class="card">
         <h3>Community walks</h3>
@@ -243,52 +255,48 @@
 <section id="features">
   <div class="wrap">
     <div class="head">
-      <div class="eyebrow">Available now</div>
-      <h2>What it does today</h2>
+      <div class="eyebrow">Features</div>
+      <h2>What it does</h2>
+      <p class="lead">Items marked <span class="tag">v0.2</span> are built and arrive with release v0.2 in
+        January 2027.</p>
     </div>
     <div class="features">
       <div class="feature">
-        <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><path d="M4 12h16"/></svg></div>
-        <div><h3>Shared paths</h3><p>Routes that share a stretch of path share its reports, so a fallen tree
-          reported on one loop also warns walkers on the others. Checked against OpenStreetMap with 99.5%
-          precision and 98.8% recall.</p></div>
-      </div>
-      <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></div>
-        <div><h3>A map in sign colours</h3><p>Routes are drawn in the colour of their waymark arrows, so the map
-          matches the signs on the ground.</p></div>
-      </div>
-      <div class="feature">
-        <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
-        <div><h3>Trail sites</h3><p>Routes that start from the same car park are grouped under one pin, with a
-          chooser where routes share a path.</p></div>
+        <div><h3>The map</h3><p>Routes are drawn in the colour of their waymark arrows, matching the signs on
+          the ground. Routes from the same car park share one pin, with a chooser where they share a path.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></div>
-        <div><h3>Condition reports</h3><p>Report mud, flooding, fallen trees, closures and more: how bad it is,
-          where on the trail, and an optional note. Located reports show as pins on the map.</p></div>
+        <div><h3>Condition reports</h3><p>Report mud, flooding, fallen trees, closures and more, with an optional
+          note. <span class="tag">v0.2</span> Say how bad it is and where. Located reports show as pins on the
+          map.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></div>
-        <div><h3>Trail details</h3><p>Length, difficulty and time to complete, the current conditions and
-          recent reports. Reports expire after 3 to 30 days, depending on the condition.</p></div>
+        <div><h3>Trail details</h3><p>Length, difficulty, time to complete, current conditions and recent
+          reports. <span class="tag">v0.2</span> Reports expire after 3-30 days, depending on the
+          condition.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></div>
-        <div><h3>Search near you</h3><p>Find trails by name or difficulty, or the closest ones within 5, 10 or
-          25 km of where you are.</p></div>
+        <div><h3>Search near you</h3><p>Find trails by name, or the closest ones within 5, 10 or 25 km of where
+          you are. <span class="tag">v0.2</span> Search by difficulty.</p></div>
+      </div>
+      <div class="feature">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><path d="M4 12h16"/></svg></div>
+        <div><h3>Shared paths <span class="tag">v0.2</span></h3><p>Routes on the same stretch of path share its
+          reports, so a fallen tree on one loop warns walkers on the others. Matched to OpenStreetMap with
+          99.5% precision and 98.8% recall.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 14.5c3 0 6 2 6 5.5"/></svg></div>
-        <div><h3>Group walks</h3><p>Browse upcoming walks this week or near you,
-          organise one on a trail, and say you are going.</p></div>
-      </div>
-      <div class="feature">
-        <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>
-        <div><h3>Accounts</h3><p>Create an account to post reports and join walks. The login is kept securely on the phone, so
-          you stay signed in.</p></div>
+        <div><h3>Group walks <span class="tag">v0.2</span></h3><p>Browse walks this week or near you, organise
+          one on a trail and say you are going.</p></div>
       </div>
     </div>
+    <p class="note">An account is needed to post reports and join walks. The login is kept securely on the
+      phone, so you stay signed in.</p>
   </div>
 </section>
 
@@ -316,8 +324,6 @@
     <div class="head">
       <div class="eyebrow">Roadmap</div>
       <h2>Built in four releases</h2>
-      <p class="lead">Each release adds a set of features to the app. Here is what has shipped so far and
-        what is coming next.</p>
     </div>
     <div class="roadmap">
       <div class="stage current">
@@ -339,10 +345,11 @@
         <div class="top"><span class="version">v0.2</span><span class="status next">Built</span></div>
         <div class="when">January 2027</div>
         <ul>
+          <li>Current conditions on the map</li>
           <li>Conditions shared by routes on the same path</li>
           <li>Community walks: create, browse and RSVP</li>
           <li>Reports that say how bad and where, with pins</li>
-          <li>Reports that expire after 3 to 30 days</li>
+          <li>Reports that expire after 3-30 days</li>
           <li>Search by difficulty</li>
         </ul>
       </div>
@@ -350,11 +357,10 @@
         <div class="top"><span class="version">v0.3</span><span class="status">Planned</span></div>
         <div class="when">February 2027</div>
         <ul>
-          <li>Live trail conditions on the map</li>
-          <li>Weather, suggested at the Iteration 1 interview</li>
+          <li>Weather</li>
           <li>Reports queued offline and sent on reconnect</li>
           <li>Moderation of reports</li>
-          <li>Verified trail maintainers</li>
+          <li>Verified accounts</li>
         </ul>
       </div>
       <div class="stage">
@@ -372,16 +378,17 @@
 <section class="soft" id="architecture">
   <div class="wrap arch">
     <div>
-      <img src="assets/architecture.png" alt="TrailTrack architecture: the Flutter app talks to a Spring Boot API backed by PostgreSQL with PostGIS" loading="lazy">
+      <a href="assets/architecture.png"><img src="assets/architecture.png" alt="TrailTrack architecture: the Flutter app talks to a Spring Boot API backed by PostgreSQL with PostGIS" loading="lazy"></a>
       <div class="legend"><i style="background:#C8E6C9;border:1px solid #2E5E33"></i>Built in v0.1
         &nbsp; <i style="background:#FFF;border:1px dashed #999"></i>Planned for later releases</div>
+      <div class="legend mobile-only">Tap the diagram to see it full size.</div>
     </div>
     <div>
       <div class="eyebrow">How it works</div>
       <h2>Architecture</h2>
-      <p>Trails are imported from the Sport Ireland register once and stored in PostgreSQL. PostGIS simplifies
-        each route for the map, groups trailheads into sites, and finds the trails near a walker. The app
-        talks to a Spring Boot REST API and draws the routes over OpenStreetMap.</p>
+      <p>Trails are imported once from the Sport Ireland register into PostgreSQL. PostGIS simplifies each
+        route for the map, groups trailheads into sites and finds trails near a walker. The app talks to a
+        Spring Boot REST API and draws the routes over OpenStreetMap.</p>
       <div class="chips">
         <span>Flutter</span><span>Spring Boot 4</span><span>Java 21</span><span>PostgreSQL</span>
         <span>PostGIS</span><span>OpenStreetMap</span>

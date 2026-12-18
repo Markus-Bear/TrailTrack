@@ -1,0 +1,134 @@
+# Deployment and releases
+
+The backend and its database run on Heroku in the EU region, at
+<https://trailtrack-api-d99178422c41.herokuapp.com>. Only the `backend/`
+folder is deployed. Heroku builds it with Gradle and starts it with
+`backend/Procfile`.
+
+These steps need the
+[Heroku CLI](https://devcenter.heroku.com/articles/heroku-cli) and a
+logged-in Heroku account.
+
+## Release order
+
+A release goes out in this order:
+
+1. Back up the hosted database and check the backup.
+2. [Deploy the backend](#deploy-the-backend).
+3. Import the trails again, if the import changed.
+4. Run the [smoke test](development.md#run-the-smoke-test) against the hosted address.
+5. Count the tests again and update them in `docs/releases/v0.x.md`.
+6. Tag the version on `main`.
+7. Run `./scripts/package-release.sh` for the tag ([Package a release](#package-a-release)).
+8. Create the GitHub release. Attach the screencast and the site video
+   (`*-screencast-site.mp4`) after the packaged files.
+
+## Set up the server (once)
+
+Run from the repository root:
+
+```bash
+heroku create trailtrack-api --region eu
+heroku addons:create heroku-postgresql:essential-0 -a trailtrack-api
+heroku buildpacks:set heroku/gradle -a trailtrack-api
+heroku config:set JWT_SECRET="$(openssl rand -base64 48)" REQUIRE_HTTPS=true -a trailtrack-api >/dev/null
+```
+
+| Setting | Purpose |
+|---|---|
+| `DATABASE_URL` | Set by the Postgres add-on; Heroku turns it into Spring's datasource settings |
+| `PORT` | Set by Heroku on every start |
+| `JWT_SECRET` | Signing key for login tokens, separate from any local key |
+| `REQUIRE_HTTPS` | Redirects plain `http` requests to `https` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First administrator account (below) |
+
+The Postgres add-on includes PostGIS. The first start runs the Flyway
+migrations, which enable PostGIS and create the tables.
+
+## Deploy the backend
+
+1. Back up the hosted database, since a deploy can change its tables:
+
+   ```bash
+   heroku pg:backups:capture -a trailtrack-api
+   heroku pg:backups -a trailtrack-api
+   ```
+
+   Carry on only when the newest backup in the list is marked `Completed`.
+   To go back to it, use `heroku pg:backups:restore`.
+
+2. Commit the changes, then push the `backend/` folder to Heroku:
+
+   ```bash
+   git subtree push --prefix backend heroku main
+   ```
+
+   Heroku builds the jar and restarts the app. It does not run the tests,
+   which need a local database. Follow the logs with
+   `heroku logs --tail -a trailtrack-api`.
+
+3. Check the server with the [smoke test](development.md#run-the-smoke-test).
+
+4. If the deploy changes the trail import,
+   [import the trails](getting-started.md#import-the-trail-data) again using
+   the hosted address. The import updates the stored trails and keeps their
+   reports and walks.
+
+## Create the administrator and import the trails
+
+Set the administrator account and wait for the restart. Then remove the
+password; the account keeps working:
+
+```bash
+heroku config:set ADMIN_EMAIL='<email>' ADMIN_PASSWORD='<password>' -a trailtrack-api >/dev/null
+heroku config:unset ADMIN_PASSWORD -a trailtrack-api
+```
+
+Log in as the administrator and
+[import the trails](getting-started.md#import-the-trail-data), using the
+hosted address instead of `http://localhost:8080`.
+
+## Build the release app
+
+Release builds are signed with an upload key kept outside the repository. To
+create it once (on macOS), with your own name and location:
+
+```bash
+./scripts/create-signing-key.sh "CN=<name>, L=<town>, ST=<county>, C=IE"
+```
+
+This writes `~/trailtrack-upload-keystore.jks` and stores its random password
+in the login Keychain. Back up both: later versions of the app only install
+over earlier ones when signed with the same key.
+
+Then build release APKs that use the hosted backend, one per CPU
+architecture:
+
+```bash
+./scripts/build-release-apk.sh https://trailtrack-api-d99178422c41.herokuapp.com
+```
+
+The APKs are written to `mobile/build/app/outputs/flutter-apk/`. Most phones
+use `app-arm64-v8a-release.apk`. Without the key, release builds fall back to
+the debug key.
+
+## Package a release
+
+After a version is tagged on `main`, this builds the files for its GitHub
+release into `build/release`:
+
+- the code at the tag, as a zip
+- the code documentation
+- signed APKs of the app that use the hosted backend
+
+```bash
+./scripts/package-release.sh v0.2
+```
+
+Before you run it:
+
+- The working tree must be clean and checked out at the tag.
+- The tag's version must match `mobile/pubspec.yaml` and `backend/build.gradle`.
+- Raise the build number (the part after `+` in `mobile/pubspec.yaml`) for
+  every release. Android only updates an app to a higher one.
+- The APKs need the upload key from [Build the release app](#build-the-release-app).

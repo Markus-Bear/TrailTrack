@@ -16,5 +16,6 @@ for Ireland.
 
 The map screen keeps its own state for now; newer screens use a view model.
 
-See the [main README](../README.md) for setup, running the app and the
-backend API.
+For setup and running the app, see
+[Getting started](../docs/getting-started.md). The backend API is in the
+[API reference](../docs/api.md).
