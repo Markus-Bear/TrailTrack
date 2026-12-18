@@ -36,6 +36,7 @@ class ReportViewModel extends ChangeNotifier {
   bool _wholeTrail = false;
   bool _locating = false;
   String? _locationError;
+  bool _settingsNeeded = false;
 
   ConditionType? _conditionType;
   Severity? _severity;
@@ -84,23 +85,31 @@ class ReportViewModel extends ChangeNotifier {
   /// Why the phone's position could not be used, or null.
   String? get locationError => _locationError;
 
+  /// Whether location was refused for good and can only be allowed in the
+  /// phone's settings.
+  bool get locationSettingsNeeded => _settingsNeeded;
+
+  /// Opens the phone's settings for this app, to allow location.
+  Future<void> openLocationSettings() => _locationService.openSettings();
+
   /// Adds the phone's current position as the report's location. An older
   /// position is not used, as it would put the problem in the wrong place.
   Future<void> useMyLocation() async {
     _locating = true;
     _locationError = null;
+    _settingsNeeded = false;
     _notify();
     final result = await _locationService.currentPosition(
       allowLastKnown: false,
+      precise: true,
     );
     switch (result) {
       case LocationFound(:final position):
         _location = position;
         _wholeTrail = false;
-      case LocationUnavailable(:final reason):
-        _locationError =
-            '$reason Pick the place on the map or choose "Whole trail or not '
-            'sure".';
+      case LocationUnavailable(:final reason, :final settingsNeeded):
+        _locationError = _withAdvice(reason);
+        _settingsNeeded = settingsNeeded;
     }
     _locating = false;
     _notify();
@@ -111,6 +120,7 @@ class ReportViewModel extends ChangeNotifier {
     _location = point;
     _wholeTrail = false;
     _locationError = null;
+    _settingsNeeded = false;
     _error = null;
     _notify();
   }
@@ -121,6 +131,7 @@ class ReportViewModel extends ChangeNotifier {
     _location = null;
     _wholeTrail = true;
     _locationError = null;
+    _settingsNeeded = false;
     _error = null;
     _notify();
   }
@@ -130,6 +141,7 @@ class ReportViewModel extends ChangeNotifier {
     _location = null;
     _wholeTrail = false;
     _locationError = null;
+    _settingsNeeded = false;
     _error = null;
     _notify();
   }
@@ -226,6 +238,16 @@ class ReportViewModel extends ChangeNotifier {
         ),
       );
     } on ApiException catch (e) {
+      final badLocation = e.fieldErrors['location'];
+      if (badLocation != null) {
+        // The place cannot be used, so the user chooses where it is again.
+        _location = null;
+        _wholeTrail = false;
+        _locationError = _withAdvice(
+          badLocation.endsWith('.') ? badLocation : '$badLocation.',
+        );
+        return null;
+      }
       _mayExist = _mayExist || e.noConnection || e.statusCode! >= 500;
       _error = e.message;
       _sessionExpired = e.loginNeeded;
@@ -235,6 +257,9 @@ class ReportViewModel extends ChangeNotifier {
       _notify();
     }
   }
+
+  static String _withAdvice(String reason) =>
+      '$reason Pick the place on the map or choose "Whole trail or not sure".';
 
   void _notify() {
     if (!_disposed) notifyListeners();

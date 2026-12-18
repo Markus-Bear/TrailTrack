@@ -3,11 +3,16 @@ import 'package:provider/provider.dart';
 
 import '../view_models/auth_view_model.dart';
 import '../widgets/auth_form.dart';
+import 'login_screen.dart';
 
 /// Create an account. On success the user is signed in straight away and
-/// returns to the map.
+/// goes back to the screen this one was opened from.
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.fromLogin = false});
+
+  /// Whether this screen was opened from the login screen, which "Log in"
+  /// then goes back to.
+  final bool fromLogin;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -38,8 +43,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthViewModel>();
+    if (auth.busy || !_formKey.currentState!.validate()) return;
     final ok = await auth.register(
       displayName: _displayName.text,
       email: _email.text,
@@ -52,7 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthViewModel>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Create an account')),
+      appBar: AppBar(title: const Text('Create account')),
       body: AuthForm(
         formKey: _formKey,
         onChanged: auth.clearErrors,
@@ -98,7 +103,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
           if (auth.error != null && auth.fieldErrors.isEmpty)
             FormError(auth.error!),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: widget.fromLogin
+                ? () => Navigator.of(context).pop()
+                : () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => const LoginScreen(),
+                    ),
+                  ),
             child: const Text('Already have an account? Log in'),
           ),
         ],

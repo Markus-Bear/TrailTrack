@@ -541,4 +541,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Location added'), findsOneWidget);
   });
+
+  testWidgets('a location the server refuses is taken off with advice, and '
+      'where it is has to be answered again', (tester) async {
+    final location = FakeLocationService(
+      const LocationFound(glenbarrowCarPark),
+    );
+    final api = FakeReportApi(
+      errors: [
+        const ApiException(
+          'Some fields are invalid',
+          statusCode: 400,
+          fieldErrors: {
+            'location': 'The location must be within 100 m of the trail',
+          },
+        ),
+      ],
+    );
+    await _open(tester, api, location: location);
+
+    await _fillIn(tester, wholeTrail: false);
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+    expect(location.askedPrecise, isTrue);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'The location must be within 100 m of the trail. Pick the place on '
+        'the map or choose "Whole trail or not sure".',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Location added'), findsNothing);
+    expect(find.text('Use my location'), findsOneWidget);
+    expect(find.text('Some fields are invalid'), findsNothing);
+    expect(_canSubmit(tester), isFalse);
+  });
+
+  testWidgets('a location refused for good offers the phone settings', (
+    tester,
+  ) async {
+    final location = FakeLocationService(
+      const LocationUnavailable(
+        "Allow location for TrailTrack in your phone's settings.",
+        settingsNeeded: true,
+      ),
+    );
+    await _open(tester, FakeReportApi(), location: location);
+
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("in your phone's settings."), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Open settings'));
+    await tester.tap(find.text('Open settings'));
+    await tester.pump();
+    expect(location.settingsOpened, 1);
+  });
 }

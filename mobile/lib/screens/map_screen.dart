@@ -138,6 +138,8 @@ class _MapScreenState extends State<MapScreen> {
   TrailSite _siteOf(Trail trail) => _siteById[trail.siteId]!;
 
   void _selectSite(TrailSite site) {
+    // Choosing again fetches the pins again, so new reports appear.
+    _pinsByTrail.clear();
     setState(() {
       _selectedSite = site;
       _selectedTrail = site.hasSeveralRoutes ? null : site.routes.single;
@@ -147,6 +149,7 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _selectTrail(Trail trail) {
+    _pinsByTrail.clear();
     setState(() {
       _selectedSite = _siteOf(trail);
       _selectedTrail = trail;
@@ -232,9 +235,18 @@ class _MapScreenState extends State<MapScreen> {
         setState(() => _myPosition = position);
         final zoom = _mapController.camera.zoom;
         _mapController.move(position, zoom < 13 ? 13 : zoom);
-      case LocationUnavailable(:final reason):
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(reason)));
+      case LocationUnavailable(:final reason, :final settingsNeeded):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(reason),
+            action: settingsNeeded
+                ? SnackBarAction(
+                    label: 'Settings',
+                    onPressed: _location.openSettings,
+                  )
+                : null,
+          ),
+        );
     }
   }
 
@@ -290,8 +302,8 @@ class _MapScreenState extends State<MapScreen> {
                     for (final report in _pins.reversed)
                       Marker(
                         point: report.pin!,
-                        width: 40,
-                        height: 40,
+                        width: 48,
+                        height: 48,
                         alignment: Alignment.topCenter,
                         child: Semantics(
                           label: report.summary,
@@ -300,7 +312,7 @@ class _MapScreenState extends State<MapScreen> {
                             onTap: () => _showPin(report),
                             child: Icon(
                               Icons.location_on,
-                              size: 40,
+                              size: 48,
                               color: Theme.of(context).colorScheme.error,
                             ),
                           ),

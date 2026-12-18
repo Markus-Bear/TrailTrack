@@ -78,16 +78,29 @@ class FakeLocationService implements LocationService {
   /// Whether the last request allowed an older position.
   bool? allowedLastKnown;
 
+  /// Whether the last request asked for a precise position.
+  bool? askedPrecise;
+
+  /// How often the phone's settings were opened.
+  int settingsOpened = 0;
+
   /// When set, the position is not returned until this completes.
   Completer<void>? hold;
 
   @override
-  Future<LocationResult> currentPosition({bool allowLastKnown = true}) async {
+  Future<LocationResult> currentPosition({
+    bool allowLastKnown = true,
+    bool precise = false,
+  }) async {
     calls++;
     allowedLastKnown = allowLastKnown;
+    askedPrecise = precise;
     await hold?.future;
     return result;
   }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 }
 
 const glenbarrowCarPark = LatLng(53.12272, -7.45026);

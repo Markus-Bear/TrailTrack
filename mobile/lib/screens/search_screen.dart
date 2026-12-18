@@ -67,12 +67,13 @@ class _SearchView extends StatelessWidget {
   final bool autofocus;
   final bool picking;
 
-  void _choose(BuildContext context, TrailSearchResult result) {
+  Future<void> _choose(BuildContext context, TrailSearchResult result) async {
     if (picking) {
       Navigator.of(context).pop(result);
       return;
     }
-    Navigator.of(context).push(
+    final model = context.read<SearchViewModel>();
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => TrailDetailScreen(
           trailId: result.id,
@@ -81,6 +82,8 @@ class _SearchView extends StatelessWidget {
         ),
       ),
     );
+    // A report may have been added on the trail's page.
+    model.search();
   }
 
   @override
@@ -89,110 +92,117 @@ class _SearchView extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(picking ? 'Choose a trail' : 'Search trails')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          // Keeps the end of the list above the phone's navigation buttons.
-          16 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          TextField(
-            autofocus: autofocus,
-            textInputAction: TextInputAction.search,
-            onChanged: model.setQuery,
-            onSubmitted: (_) => model.search(),
-            decoration: const InputDecoration(
-              hintText: 'Search by name',
-              prefixIcon: Icon(Icons.search),
-            ),
+      body: RefreshIndicator(
+        onRefresh: model.search,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            // Keeps the end of the list above the phone's navigation buttons.
+            16 + MediaQuery.paddingOf(context).bottom,
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final difficulty in SearchViewModel.difficultyOptions)
-                FilterChip(
-                  label: Text(difficulty.label),
-                  selected: model.difficulties.contains(difficulty),
-                  onSelected: (chosen) =>
-                      model.setDifficulty(difficulty, chosen),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: SwitchListTile(
-              secondary: const IconCircle(Icons.near_me),
-              title: Text(
-                'Near me',
-                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+          children: [
+            TextField(
+              autofocus: autofocus,
+              textInputAction: TextInputAction.search,
+              onChanged: model.setQuery,
+              onSubmitted: (_) => model.search(),
+              decoration: const InputDecoration(
+                hintText: 'Search by name',
+                prefixIcon: Icon(Icons.search),
               ),
-              subtitle: const Text('Uses your location'),
-              value: model.nearMe,
-              onChanged: model.setNearMe,
             ),
-          ),
-          const SizedBox(height: 12),
-          if (model.locationMessage != null)
-            Text(
-              model.locationMessage!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (model.nearMe)
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final km in SearchViewModel.radiusOptions)
-                  ChoiceChip(
-                    label: Text('${km.round()} km'),
-                    selected: model.radiusKm == km,
-                    onSelected: (_) => model.setRadius(km),
+                for (final difficulty in SearchViewModel.difficultyOptions)
+                  FilterChip(
+                    label: Text(difficulty.label),
+                    selected: model.difficulties.contains(difficulty),
+                    onSelected: (chosen) =>
+                        model.setDifficulty(difficulty, chosen),
                   ),
               ],
             ),
-          const SizedBox(height: 12),
-          // Shown over the previous results while a new search runs.
-          if (model.loading && model.results.isNotEmpty)
-            const LinearProgressIndicator(),
-          if (model.loading && model.results.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (model.error != null)
-            _Message(message: model.error!, onRetry: model.search)
-          else if (model.results.isEmpty)
-            MessageCard(
-              icon: Icons.search_off,
-              title: 'No trails found.',
-              advice: switch ((model.nearMe, model.canWidenDifficulties)) {
-                (true, true) =>
-                  'Try a wider radius or choose more difficulties.',
-                (true, false) => 'Try a wider radius.',
-                (false, true) => 'Try more difficulties.',
-                (false, false) when model.query.trim().isNotEmpty =>
-                  'Try a shorter name.',
-                (false, false) => null,
-              },
-            )
-          else ...[
-            Text(
-              '${model.results.length} '
-              '${model.results.length == 1 ? 'trail' : 'trails'}, '
-              '${model.resultsAreNearby ? 'nearest first' : 'A to Z'}',
-              style: text.bodyMedium,
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                secondary: const IconCircle(Icons.near_me),
+                title: Text(
+                  'Near me',
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text('Uses your location'),
+                value: model.nearMe,
+                onChanged: model.setNearMe,
+              ),
             ),
-            const SizedBox(height: 8),
-            for (final result in model.results)
-              _ResultRow(result: result, onTap: () => _choose(context, result)),
+            const SizedBox(height: 12),
+            if (model.locationMessage != null)
+              Text(
+                model.locationMessage!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (model.nearMe)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final km in SearchViewModel.radiusOptions)
+                    ChoiceChip(
+                      label: Text('${km.round()} km'),
+                      selected: model.radiusKm == km,
+                      onSelected: (_) => model.setRadius(km),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 12),
+            // Shown over the previous results while a new search runs.
+            if (model.loading && model.results.isNotEmpty)
+              const LinearProgressIndicator(),
+            if (model.loading && model.results.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (model.error != null)
+              _Message(message: model.error!, onRetry: model.search)
+            else if (model.results.isEmpty)
+              MessageCard(
+                icon: Icons.search_off,
+                title: 'No trails found.',
+                advice: switch ((model.nearMe, model.canWidenDifficulties)) {
+                  (true, true) =>
+                    'Try a wider radius or choose more difficulties.',
+                  (true, false) => 'Try a wider radius.',
+                  (false, true) => 'Try more difficulties.',
+                  (false, false) when model.query.trim().isNotEmpty =>
+                    'Try a shorter name.',
+                  (false, false) => null,
+                },
+              )
+            else ...[
+              Text(
+                '${model.results.length} '
+                '${model.results.length == 1 ? 'trail' : 'trails'}, '
+                '${model.resultsAreNearby ? 'nearest first' : 'A to Z'}',
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              for (final result in model.results)
+                _ResultRow(
+                  result: result,
+                  onTap: () => _choose(context, result),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

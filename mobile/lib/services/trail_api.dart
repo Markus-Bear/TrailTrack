@@ -89,8 +89,8 @@ class TrailApi {
       if (difficulties.isNotEmpty)
         'difficulty': difficulties.map((d) => d.label).join(','),
       if (near != null) ...{
-        'lat': '${near.latitude}',
-        'lon': '${near.longitude}',
+        'lat': near.latitude.toStringAsFixed(3),
+        'lon': near.longitude.toStringAsFixed(3),
         if (radiusKm != null) 'radiusKm': '$radiusKm',
       },
     });
