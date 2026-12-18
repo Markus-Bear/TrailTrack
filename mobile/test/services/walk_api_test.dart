@@ -31,14 +31,18 @@ void main() {
     expect(sent.single.headers, isNot(contains('Authorization')));
   });
 
-  test('the filters are sent as parameters', () async {
+  test('the filters are sent as parameters, with the position rounded to '
+      'about 100 m', () async {
     await api.fetchUpcoming(thisWeek: true);
     expect(sent.last.url.queryParameters, {'thisWeek': 'true'});
 
-    await api.fetchUpcoming(near: const LatLng(53.1, -7.4), radiusKm: 25);
+    await api.fetchUpcoming(
+      near: const LatLng(53.12272, -7.45026),
+      radiusKm: 25,
+    );
     expect(sent.last.url.queryParameters, {
-      'lat': '53.1',
-      'lon': '-7.4',
+      'lat': '53.123',
+      'lon': '-7.450',
       'radiusKm': '25.0',
     });
   });

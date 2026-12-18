@@ -152,7 +152,7 @@ void main() {
       final near = await api.searchTrails(
         query: ' glen ',
         difficulties: {Difficulty.easy, Difficulty.challenging},
-        near: const LatLng(53.1, -7.4),
+        near: const LatLng(53.12272, -7.45026),
         radiusKm: 10,
       );
       await api.searchTrails(query: '  ');
@@ -161,8 +161,8 @@ void main() {
       expect(requested[0].queryParameters, {
         'q': 'glen',
         'difficulty': 'Easy,Challenging',
-        'lat': '53.1',
-        'lon': '-7.4',
+        'lat': '53.123',
+        'lon': '-7.450',
         'radiusKm': '10.0',
       });
       expect(requested[1].queryParameters, isEmpty);

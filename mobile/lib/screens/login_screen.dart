@@ -46,15 +46,16 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthViewModel>();
+    if (auth.busy || !_formKey.currentState!.validate()) return;
     final ok = await auth.login(email: _email.text, password: _password.text);
     if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _createAccount() async {
-    final created = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const RegisterScreen()));
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const RegisterScreen(fromLogin: true)),
+    );
     if (created == true && mounted) Navigator.of(context).pop(true);
   }
 
@@ -84,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
             FormError(auth.error!),
           TextButton(
             onPressed: _createAccount,
-            child: const Text('Create an account'),
+            child: const Text('Create account'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),

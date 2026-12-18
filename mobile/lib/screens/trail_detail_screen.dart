@@ -425,7 +425,11 @@ class _ReportRow extends StatelessWidget {
             ),
           ),
           if (report.pin != null)
-            Icon(Icons.location_on, color: theme.colorScheme.primary),
+            Icon(
+              Icons.location_on,
+              color: theme.colorScheme.primary,
+              semanticLabel: 'Shown on the map',
+            ),
         ],
       ),
     );

@@ -243,4 +243,26 @@ void main() {
       find.text('No current conditions').last,
     );
   });
+
+  testWidgets('coming back from a trail page or pulling the list down '
+      'searches again', (tester) async {
+    final api = FakeSearchTrailApi();
+    await _open(tester, api);
+    final searches = api.searches.length;
+
+    await tester.tap(find.text('Glenbarrow - Waterfall Loop'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(api.searches.length, searches + 1);
+
+    await tester.fling(
+      find.text('Glenbarrow - Waterfall Loop'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(api.searches.length, searches + 2);
+  });
 }

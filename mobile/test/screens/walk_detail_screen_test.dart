@@ -103,7 +103,7 @@ void main() {
 
     await _tap(tester, find.text('Going'));
     await _tap(tester, find.widgetWithText(FilledButton, 'Log in'));
-    await _tap(tester, find.text('Create an account'));
+    await _tap(tester, find.text('Create account'));
     await _fillIn(tester, {
       'Display name': 'Markus',
       'Email': 'hiker@example.com',

@@ -32,8 +32,8 @@ class WalkApi {
       query: {
         if (thisWeek) 'thisWeek': 'true',
         if (near != null) ...{
-          'lat': '${near.latitude}',
-          'lon': '${near.longitude}',
+          'lat': near.latitude.toStringAsFixed(3),
+          'lon': near.longitude.toStringAsFixed(3),
           if (radiusKm != null) 'radiusKm': '$radiusKm',
         },
       },
