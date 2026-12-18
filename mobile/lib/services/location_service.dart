@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -9,9 +11,12 @@ sealed class LocationResult {
 
 /// The phone's position was found.
 class LocationFound extends LocationResult {
-  const LocationFound(this.position);
+  const LocationFound(this.position, {this.accuracyMetres});
 
   final LatLng position;
+
+  /// How far out the position may be, in metres, if known.
+  final double? accuracyMetres;
 }
 
 /// The position could not be found, e.g. location is off or permission was
@@ -33,8 +38,9 @@ abstract interface class LocationService {
   ///        given when the current one cannot be found. It can be of any age,
   ///        so it only suits uses where being far off does no harm
   /// @param precise whether the position must be precise enough for a pin on
-  ///        the trail: approximate location, or a fix more than 50 m out, is
-  ///        refused
+  ///        the trail: readings are taken for up to 10 seconds and the most
+  ///        accurate is given, and approximate location, or a best reading
+  ///        more than 30 m out, is refused
   /// @return the position, or why it is not available
   Future<LocationResult> currentPosition({
     bool allowLastKnown = true,
@@ -51,7 +57,13 @@ class DeviceLocationService implements LocationService {
   const DeviceLocationService();
 
   /// How far out, in metres, a position for a pin may be.
-  static const maxPinErrorMetres = 50.0;
+  static const maxPinErrorMetres = 30.0;
+
+  /// How long readings are taken for a precise position.
+  static const readingTime = Duration(seconds: 10);
+
+  /// A reading this accurate, in metres, ends the wait at once.
+  static const goodEnoughMetres = 8.0;
 
   @override
   Future<void> openSettings() => Geolocator.openAppSettings();
@@ -86,22 +98,46 @@ class DeviceLocationService implements LocationService {
         'enough for a pin.',
       );
     }
+    if (precise) {
+      final best = await bestReading(
+        // Android's own location manager, rather than Google Play services,
+        // which asks users to share sensor and wireless data with Google.
+        Geolocator.getPositionStream(
+          locationSettings: AndroidSettings(
+            accuracy: LocationAccuracy.best,
+            forceLocationManager: true,
+            intervalDuration: const Duration(seconds: 1),
+          ),
+        ),
+        within: readingTime,
+        goodEnoughMetres: goodEnoughMetres,
+      );
+      if (best == null) {
+        return const LocationUnavailable('Could not find your location.');
+      }
+      if (best.accuracy > maxPinErrorMetres) {
+        return LocationUnavailable(
+          'Your location is only accurate to about '
+          '${best.accuracy.round()} m here, which is not enough for a pin.',
+        );
+      }
+      return LocationFound(
+        LatLng(best.latitude, best.longitude),
+        accuracyMetres: best.accuracy,
+      );
+    }
     try {
-      // Android's own location manager, rather than Google Play services,
-      // which asks users to share sensor and wireless data with Google.
       final position = await Geolocator.getCurrentPosition(
         locationSettings: AndroidSettings(
-          accuracy: precise ? LocationAccuracy.high : LocationAccuracy.medium,
+          accuracy: LocationAccuracy.medium,
           timeLimit: const Duration(seconds: 15),
           forceLocationManager: true,
         ),
       );
-      if (precise && position.accuracy > maxPinErrorMetres) {
-        return const LocationUnavailable(
-          'Your location is not precise enough here.',
-        );
-      }
-      return LocationFound(LatLng(position.latitude, position.longitude));
+      return LocationFound(
+        LatLng(position.latitude, position.longitude),
+        accuracyMetres: position.accuracy,
+      );
     } on Exception {
       // No fresh fix in time, e.g. under tree cover.
       final last = allowLastKnown
@@ -115,4 +151,37 @@ class DeviceLocationService implements LocationService {
       return const LocationUnavailable('Could not find your location.');
     }
   }
+}
+
+/// Listens to position readings and keeps the most accurate one. Readings
+/// that fail are skipped.
+///
+/// @param readings the phone's position readings
+/// @param within how long to listen for
+/// @param goodEnoughMetres a reading at least this accurate ends the wait
+/// @return the most accurate reading, or null if there was none
+Future<Position?> bestReading(
+  Stream<Position> readings, {
+  required Duration within,
+  required double goodEnoughMetres,
+}) async {
+  Position? best;
+  final done = Completer<void>();
+  void finish() {
+    if (!done.isCompleted) done.complete();
+  }
+
+  final timer = Timer(within, finish);
+  final subscription = readings.listen(
+    (reading) {
+      if (best == null || reading.accuracy < best!.accuracy) best = reading;
+      if (reading.accuracy <= goodEnoughMetres) finish();
+    },
+    onError: (Object _) {},
+    onDone: finish,
+  );
+  await done.future;
+  timer.cancel();
+  await subscription.cancel();
+  return best;
 }

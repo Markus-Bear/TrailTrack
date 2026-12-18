@@ -99,7 +99,9 @@ class _ReportFormState extends State<_ReportForm> {
     Navigator.of(context).pop();
   }
 
-  Future<void> _pickOnMap() async {
+  /// Opens the trail map to place the problem, starting from a point picked
+  /// earlier or from the phone's position.
+  Future<void> _pickOnMap({LocationFound? myPosition}) async {
     final model = context.read<ReportViewModel>();
     final point = await Navigator.of(context).push<LatLng>(
       MaterialPageRoute(
@@ -108,10 +110,17 @@ class _ReportFormState extends State<_ReportForm> {
           trailName: widget.trailName,
           api: widget.trailApi,
           initial: model.location,
+          myPosition: myPosition,
         ),
       ),
     );
-    if (point != null) model.setLocation(point);
+    if (point != null && mounted) model.setLocation(point);
+  }
+
+  /// Finds the phone's position and shows it on the trail to confirm.
+  Future<void> _useMyLocation() async {
+    final found = await context.read<ReportViewModel>().useMyLocation();
+    if (found != null && mounted) await _pickOnMap(myPosition: found);
   }
 
   /// Closes the form when the user goes back, asking first if they would lose
@@ -245,7 +254,7 @@ class _ReportFormState extends State<_ReportForm> {
                       _LocationButton(
                         icon: Icons.my_location,
                         label: 'Use my location',
-                        onPressed: model.locating ? null : model.useMyLocation,
+                        onPressed: model.locating ? null : _useMyLocation,
                       ),
                       _LocationButton(
                         icon: Icons.map_outlined,
@@ -265,7 +274,14 @@ class _ReportFormState extends State<_ReportForm> {
                     ),
                   ],
                 ),
-                if (model.locating) const LinearProgressIndicator(),
+                if (model.locating) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Finding your position. This can take up to 10 seconds.',
+                    style: text.bodyMedium,
+                  ),
+                ],
                 if (model.locationError != null)
                   Text(
                     model.locationError!,

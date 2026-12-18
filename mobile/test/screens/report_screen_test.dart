@@ -54,7 +54,7 @@ Future<List<ConditionReport?>> _open(
                       trailName: 'Glenbarrow - Waterfall Loop',
                       api: api,
                       locationService: location,
-                      trailApi: trailApi,
+                      trailApi: trailApi ?? FakeDetailTrailApi(),
                     ),
                   ),
                 ),
@@ -96,6 +96,17 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps Use my location and confirms the spot on the trail map.
+Future<void> _useMyLocation(WidgetTester tester) async {
+  await _tap(tester, 'Use my location');
+  await _tap(tester, 'Use this spot');
+}
+
+/// The car park moved onto [testRoute], which runs east to west at 53.1225.
+Matcher get _onTheTrail => isA<LatLng>()
+    .having((p) => p.latitude, 'latitude', closeTo(53.1225, 1e-9))
+    .having((p) => p.longitude, 'longitude', closeTo(-7.45026, 1e-9));
+
 /// Fills in a problem and how bad it is, and where it is unless told not to.
 Future<void> _fillIn(
   WidgetTester tester, {
@@ -123,9 +134,7 @@ void main() {
     );
 
     await _fillIn(tester, wholeTrail: false);
-    await tester.ensureVisible(find.text('Use my location'));
-    await tester.tap(find.text('Use my location'));
-    await tester.pumpAndSettle();
+    await _useMyLocation(tester);
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(find.text('Location added'), findsNothing);
@@ -233,7 +242,7 @@ void main() {
       location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
     );
     await _fillIn(tester, wholeTrail: false);
-    await _tap(tester, 'Use my location');
+    await _useMyLocation(tester);
 
     await _tap(tester, 'Clear');
     expect(find.textContaining('the whole trail is fine'), findsOneWidget);
@@ -441,9 +450,10 @@ void main() {
 
     location.hold!.complete();
     await tester.pumpAndSettle();
+    await _tap(tester, 'Use this spot');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
-    expect(api.sent.single['location'], glenbarrowCarPark);
+    expect(api.sent.single['location'], _onTheTrail);
   });
 
   testWidgets('without a position the other two answers still work', (
@@ -499,9 +509,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.check), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Use my location'));
-    await tester.tap(find.text('Use my location'));
-    await tester.pumpAndSettle();
+    await _useMyLocation(tester);
     expect(find.text('Location added'), findsOneWidget);
   });
 
@@ -524,9 +532,7 @@ void main() {
     await _open(tester, api, location: location);
 
     await _fillIn(tester, wholeTrail: false);
-    await tester.ensureVisible(find.text('Use my location'));
-    await tester.tap(find.text('Use my location'));
-    await tester.pumpAndSettle();
+    await _useMyLocation(tester);
     expect(location.askedPrecise, isTrue);
     await tester.tap(_submit);
     await tester.pumpAndSettle();
@@ -564,5 +570,75 @@ void main() {
     await tester.tap(find.text('Open settings'));
     await tester.pump();
     expect(location.settingsOpened, 1);
+  });
+
+  testWidgets('Use my location puts the pin on the trail nearest to the '
+      'phone, with a circle for its accuracy, and a tap moves it along the '
+      'trail', (tester) async {
+    final api = FakeReportApi();
+    await _open(
+      tester,
+      api,
+      location: FakeLocationService(
+        const LocationFound(glenbarrowCarPark, accuracyMetres: 12),
+      ),
+    );
+    await _fillIn(tester, wholeTrail: false);
+
+    await _tap(tester, 'Use my location');
+
+    expect(find.textContaining('The blue circle shows'), findsOneWidget);
+    final circle = tester
+        .widget<CircleLayer>(find.byType(CircleLayer))
+        .circles
+        .first;
+    expect(circle.point, glenbarrowCarPark);
+    expect(circle.radius, 12);
+    LatLng pin() => tester
+        .widget<MarkerLayer>(find.byType(MarkerLayer))
+        .markers
+        .single
+        .point;
+    expect(pin(), _onTheTrail);
+
+    // Off the trail, to the north-east of the car park.
+    final map = find.byType(FlutterMap);
+    await tester.tapAt(tester.getCenter(map) + const Offset(60, -40));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(pin().latitude, closeTo(53.1225, 1e-9));
+    expect(pin().longitude, greaterThan(-7.45026));
+
+    final moved = pin();
+    await _tap(tester, 'Use this spot');
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(api.sent.single['location'], moved);
+  });
+
+  testWidgets('a position more than 100 m from the trail gets no pin and '
+      'says how far it is', (tester) async {
+    await _open(
+      tester,
+      FakeReportApi(),
+      location: FakeLocationService(
+        const LocationFound(LatLng(53.1245, -7.45), accuracyMetres: 10),
+      ),
+    );
+    await _fillIn(tester, wholeTrail: false);
+
+    await _tap(tester, 'Use my location');
+
+    expect(
+      find.textContaining('You seem to be about 223 m from this trail.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Use this spot'),
+          )
+          .onPressed,
+      isNull,
+    );
   });
 }

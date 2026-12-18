@@ -183,7 +183,8 @@ void main() {
     },
   );
 
-  test('Use my location adds the phone\'s position and sends it', () async {
+  test('Use my location finds a fresh, precise position, which is sent only '
+      'once confirmed', () async {
     final api = FakeReportApi();
     final location = FakeLocationService(
       const LocationFound(glenbarrowCarPark),
@@ -195,15 +196,20 @@ void main() {
       location: location,
     );
 
-    await model.useMyLocation();
     model
       ..selectCondition(ConditionType.fallenTree)
       ..selectSeverity(Severity.high);
-    await model.submit();
+    final found = await model.useMyLocation();
 
     // An old position would put the pin in the wrong place.
     expect(location.allowedLastKnown, isFalse);
-    expect(model.location, glenbarrowCarPark);
+    expect(location.askedPrecise, isTrue);
+    expect(found?.position, glenbarrowCarPark);
+    expect(model.location, isNull);
+    expect(model.canSubmit, isFalse);
+
+    model.setLocation(found!.position);
+    await model.submit();
     expect(api.sent.single['location'], glenbarrowCarPark);
   });
 
@@ -360,9 +366,13 @@ void main() {
     model.selectCondition(ConditionType.mud);
 
     location.hold!.complete();
-    await locating;
+    model.setLocation((await locating)!.position);
     expect(model.canSubmit, isTrue);
     await model.submit();
     expect(api.sent.single['location'], glenbarrowCarPark);
+
+    // A position found once the report is clear is not needed.
+    model.selectCondition(ConditionType.clear);
+    expect(await model.useMyLocation(), isNull);
   });
 }

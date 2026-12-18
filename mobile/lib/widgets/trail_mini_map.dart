@@ -14,6 +14,15 @@ class MapPin {
   final String? label;
 }
 
+/// The phone's position on a [TrailMiniMap], with a circle showing how far
+/// out it may be.
+class AccuracyCircle {
+  const AccuracyCircle(this.centre, this.radiusMetres);
+
+  final LatLng centre;
+  final double radiusMetres;
+}
+
 /// A map of one trail's route fitted to the route, with optional pins. With
 /// [onTap] it can be panned and zoomed and reports where it was tapped;
 /// without it the map stays still.
@@ -22,15 +31,24 @@ class TrailMiniMap extends StatelessWidget {
     super.key,
     required this.route,
     this.pins = const [],
+    this.position,
+    this.focus,
     this.onTap,
   });
 
   /// The route's lines.
   final List<List<LatLng>> route;
   final List<MapPin> pins;
+
+  /// The phone's position, or null to show none.
+  final AccuracyCircle? position;
+
+  /// A point to start close up on, instead of showing the whole route.
+  final LatLng? focus;
   final ValueChanged<LatLng>? onTap;
 
   static const _routeColour = Color(0xFF3C6939);
+  static const _positionColour = Color(0xFF1E88E5);
 
   @override
   Widget build(BuildContext context) {
@@ -38,14 +56,20 @@ class TrailMiniMap extends StatelessWidget {
     final points = [
       for (final line in route) ...line,
       for (final p in pins) p.point,
+      ?position?.centre,
     ];
     return FlutterMap(
       options: MapOptions(
-        initialCameraFit: CameraFit.coordinates(
-          coordinates: points,
-          padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
-          maxZoom: 17,
-        ),
+        initialCameraFit: focus == null
+            ? CameraFit.coordinates(
+                coordinates: points,
+                padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+                maxZoom: 17,
+              )
+            : null,
+        // About 400 m across on a phone, so a pin can be placed to the metre.
+        initialCenter: focus ?? const LatLng(0, 0),
+        initialZoom: 17,
         interactionOptions: InteractionOptions(
           flags: onTap == null
               ? InteractiveFlag.none
@@ -70,6 +94,26 @@ class TrailMiniMap extends StatelessWidget {
               ),
           ],
         ),
+        if (position case final position?)
+          CircleLayer(
+            circles: [
+              CircleMarker(
+                point: position.centre,
+                radius: position.radiusMetres,
+                useRadiusInMeter: true,
+                color: _positionColour.withValues(alpha: 0.15),
+                borderColor: _positionColour.withValues(alpha: 0.6),
+                borderStrokeWidth: 1.5,
+              ),
+              CircleMarker(
+                point: position.centre,
+                radius: 7,
+                color: _positionColour,
+                borderColor: Colors.white,
+                borderStrokeWidth: 2.5,
+              ),
+            ],
+          ),
         MarkerLayer(
           markers: [
             for (final pin in pins)
