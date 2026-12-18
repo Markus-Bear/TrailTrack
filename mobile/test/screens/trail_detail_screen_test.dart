@@ -49,6 +49,7 @@ void main() {
     expect(find.text('1 h'), findsOneWidget);
     expect(find.bySemanticsLabel('Mud, moderate, 2 hours ago'), findsOneWidget);
     expect(find.textContaining('Muddy by the waterfall steps'), findsOneWidget);
+    expect(find.text('Reported closed'), findsNothing);
   });
 
   testWidgets(
@@ -347,5 +348,45 @@ void main() {
     final three = await tiles(3);
     expect(three[2].width, full);
     expect(three[2].top, three[0].bottom + 10);
+  });
+
+  testWidgets('a closure says at the top that the route was reported closed, '
+      'naming the route it was reported on when that is another one', (
+    tester,
+  ) async {
+    ConditionReport closure({int? trailId, String? trailName}) =>
+        ConditionReport(
+          id: 7,
+          conditionType: ConditionType.closure,
+          severity: Severity.high,
+          note: 'Bridge down',
+          reportedAt: DateTime.now().subtract(const Duration(hours: 3)),
+          trailId: trailId,
+          trailName: trailName,
+        );
+    final api = FakeDetailTrailApi(
+      detail: testTrailDetail(reports: [closure(trailId: 9)]),
+    );
+    await _open(tester, api);
+
+    expect(find.text('Reported closed'), findsOneWidget);
+    expect(
+      find.textContaining('A walker reported this route closed 3 hours ago.'),
+      findsOneWidget,
+    );
+
+    api.detail = testTrailDetail(
+      reports: [closure(trailId: 4, trailName: 'Glenbarrow - Ridge of Capard')],
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining(
+        'A walker reported the path this route shares with '
+        'Glenbarrow - Ridge of Capard closed 3 hours ago.',
+      ),
+      findsOneWidget,
+    );
   });
 }
