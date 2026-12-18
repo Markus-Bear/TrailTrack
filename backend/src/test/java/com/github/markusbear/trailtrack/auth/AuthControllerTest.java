@@ -48,7 +48,7 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("registering returns 400 with a message for each invalid field")
+    @DisplayName("registering returns 400 with a message for each invalid field, also for a password longer than BCrypt can use")
     void registerRejectsInvalidFields() {
         var response = post("/api/auth/register", """
                 {"displayName": " ", "email": "not-an-email", "password": "short"}
@@ -59,19 +59,15 @@ class AuthControllerTest {
         assertThat(response).bodyJson().extractingPath("$.errors.email").isEqualTo("Email is not valid");
         assertThat(response).bodyJson().extractingPath("$.errors.password")
                 .isEqualTo("Password must be at least 8 characters");
-    }
 
-    @Test
-    @DisplayName("registering returns 400 for a password longer than BCrypt can use")
-    void registerRejectsOverlongPassword() {
         // 40 characters, but 80 bytes in UTF-8.
-        String password = "é".repeat(40);
-
-        var response = post("/api/auth/register", """
+        var overlong = post("/api/auth/register", """
                 {"displayName": "Markus", "email": "hiker@example.com", "password": "%s"}
-                """.formatted(password)).exchange();
+                """.formatted("é".repeat(40))).exchange();
 
-        assertThat(response).hasStatus(400);
+        assertThat(overlong).hasStatus(400);
+        assertThat(overlong).bodyJson().extractingPath("$.errors.passwordWithinBcryptLimit")
+                .isEqualTo("Password is too long");
     }
 
     @Test

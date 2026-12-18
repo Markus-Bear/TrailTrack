@@ -46,14 +46,12 @@ void main() {
     expect(RsvpStatus.parse('GOING'), RsvpStatus.going);
   });
 
-  test('a full walk says so', () {
+  test('a full walk says so and a walk that is off does not say how many '
+      'places are left', () {
     expect(
       WalkSummary.fromJson({..._json, 'placesLeft': 0}).summary,
       contains('full'),
     );
-  });
-
-  test('a walk that is off does not say how many places are left', () {
     expect(
       WalkSummary.fromJson({..._json, 'status': 'CANCELLED'}).summary,
       '3 going | 1.2 km away',

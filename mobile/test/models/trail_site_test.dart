@@ -51,19 +51,18 @@ void main() {
       expect(t.shortName, 'Mass Rock Walk');
     });
 
-    test('a trail without a site is its own site', () {
+    test('a trail without a site is its own site, and a name without a '
+        '"site - " prefix is kept whole', () {
       final t = trail(5, 'Brittas Forest Loop');
       expect(t.siteId, 'trail-5');
       expect(t.shortName, 'Brittas Forest Loop');
-    });
 
-    test('keeps the full name when it has no "site - " prefix', () {
-      final t = trail(
+      final long = trail(
         1,
         'Durrow Leafy Loop Long',
         siteName: 'Durrow Leafy Loop',
       );
-      expect(t.shortName, 'Durrow Leafy Loop Long');
+      expect(long.shortName, 'Durrow Leafy Loop Long');
     });
   });
 

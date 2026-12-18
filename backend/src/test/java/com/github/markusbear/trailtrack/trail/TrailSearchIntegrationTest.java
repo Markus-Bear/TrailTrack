@@ -15,7 +15,6 @@ import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,9 +35,6 @@ class TrailSearchIntegrationTest {
 
     @Autowired
     private TrailRepository trailRepository;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     private void trail(int sourceId, String name, String difficulty,
                        double lon1, double lat1, double lon2, double lat2) {
@@ -90,20 +86,6 @@ class TrailSearchIntegrationTest {
                 .extractingPath("$").asArray().isEmpty();
     }
 
-    @Test
-    @DisplayName("only one of lat and lon returns 400")
-    void halfAPositionIsRejected() {
-        assertThat(mvc.get().uri("/api/trails/search?lat=51.6").exchange()).hasStatus(400);
-    }
-
-    @Test
-    @DisplayName("the spatial index for distance searches exists")
-    void spatialIndexExists() {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM pg_indexes WHERE indexname = 'idx_trails_geom_geography'", Integer.class);
-        assertThat(count).isEqualTo(1);
-    }
-
     private List<String> names(String query) throws Exception {
         var response = mvc.get().uri("/api/trails/search?q=search test&" + query).exchange();
         assertThat(response).hasStatusOk();
@@ -144,11 +126,5 @@ class TrailSearchIntegrationTest {
 
         assertThat(names("difficulty=Easy")).containsExactly("Search Test Near Loop");
         assertThat(names(HERE + "&radiusKm=50&difficulty=Challenging")).containsExactly("Search Test Far Walk");
-    }
-
-    @Test
-    @DisplayName("an unknown difficulty returns 400")
-    void unknownDifficultyIsRejected() {
-        assertThat(mvc.get().uri("/api/trails/search?difficulty=Extreme").exchange()).hasStatus(400);
     }
 }

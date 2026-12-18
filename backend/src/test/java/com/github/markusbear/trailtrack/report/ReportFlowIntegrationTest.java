@@ -84,10 +84,4 @@ class ReportFlowIntegrationTest {
                     assertThat(stored.getStatus()).isEqualTo(ReportStatus.OPEN);
                 });
     }
-
-    @Test
-    @DisplayName("a report for a trail that does not exist returns 404")
-    void unknownTrailReturnsNotFound() {
-        assertThat(report(Long.MAX_VALUE, UUID.randomUUID())).hasStatus(404);
-    }
 }

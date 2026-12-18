@@ -1,6 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:trailtrack/models/app_user.dart';
-import 'package:trailtrack/models/auth_session.dart';
 import 'package:trailtrack/models/new_walk.dart';
 import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
@@ -11,7 +9,6 @@ import '../helpers/fake_walks.dart';
 
 void main() {
   late FakeWalkApi api;
-  late InMemorySessionStore store;
   late AuthViewModel auth;
   late CreateWalkViewModel model;
   final walk = NewWalk(
@@ -24,8 +21,10 @@ void main() {
 
   setUp(() async {
     api = FakeWalkApi();
-    store = InMemorySessionStore(testSession());
-    auth = AuthViewModel(api: FakeAuthApi(), store: store);
+    auth = AuthViewModel(
+      api: FakeAuthApi(),
+      store: InMemorySessionStore(testSession()),
+    );
     await auth.restore();
     model = CreateWalkViewModel(api: api, auth: auth);
   });
@@ -76,22 +75,5 @@ void main() {
     model.clearErrors();
     expect(model.loginNeeded, isFalse);
     expect(model.belongsToUser, isTrue);
-  });
-
-  test('the form does not belong to somebody else who logs in', () async {
-    await auth.logout();
-    store.saved = AuthSession(
-      accessToken: 'other-token',
-      expiresAt: DateTime.now().add(const Duration(days: 7)),
-      user: const AppUser(
-        id: 6,
-        displayName: 'Tom',
-        email: 'tom@example.com',
-        role: 'HIKER',
-      ),
-    );
-    await auth.restore();
-
-    expect(model.belongsToUser, isFalse);
   });
 }

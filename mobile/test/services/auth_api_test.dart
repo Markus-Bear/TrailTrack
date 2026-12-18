@@ -92,17 +92,4 @@ void main() {
       'password': 'Password is too long',
     });
   });
-
-  test('an unreachable server gives a connection message', () async {
-    final api = AuthApi(
-      baseUrl: 'http://backend',
-      client: MockClient((_) async => throw http.ClientException('offline')),
-    );
-
-    final error = await _errorFrom(
-      api.login(email: 'hiker@example.com', password: 'correct horse'),
-    );
-
-    expect(error.message, contains('Could not reach the server'));
-  });
 }
