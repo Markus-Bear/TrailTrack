@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/auth_api.dart';
@@ -67,6 +69,28 @@ void main() {
     expect(auth.isLoggedIn, isFalse);
     expect(store.saved, isNull);
   });
+
+  test(
+    'logging out shows the guest before the saved session is cleared',
+    () async {
+      final store = _SlowSessionStore(testSession());
+      final auth = AuthViewModel(api: FakeAuthApi(), store: store);
+      await auth.restore();
+      var notified = false;
+      auth.addListener(() => notified = auth.isLoggedIn == false);
+
+      final done = auth.logout();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notified, isTrue);
+      expect(auth.isLoggedIn, isFalse);
+      expect(store.saved, isNotNull);
+
+      store.clearing.complete();
+      await done;
+      expect(store.saved, isNull);
+    },
+  );
 
   test('a saved session is restored on start until it expires', () async {
     final issued = DateTime(2026, 10, 19, 9);
@@ -152,4 +176,18 @@ void main() {
     );
     expect(sent, isFalse);
   });
+}
+
+/// Clears the saved session only once [clearing] completes, like slow secure
+/// storage.
+class _SlowSessionStore extends InMemorySessionStore {
+  _SlowSessionStore(super.saved);
+
+  final clearing = Completer<void>();
+
+  @override
+  Future<void> clear() async {
+    await clearing.future;
+    saved = null;
+  }
 }
