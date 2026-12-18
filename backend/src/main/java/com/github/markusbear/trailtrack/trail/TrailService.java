@@ -24,14 +24,17 @@ public class TrailService {
     static final double SITE_RADIUS_METRES = 10;
 
     private final TrailRepository trailRepository;
+    private final TrailConditionService conditionService;
 
-    public TrailService(TrailRepository trailRepository) {
+    public TrailService(TrailRepository trailRepository, TrailConditionService conditionService) {
         this.trailRepository = trailRepository;
+        this.conditionService = conditionService;
     }
 
     /**
      * Returns every trail as a GeoJSON feature, with routes simplified for map
-     * display and each trail tagged with the site it belongs to.
+     * display, each trail tagged with the site it belongs to and its worst
+     * current condition.
      *
      * @return the trails, ordered by name
      */
@@ -48,8 +51,12 @@ public class TrailService {
         sites.forEach((key, trails) ->
                 siteNames.put(key, siteName(trails.stream().map(TrailSummary::getName).toList())));
 
+        Map<Long, TrailConditions> conditions =
+                conditionService.conditionsOf(summaries.stream().map(TrailSummary::getId).toList());
+
         return TrailFeatureCollection.of(summaries.stream()
-                .map(s -> TrailFeatureCollection.Feature.from(s, siteKey(s), siteNames.get(siteKey(s))))
+                .map(s -> TrailFeatureCollection.Feature.from(s, siteKey(s), siteNames.get(siteKey(s)),
+                        conditions.get(s.getId()).current()))
                 .toList());
     }
 

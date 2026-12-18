@@ -240,3 +240,61 @@ class ConditionPill extends StatelessWidget {
     );
   }
 }
+
+/// Takes the place of a [ConditionPill] for a trail without any.
+class NoConditionsPill extends StatelessWidget {
+  const NoConditionsPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE4E9E2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colours.outline, width: 1.5),
+      ),
+      child: Text(
+        'No current conditions',
+        style: TextStyle(
+          color: colours.onSurface,
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
+/// A trail's worst current condition as a pill, with how many more it has, or
+/// a pill saying it has none.
+class WorstCondition extends StatelessWidget {
+  const WorstCondition(this.worst, {super.key, this.more = 0});
+
+  /// The worst condition, or null if there is none.
+  final ConditionReport? worst;
+
+  /// How many other current conditions there are.
+  final int more;
+
+  @override
+  Widget build(BuildContext context) {
+    final worst = this.worst;
+    if (worst == null) return const NoConditionsPill();
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ConditionPill(worst),
+        if (more > 0)
+          Text(
+            '+$more more',
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+      ],
+    );
+  }
+}

@@ -8,7 +8,9 @@ import com.github.markusbear.trailtrack.trail.Trail;
 import com.github.markusbear.trailtrack.trail.TrailDetailService;
 import com.github.markusbear.trailtrack.trail.TrailNetworkService;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
+import com.github.markusbear.trailtrack.trail.TrailFeatureCollection;
 import com.github.markusbear.trailtrack.trail.TrailSearchService;
+import com.github.markusbear.trailtrack.trail.TrailService;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
 import com.github.markusbear.trailtrack.user.UserRole;
@@ -61,6 +63,9 @@ class LocatedReportIntegrationTest {
     @Autowired
     private ModerationService moderationService;
 
+    @Autowired
+    private TrailService trailService;
+
     private long main;
     private long sharing;
     private long crossing;
@@ -92,6 +97,12 @@ class LocatedReportIntegrationTest {
     private ReportResponse report(long trailId, ConditionType type, Severity severity, ReportLocation location) {
         return reportService.submit(trailId, userId,
                 new SubmitReportRequest(type, severity, null, UUID.randomUUID(), location)).report();
+    }
+
+    private ReportResponse worstOnMap(long trailId) {
+        return trailService.getTrailSummaries().features().stream()
+                .filter(feature -> feature.id() == trailId)
+                .findFirst().orElseThrow().properties().worstCondition();
     }
 
     private ReportResponse worstInSearch(String name) {
@@ -264,5 +275,21 @@ class LocatedReportIntegrationTest {
 
         assertThat(trailDetailService.getTrailDetail(main).currentConditions())
                 .extracting(ReportResponse::id).containsExactly(tree.id());
+    }
+
+    @Test
+    @DisplayName("a closure on a shared stretch closes both routes on the map until a CLEAR on its route")
+    void closureOnSharedStretchClosesBothRoutesOnTheMap() {
+        report(main, ConditionType.FALLEN_TREE, at(100, 0));
+        ReportResponse closure = report(main, ConditionType.CLOSURE, Severity.LOW, at(500, 1));
+
+        assertThat(worstOnMap(main).id()).isEqualTo(closure.id());
+        assertThat(worstOnMap(sharing).id()).isEqualTo(closure.id());
+        assertThat(worstOnMap(crossing)).isNull();
+
+        report(main, ConditionType.CLEAR, null);
+
+        assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLEAR);
+        assertThat(worstOnMap(sharing)).isNull();
     }
 }

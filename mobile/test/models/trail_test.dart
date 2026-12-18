@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 
 Map<String, dynamic> feature({
@@ -8,6 +9,8 @@ Map<String, dynamic> feature({
   num? lengthKm = 4.4,
   String name = 'Collins Bog Loop',
   String? waymarkColour = 'green',
+  String? worstType,
+  int? moreConditions,
 }) => {
   'type': 'Feature',
   'id': 19,
@@ -16,6 +19,14 @@ Map<String, dynamic> feature({
     'difficulty': difficulty,
     'lengthKm': lengthKm,
     'waymarkColour': waymarkColour,
+    if (worstType != null)
+      'worstCondition': {
+        'id': 5,
+        'conditionType': worstType,
+        'severity': worstType == 'CLEAR' ? null : 'HIGH',
+        'reportedAt': '2026-12-18T09:00:00Z',
+      },
+    'moreConditions': ?moreConditions,
   },
   'geometry':
       geometry ??
@@ -45,6 +56,25 @@ void main() {
       expect(trail.difficulty, Difficulty.moderate);
       expect(trail.lengthKm, 4.4);
       expect(trail.waymarkColour, WaymarkColour.green);
+    });
+
+    test('parses the worst condition: a closure closes the route, and a '
+        'clear report is no problem', () {
+      final closed = Trail.fromFeature(
+        feature(worstType: 'CLOSURE', moreConditions: 2),
+      );
+      expect(closed.worstProblem?.conditionType, ConditionType.closure);
+      expect(closed.moreConditions, 2);
+      expect(closed.isReportedClosed, isTrue);
+
+      final clear = Trail.fromFeature(feature(worstType: 'CLEAR'));
+      expect(clear.worstCondition?.conditionType, ConditionType.clear);
+      expect(clear.worstProblem, isNull);
+      expect(clear.isReportedClosed, isFalse);
+
+      final none = Trail.fromFeature(feature());
+      expect(none.worstCondition, isNull);
+      expect(none.moreConditions, 0);
     });
 
     test('a missing waymark colour is unknown and a missing length is '

@@ -1,5 +1,8 @@
 import 'package:latlong2/latlong.dart';
 
+import 'condition_report.dart';
+import 'route_geometry.dart';
+
 /// Trail difficulty, as graded by the Sport Ireland register.
 enum Difficulty {
   easy('Easy'),
@@ -56,6 +59,8 @@ class Trail {
     String? siteId,
     String? siteName,
     this.trailhead,
+    this.worstCondition,
+    this.moreConditions = 0,
   }) : siteId = siteId ?? 'trail-$id',
        siteName = siteName ?? name;
 
@@ -79,6 +84,29 @@ class Trail {
 
   /// Official start point of the route, if the register records one.
   final LatLng? trailhead;
+
+  /// The worst of the route's current conditions, or null if it has none. It
+  /// can be a clear report.
+  final ConditionReport? worstCondition;
+
+  /// How many other current conditions the route has.
+  final int moreConditions;
+
+  /// The route's worst current problem, or null if it has none or was last
+  /// reported clear.
+  ConditionReport? get worstProblem =>
+      worstCondition?.conditionType == ConditionType.clear
+      ? null
+      : worstCondition;
+
+  /// Whether a closure has been reported on the route, or on a path it shares
+  /// with another route. Closures come before any other condition.
+  bool get isReportedClosed =>
+      worstCondition?.conditionType == ConditionType.closure;
+
+  /// Where on the map a marker for the whole route goes: halfway along it,
+  /// away from the trailhead's pin.
+  LatLng? get halfway => halfwayAlong(lines);
 
   /// The route name without its site prefix, e.g. "Mass Rock Walk" rather
   /// than "Oughaval Woods - Mass Rock Walk".
@@ -106,6 +134,11 @@ class Trail {
       siteId: properties['siteId'] as String?,
       siteName: properties['siteName'] as String?,
       trailhead: _parsePosition(properties['trailhead'] as List?),
+      worstCondition: switch (properties['worstCondition']) {
+        final Map<String, dynamic> worst => ConditionReport.fromJson(worst),
+        _ => null,
+      },
+      moreConditions: (properties['moreConditions'] as num?)?.toInt() ?? 0,
     );
   }
 

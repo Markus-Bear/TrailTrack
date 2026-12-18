@@ -217,7 +217,6 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final worst = result.worstCondition;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -241,56 +240,16 @@ class _ResultRow extends StatelessWidget {
                     ),
                     Text(result.summary, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 8),
-                    if (worst == null)
-                      const _NoConditionsPill()
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ConditionPill(worst),
-                          if (result.moreConditions > 0)
-                            Text(
-                              '+${result.moreConditions} more',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                        ],
-                      ),
+                    WorstCondition(
+                      result.worstCondition,
+                      more: result.moreConditions,
+                    ),
                   ],
                 ),
               ),
               Icon(Icons.chevron_right, color: theme.colorScheme.primary),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Takes the place of a [ConditionPill] for a trail without any.
-class _NoConditionsPill extends StatelessWidget {
-  const _NoConditionsPill();
-
-  @override
-  Widget build(BuildContext context) {
-    final colours = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE4E9E2),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colours.outline, width: 1.5),
-      ),
-      child: Text(
-        'No current conditions',
-        style: TextStyle(
-          color: colours.onSurface,
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
         ),
       ),
     );
