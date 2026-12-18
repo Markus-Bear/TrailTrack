@@ -73,6 +73,11 @@ GitHub Actions runs these on every pull request and every push to `main`:
 The smoke test imports the trails from the live register, so it can also fail
 when that service is down.
 
+A separate Windows build builds the backend and the app and runs the app tests
+on Windows. It runs on pull requests that change the build setup (the Gradle
+files, `mobile/pubspec.yaml`, `mobile/pubspec.lock` or `mobile/android/`), when
+a version is tagged and from the Actions tab with "Run workflow".
+
 ## Build the code documentation
 
 The backend is documented with Doxygen and the app with `dart doc`, since
