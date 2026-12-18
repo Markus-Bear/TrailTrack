@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import 'condition_report.dart';
 import 'trail.dart';
 
 /// A place where one or more routes start from the same trailhead, e.g.
@@ -20,6 +21,14 @@ class TrailSite {
   /// start of the first route if none is recorded.
   LatLng get location =>
       routes.first.trailhead ?? routes.first.lines.first.first;
+
+  /// The worst current problem on any of the site's routes, or null if they
+  /// have none.
+  ConditionReport? get worstProblem {
+    final problems = [for (final r in routes) ?r.worstProblem]
+      ..sort(ConditionReport.worstFirst);
+    return problems.firstOrNull;
+  }
 
   /// Every point of every route, for fitting the map to the site.
   List<LatLng> get allPoints => [

@@ -197,6 +197,11 @@ class _DetailBody extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
+        if (detail.currentConditions.firstOrNull case final closure?
+            when closure.conditionType == ConditionType.closure) ...[
+          _ClosedBanner(closure, trailId: detail.id, now: now),
+          const SizedBox(height: 16),
+        ],
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,6 +305,73 @@ class _DetailBody extends StatelessWidget {
           SelectableText(detail.website!, style: text.bodySmall),
         ],
       ],
+    );
+  }
+}
+
+/// Says at the top of the page that the route has been reported closed. A
+/// walker's report is not an official closure, so it says who reported it.
+class _ClosedBanner extends StatelessWidget {
+  const _ClosedBanner(this.closure, {required this.trailId, required this.now});
+
+  final ConditionReport closure;
+
+  /// The trail whose page this is.
+  final int trailId;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = ConditionColours.high;
+    final elsewhere =
+        closure.trailId != null &&
+        closure.trailId != trailId &&
+        closure.trailName != null;
+    final where = elsewhere
+        ? 'the path this route shares with ${closure.trailName}'
+        : 'this route';
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colours.fill,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: colours.edge, width: 2),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConditionCircle(closure),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: colours.onFill, fontSize: 15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Reported closed',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      [
+                        'A walker reported $where closed '
+                            '${timeAgo(closure.reportedAt, now)}.',
+                        if (closure.note != null) closure.note!,
+                        'Check before you set out.',
+                      ].join('\n'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

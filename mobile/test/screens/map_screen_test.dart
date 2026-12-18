@@ -9,6 +9,7 @@ import 'package:trailtrack/screens/map_screen.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
+import 'package:trailtrack/widgets/condition_style.dart';
 import 'package:trailtrack/widgets/map_overlays.dart';
 
 import '../helpers/fake_auth.dart';
@@ -29,7 +30,8 @@ class _FlakyTrailApi extends TrailApi {
 class _FakeTrailApi extends TrailApi {
   _FakeTrailApi(this.trails, {this.reports = const {}});
 
-  final List<Trail> trails;
+  /// Can be changed to give different trails on the next fetch.
+  List<Trail> trails;
 
   /// Each trail's current reports, by trail id.
   final Map<int, List<ConditionReport>> reports;
@@ -78,13 +80,31 @@ Finder get _reportPins => find.descendant(
   matching: find.byIcon(Icons.location_on),
 );
 
-Trail _trail(int id, List<LatLng> line) => Trail(
+Trail _trail(
+  int id,
+  List<LatLng> line, {
+  ConditionReport? worst,
+  int more = 0,
+}) => Trail(
   id: id,
   name: 'Trail $id',
   difficulty: Difficulty.easy,
   lengthKm: 1,
   lines: [line],
+  worstCondition: worst,
+  moreConditions: more,
 );
+
+ConditionReport _current(ConditionType type, {Severity? severity}) =>
+    ConditionReport(
+      id: 90,
+      conditionType: type,
+      severity: severity,
+      note: null,
+      reportedAt: DateTime.now().subtract(const Duration(hours: 2)),
+    );
+
+Finder get _conditionMarkers => find.byType(ConditionMarker);
 
 List<Polyline<Trail>> _drawnPolylines(WidgetTester tester) => tester
     .widget<PolylineLayer<Trail>>(
@@ -97,10 +117,11 @@ Future<void> _pumpMap(
   TrailApi api, {
   AuthViewModel? auth,
   LocationService? location,
+  Listenable? shown,
 }) => tester.pumpWidget(
   withAuth(
     MaterialApp(
-      home: MapScreen(api: api, location: location),
+      home: MapScreen(api: api, location: location, shown: shown),
     ),
     auth: auth,
   ),
@@ -540,5 +561,129 @@ void main() {
     await tester.pump();
 
     expect(location.settingsOpened, 1);
+  });
+
+  testWidgets('zoomed out, a site pin shows its worst problem; with a site '
+      'chosen, other routes with a problem have a marker halfway along, which '
+      'selects the route', (tester) async {
+    // Two routes 100 m apart, and one far away so the map starts zoomed out.
+    final flooded = _trail(
+      1,
+      const [LatLng(53.001, -7.399), LatLng(53.001, -7.401)],
+      worst: _current(ConditionType.flooding, severity: Severity.high),
+      more: 2,
+    );
+    final clear = _trail(2, const [
+      LatLng(53.0, -7.41),
+      LatLng(53.0, -7.39),
+    ], worst: _current(ConditionType.clear));
+    final far = _trail(3, const [LatLng(53.5, -8.0), LatLng(53.51, -8.0)]);
+    await _pumpMap(tester, _FakeTrailApi([flooded, clear, far]));
+    await tester.pump();
+    await tester.pump();
+
+    expect(_conditionMarkers, findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(SitePin),
+        matching: find.byType(ConditionCircle),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Problem reported, by how bad'), findsOneWidget);
+    expect(find.text('Reported closed'), findsNothing);
+
+    expect(
+      find.bySemanticsLabel('Trail 1, 1 route, Flooding, high'),
+      findsOneWidget,
+    );
+
+    // The two pins overlap at this zoom, so the clear route's is chosen
+    // directly.
+    tester
+        .widget<SitePinArea>(
+          find.byWidgetPredicate(
+            (w) => w is SitePinArea && w.site.id == 'trail-2',
+          ),
+        )
+        .onTap();
+    await tester.pumpAndSettle();
+
+    // A clear route has no marker, and the selected one is described by its
+    // card instead.
+    expect(_conditionMarkers, findsOneWidget);
+    final marker = tester
+        .widgetList<MarkerLayer>(find.byType(MarkerLayer))
+        .expand((layer) => layer.markers)
+        .singleWhere((m) => m.child is ConditionMarker);
+    expect(marker.point.latitude, closeTo(53.001, 0.0001));
+    expect(marker.point.longitude, closeTo(-7.4, 0.0001));
+
+    expect(
+      tester.getSemantics(_conditionMarkers).label,
+      'Trail 1: Flooding, high',
+    );
+    await tester.tap(_conditionMarkers);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trail 1'), findsOneWidget);
+    expect(find.text('Flooding, high'), findsOneWidget);
+    expect(find.text('+2 more'), findsOneWidget);
+    // The selected route's card says it, so its marker goes.
+    expect(_conditionMarkers, findsNothing);
+  });
+
+  testWidgets('a route reported closed is drawn dashed and its card says so', (
+    tester,
+  ) async {
+    final closed = _trail(1, const [
+      LatLng(53.0, -7.4),
+      LatLng(53.2, -7.4),
+    ], worst: _current(ConditionType.closure, severity: Severity.high));
+    final open = _trail(2, const [LatLng(53.0, -7.6), LatLng(53.0, -7.2)]);
+    await _pumpMap(tester, _FakeTrailApi([closed, open]));
+    await tester.pump();
+    await tester.pump();
+
+    final drawn = _drawnPolylines(tester);
+    expect(
+      drawn.singleWhere((p) => p.hitValue == closed).pattern.segments,
+      isNotNull,
+    );
+    expect(drawn.singleWhere((p) => p.hitValue == open).pattern.segments, null);
+    expect(find.text('Reported closed'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Trail 1, 1 route, Closure, high'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reported closed'), findsNWidgets(2));
+    expect(find.text('Closure, high'), findsOneWidget);
+  });
+
+  testWidgets('returning to the map shows conditions reported in the meantime, '
+      'keeping the selection', (tester) async {
+    const line = [LatLng(53.0, -7.4), LatLng(53.2, -7.4)];
+    final api = _FakeTrailApi([_trail(1, line)]);
+    final shown = ValueNotifier(0);
+    addTearDown(shown.dispose);
+    await _pumpMap(tester, api, shown: shown);
+    await tester.pump();
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+    expect(find.text('No current conditions'), findsOneWidget);
+
+    api.trails = [
+      _trail(
+        1,
+        line,
+        worst: _current(ConditionType.mud, severity: Severity.low),
+      ),
+    ];
+    shown.value++;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trail 1'), findsOneWidget);
+    expect(find.text('Mud, low'), findsOneWidget);
   });
 }

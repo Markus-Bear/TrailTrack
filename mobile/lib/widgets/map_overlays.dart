@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../models/condition_report.dart';
 import '../models/trail.dart';
 import '../models/trail_site.dart';
+import 'condition_style.dart';
 import 'route_style.dart';
 
 /// Required credits for the map tiles (ODbL) and trail data (CC BY 4.0).
@@ -52,8 +54,9 @@ class ErrorBanner extends StatelessWidget {
   }
 }
 
-/// Map pin for a site, showing how many routes start there. Screen readers
-/// are given the larger [SitePinArea] instead.
+/// Map pin for a site, showing how many routes start there and, as a badge,
+/// the worst problem on them. Screen readers are given the larger
+/// [SitePinArea] instead.
 class SitePin extends StatelessWidget {
   const SitePin({super.key, required this.site, required this.onTap});
 
@@ -65,24 +68,47 @@ class SitePin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final problem = site.worstProblem;
     return ExcludeSemantics(
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.black26)],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            '${site.routes.length}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: const [
+                  BoxShadow(blurRadius: 3, color: Colors.black26),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '${site.routes.length}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-          ),
+            if (problem != null)
+              Positioned(
+                top: -7,
+                right: -9,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(1.5),
+                    child: ConditionCircle(problem, size: 17, iconSize: 11),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -103,8 +129,13 @@ class SitePinArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = site.routes.length;
+    final problem = site.worstProblem;
     return Semantics(
-      label: '${site.name}, $count ${count == 1 ? 'route' : 'routes'}',
+      label: [
+        site.name,
+        '$count ${count == 1 ? 'route' : 'routes'}',
+        if (problem != null) problem.summary,
+      ].join(', '),
       button: true,
       child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap),
     );
@@ -159,6 +190,20 @@ class SelectionCard extends StatelessWidget {
                 Text(route.shortName, style: text.titleMedium),
                 const SizedBox(height: 4),
                 Text(routeSummary(route), style: text.bodyMedium),
+                const SizedBox(height: 8),
+                if (route.isReportedClosed) ...[
+                  Text(
+                    'Reported closed',
+                    style: text.titleSmall?.copyWith(
+                      color: ConditionColours.high.onFill,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                WorstCondition(
+                  route.worstCondition,
+                  more: route.moreConditions,
+                ),
               ],
               if (site.hasSeveralRoutes) ...[
                 const SizedBox(height: 12),
@@ -231,9 +276,16 @@ Future<Trail?> chooseRoute(
 }
 
 /// Explains the line colours: loop walks use the colour of their trail
-/// signs, and National Waymarked Ways are yellow on black.
+/// signs, and National Waymarked Ways are yellow on black. Explains the
+/// condition markers and dashed lines too, while any are shown.
 class RouteLegend extends StatelessWidget {
-  const RouteLegend({super.key});
+  const RouteLegend({super.key, this.problems = false, this.closures = false});
+
+  /// Whether any route has a condition marker.
+  final bool problems;
+
+  /// Whether any route is drawn dashed as reported closed.
+  final bool closures;
 
   @override
   Widget build(BuildContext context) {
@@ -258,37 +310,114 @@ class RouteLegend extends StatelessWidget {
         ],
       ),
     );
+    Widget row(Widget key, String meaning) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          key,
+          const SizedBox(width: 8),
+          Text(meaning, style: style),
+        ],
+      ),
+    );
+    const grey = Color(0xFF455A64);
     return SafeArea(
       child: Card(
         margin: const EdgeInsets.all(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  swatch(const [
-                    Color(0xFF2E7D32),
-                    Color(0xFF1565C0),
-                    Color(0xFFC62828),
-                  ]),
-                  const SizedBox(width: 8),
-                  Text('Colour of the trail signs', style: style),
-                ],
+              row(
+                swatch(const [
+                  Color(0xFF2E7D32),
+                  Color(0xFF1565C0),
+                  Color(0xFFC62828),
+                ]),
+                'Colour of the trail signs',
               ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  swatch(const [Color(0xFFFBC02D)], edged: true),
-                  const SizedBox(width: 8),
-                  Text('National Waymarked Way', style: style),
-                ],
+              row(
+                swatch(const [Color(0xFFFBC02D)], edged: true),
+                'National Waymarked Way',
               ),
+              if (closures)
+                row(
+                  swatch(const [grey, Colors.transparent, grey]),
+                  'Reported closed',
+                ),
+              if (problems)
+                row(
+                  SizedBox(
+                    width: 28,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final severity in Severity.values)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                            decoration: BoxDecoration(
+                              color: ConditionColours.ofSeverity(severity)
+                                  .circle,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  'Problem reported, by how bad',
+                ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A route's worst current problem, shown on its line as the problem's icon
+/// on a circle in its severity's colour. Tapping it selects the route.
+class ConditionMarker extends StatelessWidget {
+  const ConditionMarker({
+    super.key,
+    required this.trail,
+    required this.problem,
+    required this.onTap,
+  });
+
+  /// The space the marker takes up, larger than the circle so that it is easy
+  /// to tap.
+  static const size = 44.0;
+
+  final Trail trail;
+  final ConditionReport problem;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: '${trail.name}: ${problem.summary}',
+      button: true,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 3)],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: ConditionCircle(problem, size: 24, iconSize: 15),
+            ),
           ),
         ),
       ),

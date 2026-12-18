@@ -19,12 +19,25 @@ import 'trail_detail_screen.dart';
 /// pin selects the site; tapping a route selects it, asking which route was
 /// meant when several share the path. Tapping elsewhere clears the selection.
 /// The selected route's current reports that say where the problem is, or
-/// those of every route of the selected site, are shown as pins.
+/// those of every route of the selected site, are shown as pins. Zoomed in,
+/// every other route with a current problem has a marker halfway along it;
+/// zoomed out, a site pin shows the worst problem of its routes. A route
+/// reported closed is drawn dashed.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.api, this.location, this.onSearch});
+  const MapScreen({
+    super.key,
+    this.api,
+    this.location,
+    this.onSearch,
+    this.shown,
+  });
 
   final TrailApi? api;
   final LocationService? location;
+
+  /// Notifies when the map is shown again, e.g. on returning to its tab, so
+  /// that conditions reported in the meantime appear.
+  final Listenable? shown;
 
   /// Opens search, e.g. by switching to the Search tab. Without it the
   /// search button opens the search screen on top of the map.
@@ -49,6 +62,9 @@ class _MapScreenState extends State<MapScreen> {
   final LayerHitNotifier<Trail> _hitNotifier = ValueNotifier(null);
 
   List<Trail> _trails = const [];
+
+  /// Where each route's condition marker goes, by trail id.
+  Map<int, LatLng> _halfway = const {};
   List<TrailSite> _sites = const [];
   Map<String, TrailSite> _siteById = const {};
   TrailSite? _selectedSite;
@@ -81,13 +97,23 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
+    widget.shown?.addListener(_refreshTrails);
     _loadTrails();
   }
 
   @override
   void dispose() {
+    widget.shown?.removeListener(_refreshTrails);
     _hitNotifier.dispose();
     super.dispose();
+  }
+
+  void _setTrails(List<Trail> trails) {
+    final sites = TrailSite.group(trails);
+    _trails = trails;
+    _sites = sites;
+    _siteById = {for (final s in sites) s.id: s};
+    _halfway = {for (final t in trails) t.id: ?t.halfway};
   }
 
   Future<void> _loadTrails() async {
@@ -98,11 +124,8 @@ class _MapScreenState extends State<MapScreen> {
     try {
       final trails = await _api.fetchTrails();
       if (!mounted) return;
-      final sites = TrailSite.group(trails);
       setState(() {
-        _trails = trails;
-        _sites = sites;
-        _siteById = {for (final s in sites) s.id: s};
+        _setTrails(trails);
         _selectedSite = null;
         _selectedTrail = null;
         _loading = false;
@@ -114,6 +137,27 @@ class _MapScreenState extends State<MapScreen> {
         _loading = false;
         _error = 'Could not load trails. Check your connection and try again.';
       });
+    }
+  }
+
+  /// Fetches the trails again for their current conditions, keeping the
+  /// selection and the view. A failure changes nothing: the map still works
+  /// with the conditions it has.
+  Future<void> _refreshTrails() async {
+    if (_loading || _trails.isEmpty) return;
+    try {
+      final trails = await _api.fetchTrails();
+      if (!mounted) return;
+      final byId = {for (final t in trails) t.id: t};
+      setState(() {
+        _setTrails(trails);
+        _selectedTrail = byId[_selectedTrail?.id];
+        _selectedSite = _selectedTrail != null
+            ? _siteOf(_selectedTrail!)
+            : _siteById[_selectedSite?.id];
+      });
+    } on TrailApiException {
+      // Keeps the conditions already shown.
     }
   }
 
@@ -295,6 +339,28 @@ class _MapScreenState extends State<MapScreen> {
                   polylines: _buildPolylines(),
                 ),
               ),
+              MarkerLayer(
+                markers: [
+                  // Zoomed out, the site pins show the worst problem instead.
+                  for (final trail in _trails)
+                    if ((trail.worstProblem, _halfway[trail.id])
+                        case (final problem?, final point?)
+                        when trail != _selectedTrail &&
+                            (_zoomedIn ||
+                                _selectedSite != null ||
+                                isNationalWay(trail)))
+                      Marker(
+                        point: point,
+                        width: ConditionMarker.size,
+                        height: ConditionMarker.size,
+                        child: ConditionMarker(
+                          trail: trail,
+                          problem: problem,
+                          onTap: () => _selectTrail(trail),
+                        ),
+                      ),
+                ],
+              ),
               if (_pins.isNotEmpty)
                 MarkerLayer(
                   markers: [
@@ -361,7 +427,13 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
           if (_trails.isNotEmpty)
-            const Align(alignment: Alignment.topLeft, child: RouteLegend()),
+            Align(
+              alignment: Alignment.topLeft,
+              child: RouteLegend(
+                problems: _trails.any((t) => t.worstProblem != null),
+                closures: _trails.any((t) => t.isReportedClosed),
+              ),
+            ),
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
@@ -432,6 +504,7 @@ class _MapScreenState extends State<MapScreen> {
                   // A report may have been added on the detail page.
                   _pinsByTrail.clear();
                   if (mounted) _loadPins();
+                  _refreshTrails();
                 },
               ),
             ),
@@ -483,6 +556,9 @@ class _MapScreenState extends State<MapScreen> {
               color: routeColour(trail, site).withValues(alpha: opacity),
               borderStrokeWidth: national ? 1.2 : 0,
               borderColor: Colors.black.withValues(alpha: opacity),
+              pattern: trail.isReportedClosed
+                  ? StrokePattern.dashed(segments: [width * 2.5, width * 1.5])
+                  : const StrokePattern.solid(),
             ),
           );
         }
