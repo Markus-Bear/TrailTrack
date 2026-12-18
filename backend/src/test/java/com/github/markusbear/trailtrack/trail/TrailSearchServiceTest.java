@@ -106,7 +106,7 @@ class TrailSearchServiceTest {
     }
 
     @Test
-    @DisplayName("lat without lon, a position out of range, or a bad radius is rejected with 400")
+    @DisplayName("lat without lon, a position out of range or not a number, or a bad radius is rejected with 400")
     void rejectsBadParameters() {
         assertThatThrownBy(() -> service.search(null, 53.0, null, null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -116,6 +116,12 @@ class TrailSearchServiceTest {
         assertThatThrownBy(() -> service.search(null, 53.0, -7.0, 0.0, null))
                 .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> service.search(null, 53.0, -7.0, 500.0, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.search(null, Double.NaN, -7.0, null, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.search(null, 53.0, Double.NaN, null, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.search(null, 53.0, -7.0, Double.NaN, null))
                 .isInstanceOf(ResponseStatusException.class);
     }
 

@@ -15,7 +15,7 @@ import java.util.UUID;
  * @param title a short name for the walk, up to 100 characters
  * @param description optional, up to 1000 characters
  * @param scheduledAt when the walk starts; must be in the future and at most a year ahead
- * @param meetingPoint optional, up to 200 characters
+ * @param meetingPoint where walkers meet, up to 200 characters
  * @param maxAttendees optional limit including the organiser, at least 2
  * @param clientRef a UUID the app creates once per walk
  */
@@ -34,6 +34,7 @@ public record CreateWalkRequest(
         @Future(message = "The walk must be in the future")
         Instant scheduledAt,
 
+        @NotBlank(message = "Meeting point is required")
         @Size(max = 200, message = "Meeting point must be at most 200 characters")
         String meetingPoint,
 

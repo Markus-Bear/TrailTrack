@@ -25,10 +25,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Runs against the real database with a trail, two users and an
- * administrator's token; each test's changes are rolled back.
- */
+// Runs against the real database with a trail, two users and an
+// administrator's token; each test's changes are rolled back.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

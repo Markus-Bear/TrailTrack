@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
  * accounts, so this is the only way to get an ADMIN.
  *
  * Does nothing if either variable is unset. If an account with that email
- * already exists, it is made an ADMIN and keeps its own password.
+ * already exists, it is made an ADMIN only if ADMIN_PASSWORD is its password,
+ * as emails are not verified and anyone could have registered the address.
  */
 @Component
 public class AdminAccountInitializer implements ApplicationRunner {
@@ -60,7 +61,13 @@ public class AdminAccountInitializer implements ApplicationRunner {
         Optional<User> existing = userRepository.findByEmail(normalisedEmail);
         if (existing.isPresent()) {
             User user = existing.get();
-            if (user.getRole() != UserRole.ADMIN) {
+            if (user.getRole() == UserRole.ADMIN) {
+                return;
+            }
+            if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+                log.warn("ADMIN_PASSWORD is not the password of the existing account {}, so it was not made "
+                        + "an administrator", normalisedEmail);
+            } else {
                 user.setRole(UserRole.ADMIN);
                 userRepository.save(user);
                 log.info("Made the existing account {} an administrator", normalisedEmail);

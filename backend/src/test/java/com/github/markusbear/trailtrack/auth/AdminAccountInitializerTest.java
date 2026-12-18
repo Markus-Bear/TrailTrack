@@ -60,20 +60,37 @@ class AdminAccountInitializerTest {
     }
 
     @Test
-    @DisplayName("makes an existing account an ADMIN without changing its password")
+    @DisplayName("makes an existing account an ADMIN when the admin password is its password")
     void promotesExistingAccount() {
-        User hiker = new User();
-        hiker.setEmail("admin@example.com");
-        hiker.setRole(UserRole.HIKER);
-        hiker.setPasswordHash("existing-hash");
-        hiker.setCreatedAt(Instant.now());
-        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(hiker));
+        User hiker = hiker("their password");
+        String hash = hiker.getPasswordHash();
+
+        run("admin@example.com", "their password");
+
+        assertThat(hiker.getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(hiker.getPasswordHash()).isEqualTo(hash);
+        verify(userRepository).save(hiker);
+    }
+
+    @Test
+    @DisplayName("leaves an existing account a hiker when the admin password is not its password")
+    void doesNotPromoteWithAnotherPassword() {
+        User hiker = hiker("their password");
 
         run("admin@example.com", "a different password");
 
-        assertThat(hiker.getRole()).isEqualTo(UserRole.ADMIN);
-        assertThat(hiker.getPasswordHash()).isEqualTo("existing-hash");
-        verify(userRepository).save(hiker);
+        assertThat(hiker.getRole()).isEqualTo(UserRole.HIKER);
+        verify(userRepository, never()).save(any());
+    }
+
+    private User hiker(String password) {
+        User hiker = new User();
+        hiker.setEmail("admin@example.com");
+        hiker.setRole(UserRole.HIKER);
+        hiker.setPasswordHash(passwordEncoder.encode(password));
+        hiker.setCreatedAt(Instant.now());
+        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(hiker));
+        return hiker;
     }
 
     @Test

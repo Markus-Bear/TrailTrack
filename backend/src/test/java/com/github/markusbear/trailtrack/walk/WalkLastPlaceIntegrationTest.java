@@ -18,11 +18,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.ErrorResponseException;
 
-/**
- * Runs against the real database. The rows have to be committed for several
- * transactions to see them, so they are deleted before and after the test
- * instead of rolled back.
- */
+// Runs against the real database. The rows have to be committed for several
+// transactions to see them, so they are deleted before and after the test
+// instead of rolled back.
 @SpringBootTest
 @DisplayName("Taking the last place on a walk at the same time")
 class WalkLastPlaceIntegrationTest {

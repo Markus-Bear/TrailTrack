@@ -1,6 +1,7 @@
 package com.github.markusbear.trailtrack.trail;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.github.markusbear.trailtrack.report.ConditionType;
@@ -100,5 +101,15 @@ class TrailControllerTest {
         assertThat(response).hasStatusOk();
         assertThat(response).bodyJson().extractingPath("$[0].name").isEqualTo("Glenbarrow - Waterfall Loop");
         assertThat(response).bodyJson().extractingPath("$[0].distanceKm").isEqualTo(1.2);
+    }
+
+    @Test
+    @DisplayName("a search parameter with a control character is rejected with 400 before searching")
+    void searchRejectsControlCharacters() {
+        var response = mvc.get().uri("/api/trails/search").param("q", "glen\u0000").exchange();
+
+        assertThat(response).hasStatus(400);
+        assertThat(response).bodyJson().extractingPath("$.errors.q").isEqualTo("Must not contain control characters");
+        verifyNoInteractions(trailSearchService);
     }
 }

@@ -17,10 +17,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-/**
- * Checks the ADMIN rule on /api/admin with real signed tokens. The import
- * itself is mocked, so the register is never called.
- */
+// Checks the ADMIN rule on /api/admin with real signed tokens. The import
+// itself is mocked, so the register is never called.
 @SpringBootTest
 @AutoConfigureMockMvc
 @DisplayName("Admin endpoints, end to end")

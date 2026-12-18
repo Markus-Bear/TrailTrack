@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * @param conditionType what the hiker found
  * @param severity how bad it is; required unless the condition is CLEAR
- * @param note optional extra detail, up to 500 characters
+ * @param note extra detail, up to 500 characters; required for OTHER
  * @param clientRef a UUID the app creates once per report
  * @param location optional: where on the trail the problem is; ignored for CLEAR
  */

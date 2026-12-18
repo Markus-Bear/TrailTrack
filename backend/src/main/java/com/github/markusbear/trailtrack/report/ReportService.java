@@ -55,9 +55,13 @@ public class ReportService {
      * @throws TrailNotFoundException if there is no such trail
      * @throws ErrorResponseException 409 if another user's report already uses
      *         the clientRef, or 401 if the user's account no longer exists
-     * @throws InvalidFieldException if the location is more than 100 m from the trail
+     * @throws InvalidFieldException if an OTHER report has no note, or the
+     *         location is more than 100 m from the trail
      */
     public SubmitResult submit(long trailId, long userId, SubmitReportRequest request) {
+        if (request.conditionType() == ConditionType.OTHER && (request.note() == null || request.note().isBlank())) {
+            throw new InvalidFieldException("note", "Say what the problem is in the note");
+        }
         try {
             return transaction.execute(status -> stored(userId, request.clientRef())
                     .orElseGet(() -> store(trailId, userId, request)));

@@ -21,10 +21,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Runs against the real database with a trail, three users and a walk with
- * room for two; each test's changes are rolled back.
- */
+// Runs against the real database with a trail, three users and a walk with
+// room for two; each test's changes are rolled back.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -77,7 +75,7 @@ class WalkRsvpIntegrationTest {
         ann = register("Ann");
         MvcTestResult created = call(HttpMethod.POST, "", organiser, """
                 {"trailId": %d, "title": "Small walk", "scheduledAt": "%s", "maxAttendees": 2,
-                 "clientRef": "%s"}
+                 "meetingPoint": "The car park", "clientRef": "%s"}
                 """.formatted(trailId, Instant.now().plus(Duration.ofDays(3)), UUID.randomUUID()));
         walkId = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
     }

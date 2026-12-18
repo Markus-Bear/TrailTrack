@@ -19,11 +19,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Runs the PostGIS queries against the real database, with test trails off
- * the Cork coast, far from the imported Laois trails. Each test's changes are
- * rolled back.
- */
+// Runs the PostGIS queries against the real database, with test trails off
+// the Cork coast, far from the imported Laois trails. Each test's changes are
+// rolled back.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
