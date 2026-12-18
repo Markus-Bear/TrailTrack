@@ -28,11 +28,18 @@ with a demo video, screenshots, the roadmap, and each release's poster.
 
 ## Status
 
-Iteration 1 of 4 is complete and released as
-[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1), the latest
-release. Iteration 2 is in progress: community walks, reports with a location on
-the trail and reports that expire after a set time are built but not yet
-released.
+Iterations 1 and 2 of 4 are complete. Iteration 1 was released as
+[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1); Iteration 2
+is released as v0.2 in January 2027.
+
+| Iteration 2 feature | Status |
+|---|---|
+| Shared path network: routes that share a stretch of path share its located reports. Matched against OpenStreetMap with 99.5% precision and 98.8% recall ([evaluation](evaluation/network-matching/RESULTS.md)) | Done |
+| Community walks: create, browse and RSVP | Done |
+| Reports that say how bad and where, shown as pins on the trail | Done |
+| Reports that expire after 3 to 30 days, depending on the condition | Done |
+| Search by difficulty | Done |
+| Hosted backend over HTTPS and a signed app | Done |
 
 | Iteration 1 feature | Status |
 |---|---|
@@ -47,9 +54,9 @@ colour of its trail signs. Routes that start from the same trailhead are
 grouped into a site, such as the three loops at Oughaval Woods, so each route
 can be picked out and its difficulty and length shown.
 
-**Roadmap:** Iteration 2 adds community walks, located reports and report
-lifetimes. Iteration 3 adds live condition overlays on the map, offline report
-queuing and moderation rules. Iteration 4 is testing and polish.
+**Roadmap:** Iteration 3 (v0.3) adds live condition overlays on the map,
+offline report queuing and moderation rules. Weather, suggested at the Iteration 1 interview, is planned for v0.3. Iteration 4
+(v1.0) is testing and polish.
 
 ## Tech stack
 
@@ -349,7 +356,10 @@ Commit the changes, then push the `backend/` folder to Heroku:
 git subtree push --prefix backend heroku main
 ```
 
-Then check the server with the [smoke test](#run-the-smoke-test).
+Then check the server with the [smoke test](#run-the-smoke-test). If the
+deploy changes the trail import, import the trails again as in
+[Import trail data](#import-trail-data), using the hosted address: the import
+updates the stored trails and keeps their reports and walks.
 
 Heroku builds the jar (without running the tests, which need a local
 database) and restarts the app. Follow the logs with
@@ -368,6 +378,20 @@ heroku config:unset ADMIN_PASSWORD -a trailtrack-api
 Log in as the administrator and run the import as in
 [Import trail data](#import-trail-data), using the hosted address instead of
 `http://localhost:8080`.
+
+### Release order
+
+A release goes out in this order:
+
+1. Back up the hosted database and check the backup.
+2. [Deploy the backend](#deploy-the-backend).
+3. Import the trails again, if the import changed.
+4. Run the smoke test against the hosted address.
+5. Count the tests again and update them in `docs/releases/v0.x.md`.
+6. Tag the version on `main`.
+7. Run `./scripts/package-release.sh` for the tag ([Package a release](#package-a-release)).
+8. Create the GitHub release and attach the screencast and the site video
+   (`*-screencast-site.mp4`) after the packaged files.
 
 ### Build the release app
 
