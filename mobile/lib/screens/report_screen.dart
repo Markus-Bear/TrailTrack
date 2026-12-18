@@ -206,6 +206,10 @@ class _ReportFormState extends State<_ReportForm> {
                 chosen: model.severity,
                 onChosen: model.selectSeverity,
               ),
+              if (model.severity != null) ...[
+                const SizedBox(height: 8),
+                Text(model.severity!.meaning, style: text.bodyMedium),
+              ],
             ],
             if (model.needsLocation) ...[
               const SizedBox(height: 24),
@@ -302,6 +306,15 @@ class _ReportFormState extends State<_ReportForm> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (model.missing.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Still needed: ${_listed(model.missing)}',
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium,
+                    ),
+                  ),
                 if (model.error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -339,6 +352,12 @@ class _ReportFormState extends State<_ReportForm> {
     );
   }
 }
+
+/// @param items at least one item
+/// @return the items as text, e.g. "how bad it is, where it is and a note"
+String _listed(List<String> items) => items.length == 1
+    ? items.single
+    : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
 /// A large tile for one condition type.
 class _ConditionTile extends StatelessWidget {

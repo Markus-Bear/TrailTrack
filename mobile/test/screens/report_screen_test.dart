@@ -224,6 +224,47 @@ void main() {
     },
   );
 
+  testWidgets('says what is still needed until Submit is on', (tester) async {
+    await _open(tester, FakeReportApi());
+    expect(
+      find.text('Still needed: what you found and where it is'),
+      findsOneWidget,
+    );
+
+    await _tap(tester, 'Other');
+    expect(
+      find.text('Still needed: how bad it is, where it is and a note'),
+      findsOneWidget,
+    );
+    await _tap(tester, 'Low');
+    await _tap(tester, 'Whole trail or not sure');
+    expect(find.text('Shown without a pin'), findsOneWidget);
+    expect(find.text('Still needed: a note'), findsOneWidget);
+    expect(_canSubmit(tester), isFalse);
+
+    await tester.enterText(find.byType(TextField), 'Broken stile');
+    await tester.pump();
+    expect(find.textContaining('Still needed'), findsNothing);
+    expect(_canSubmit(tester), isTrue);
+
+    await _tap(tester, 'Change');
+    expect(find.text('Still needed: where it is'), findsOneWidget);
+  });
+
+  testWidgets('the chosen severity says what it means', (tester) async {
+    await _open(tester, FakeReportApi());
+    await _tap(tester, 'Mud');
+    expect(find.text('Slow going or wet feet'), findsNothing);
+
+    await _tap(tester, 'Moderate');
+    expect(find.text('Slow going or wet feet'), findsOneWidget);
+    await _tap(tester, 'High');
+    expect(find.text('Dangerous or not passable'), findsOneWidget);
+    expect(find.text('Slow going or wet feet'), findsNothing);
+    await _tap(tester, 'Low');
+    expect(find.text('Passable, take care'), findsOneWidget);
+  });
+
   testWidgets('Clear says what it does and asks neither how bad nor '
       'where', (tester) async {
     final api = FakeReportApi();
