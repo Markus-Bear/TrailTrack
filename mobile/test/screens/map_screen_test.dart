@@ -495,4 +495,50 @@ void main() {
     expect(find.text('Location permission was not given.'), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is CircleLayer), findsNothing);
   });
+
+  testWidgets('choosing a trail again shows reports added since', (
+    tester,
+  ) async {
+    final trail = _trail(1, const [LatLng(53.0, -7.4), LatLng(53.2, -7.4)]);
+    final reports = <int, List<ConditionReport>>{1: []};
+    final api = _FakeTrailApi([trail], reports: reports);
+    await _pumpMap(tester, api);
+    await tester.pump();
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+    expect(_reportPins, findsNothing);
+
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    reports[1] = [_located(41, 1, const LatLng(53.15, -7.4))];
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+
+    expect(_reportPins, findsOneWidget);
+    expect(api.detailRequests, [1, 1]);
+  });
+
+  testWidgets('a location refused for good offers the phone settings', (
+    tester,
+  ) async {
+    final location = FakeLocationService(
+      const LocationUnavailable(
+        "Allow location for TrailTrack in your phone's settings.",
+        settingsNeeded: true,
+      ),
+    );
+    await _pumpMap(tester, _FakeTrailApi(const []), location: location);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Show my location'));
+    await tester.pump();
+    // Lets the message slide in, so its button can be tapped.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+
+    expect(location.settingsOpened, 1);
+  });
 }
