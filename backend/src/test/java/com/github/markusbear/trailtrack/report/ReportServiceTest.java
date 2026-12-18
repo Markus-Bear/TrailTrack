@@ -162,6 +162,16 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("a CLEAR report is stored without a location, even one far from the trail")
+    void clearReportHasNoLocation() {
+        ReportService.SubmitResult result = service.submit(12L, 5L, new SubmitReportRequest(
+                ConditionType.CLEAR, null, null, CLIENT_REF, new ReportLocation(52.0, -9.0)));
+
+        assertThat(result.report().location()).isNull();
+        verify(trailRepository, never()).snapToTrail(anyLong(), anyDouble(), anyDouble());
+    }
+
+    @Test
     @DisplayName("a retry with the same clientRef returns the stored report instead of saving a copy")
     void retryReturnsStoredReport() {
         when(reportRepository.findByClientRef(CLIENT_REF)).thenReturn(Optional.of(stored(hiker)));

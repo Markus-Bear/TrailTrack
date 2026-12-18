@@ -106,6 +106,28 @@ void main() {
     },
   );
 
+  testWidgets('a clear report stored with a location has no pin', (
+    tester,
+  ) async {
+    final clear = ConditionReport(
+      id: 7,
+      conditionType: ConditionType.clear,
+      severity: null,
+      note: null,
+      reportedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      trailId: 9,
+      location: const LatLng(53.1225, -7.45),
+    );
+    await _open(
+      tester,
+      FakeDetailTrailApi(detail: testTrailDetail(reports: [clear])),
+    );
+
+    expect(find.text('Recent reports'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsNothing);
+    expect(find.byIcon(Icons.location_on), findsNothing);
+  });
+
   testWidgets('without located reports there is no map', (tester) async {
     await _open(tester, FakeDetailTrailApi());
 
@@ -241,8 +263,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('What did you find?'), findsOneWidget);
 
-      await tester.tap(find.text('Flooding'));
-      await tester.pump();
+      for (final answer in ['Flooding', 'High', 'Whole trail or not sure']) {
+        await tester.ensureVisible(find.text(answer));
+        await tester.tap(find.text(answer));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.widgetWithText(FilledButton, 'Submit report'));
       await tester.pumpAndSettle();
 

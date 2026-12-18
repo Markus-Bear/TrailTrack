@@ -197,7 +197,7 @@ class _MapScreenState extends State<MapScreen> {
     final detail = await _api.fetchTrailDetail(trail.id);
     return _pinsByTrail[trail.id] = [
       for (final report in detail.currentConditions)
-        if (report.location != null) report,
+        if (report.pin != null) report,
     ];
   }
 
@@ -289,7 +289,7 @@ class _MapScreenState extends State<MapScreen> {
                     // The last marker is on top and gets the tap.
                     for (final report in _pins.reversed)
                       Marker(
-                        point: report.location!,
+                        point: report.pin!,
                         width: 40,
                         height: 40,
                         alignment: Alignment.topCenter,

@@ -402,7 +402,7 @@ the debug key.
 | GET | `/api/trails` | No      | Returns every trail as GeoJSON, simplified for map display |
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=&difficulty=` | No      | Finds trails by name, by one or more difficulties (`Easy`, `Moderate`, `Challenging`) and/or within a radius of a position (nearest first), with each trail's worst condition (a closure first, then the highest severity, then the newest) and how many more it has |
 | GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions (closures first, then the highest severity, then the newest), the reports that have not expired (including located reports from other routes on the same stretch of path, until a later `CLEAR` on that route) and the routes it shares path with |
-| POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it); sending the same `clientRef` again returns the stored report |
+| POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it, ignored for `CLEAR`); sending the same `clientRef` again returns the stored report |
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
 | GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled or removed ones and those from the last 30 days |
 | POST | `/api/walks` | Yes     | Organises a walk on a trail, at most a year ahead; the organiser is going. Sending the same `clientRef` again returns the stored walk |

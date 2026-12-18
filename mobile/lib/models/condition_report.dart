@@ -28,14 +28,17 @@ enum ConditionType {
 
 /// How badly a condition affects the trail.
 enum Severity {
-  low('LOW', 'Low'),
-  moderate('MODERATE', 'Moderate'),
-  high('HIGH', 'High');
+  low('LOW', 'Low', 'Passable, take care'),
+  moderate('MODERATE', 'Moderate', 'Slow going or wet feet'),
+  high('HIGH', 'High', 'Dangerous or not passable');
 
-  const Severity(this.apiName, this.label);
+  const Severity(this.apiName, this.label, this.meaning);
 
   final String apiName;
   final String label;
+
+  /// What the severity means for someone walking the trail.
+  final String meaning;
 
   /// @param value the backend's name, e.g. "HIGH"
   /// @return the matching severity, or null for none or an unknown value
@@ -74,6 +77,10 @@ class ConditionReport {
 
   /// Where on the trail the problem is, or null if the reporter did not say.
   final LatLng? location;
+
+  /// Where to show the report's pin, or null for none. A clear report is about
+  /// the whole trail and a pin would mark a hazard, so it never has one.
+  LatLng? get pin => conditionType == ConditionType.clear ? null : location;
 
   /// e.g. "Fallen tree, high", or "Clear".
   String get summary => severity == null

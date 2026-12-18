@@ -9,13 +9,13 @@ import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/report_view_model.dart';
 import '../widgets/condition_style.dart';
+import '../widgets/confirm.dart';
 import '../widgets/icon_circle.dart';
 import 'login_screen.dart';
 import 'pick_location_screen.dart';
 
-/// The report form: choose what was found, how bad it is, optionally where
-/// it is and a note, and submit. Closes with the stored report once it is
-/// sent.
+/// The report form: choose what was found, how bad it is and where, add a note
+/// and submit. Closes with the stored report once it is sent.
 class ReportScreen extends StatelessWidget {
   const ReportScreen({
     super.key,
@@ -68,6 +68,7 @@ class _ReportForm extends StatefulWidget {
 }
 
 class _ReportFormState extends State<_ReportForm> {
+  // The list drops fields that are out of view, with any text only they hold.
   final _note = TextEditingController();
 
   @override
@@ -77,9 +78,7 @@ class _ReportFormState extends State<_ReportForm> {
   }
 
   Future<void> _submit() async {
-    final report = await context.read<ReportViewModel>().submit(
-      note: _note.text,
-    );
+    final report = await context.read<ReportViewModel>().submit();
     if (report != null && mounted) Navigator.of(context).pop(report);
   }
 
@@ -115,13 +114,43 @@ class _ReportFormState extends State<_ReportForm> {
     if (point != null) model.setLocation(point);
   }
 
+  /// Closes the form when the user goes back, asking first if they would lose
+  /// something. Not while the report is being sent, as that would hide whether
+  /// it was stored.
+  Future<void> _leave() async {
+    final model = context.read<ReportViewModel>();
+    if (model.busy) return;
+    final leaving = model.mayExist
+        ? await confirm(
+            context,
+            title: 'This report may exist already',
+            message:
+                'The server did not answer, so the report may have been sent. '
+                'If you leave, look at the trail page before you report it '
+                'again.',
+            no: 'Stay',
+            yes: 'Leave',
+          )
+        : model.isEmpty ||
+              await confirm(
+                context,
+                title: 'Discard this report?',
+                message: 'What you filled in will be lost.',
+                no: 'Keep editing',
+                yes: 'Discard',
+              );
+    if (leaving && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<ReportViewModel>();
     final text = Theme.of(context).textTheme;
-    // Leaving while the report is being sent would hide whether it was stored.
     return PopScope(
-      canPop: !model.busy,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
       child: Scaffold(
         appBar: AppBar(
           title: Column(
@@ -161,6 +190,14 @@ class _ReportFormState extends State<_ReportForm> {
                   ),
               ],
             ),
+            if (model.conditionType == ConditionType.clear) ...[
+              const SizedBox(height: 16),
+              Text(
+                'This says the whole trail is fine. Earlier reports will no '
+                'longer be shown as current.',
+                style: text.bodyMedium,
+              ),
+            ],
             if (model.needsSeverity) ...[
               const SizedBox(height: 24),
               Text('How bad is it?', style: text.titleSmall),
@@ -169,52 +206,94 @@ class _ReportFormState extends State<_ReportForm> {
                 chosen: model.severity,
                 onChosen: model.selectSeverity,
               ),
+              if (model.severity != null) ...[
+                const SizedBox(height: 8),
+                Text(model.severity!.meaning, style: text.bodyMedium),
+              ],
             ],
-            const SizedBox(height: 24),
-            Text('Where is it? (optional)', style: text.titleSmall),
-            const SizedBox(height: 8),
-            if (model.location == null) ...[
-              // Makes both buttons the same height.
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
+            if (model.needsLocation) ...[
+              const SizedBox(height: 24),
+              Text('Where is it?', style: text.titleSmall),
+              Text(
+                'A pin also warns people on other routes that use the same '
+                'path.',
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              if (model.location != null)
+                _LocationAnswer(
+                  icon: Icons.location_on,
+                  title: 'Location added',
+                  details: 'Shown as a pin on the nearest point of the trail',
+                  onChange: _pickOnMap,
+                  onRemove: model.clearLocation,
+                )
+              else if (model.wholeTrail)
+                _LocationAnswer(
+                  icon: Icons.route,
+                  title: 'Whole trail or not sure',
+                  details: 'Shown without a pin',
+                  onChange: model.clearLocation,
+                )
+              else ...[
+                // Makes both buttons the same height.
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      _LocationButton(
+                        icon: Icons.my_location,
+                        label: 'Use my location',
+                        onPressed: model.locating ? null : model.useMyLocation,
+                      ),
+                      _LocationButton(
+                        icon: Icons.map_outlined,
+                        label: 'Pick on the map',
+                        onPressed: model.locating ? null : _pickOnMap,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
                   children: [
                     _LocationButton(
-                      icon: Icons.my_location,
-                      label: 'Use my location',
-                      onPressed: model.locating ? null : model.useMyLocation,
-                    ),
-                    _LocationButton(
-                      icon: Icons.map_outlined,
-                      label: 'Pick on the map',
-                      onPressed: model.locating ? null : _pickOnMap,
+                      icon: Icons.route,
+                      label: 'Whole trail or not sure',
+                      onPressed: model.locating ? null : model.chooseWholeTrail,
                     ),
                   ],
                 ),
-              ),
-              if (model.locating) const LinearProgressIndicator(),
-              if (model.locationError != null)
-                Text(
-                  model.locationError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-            ] else
-              _LocationAdded(
-                onChange: _pickOnMap,
-                onRemove: model.clearLocation,
-              ),
+                if (model.locating) const LinearProgressIndicator(),
+                if (model.locationError != null)
+                  Text(
+                    model.locationError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _note,
+              onChanged: model.setNote,
               maxLength: 500,
               maxLines: 3,
               minLines: 1,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Note (optional)',
-                prefixIcon: Icon(Icons.edit_note),
-                hintText: 'For example, deep mud by the footbridge',
+              decoration: InputDecoration(
+                labelText: model.needsNote
+                    ? 'Note: say what you found'
+                    : 'Note (optional)',
+                prefixIcon: const Icon(Icons.edit_note),
+                hintText: switch (model.conditionType) {
+                  ConditionType.other => 'For example, a broken stile',
+                  ConditionType.clear =>
+                    'For example, the flooding has gone down',
+                  _ => 'For example, deep mud by the footbridge',
+                },
               ),
             ),
           ],
@@ -227,6 +306,15 @@ class _ReportFormState extends State<_ReportForm> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (model.missing.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Still needed: ${_listed(model.missing)}',
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium,
+                    ),
+                  ),
                 if (model.error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -251,7 +339,7 @@ class _ReportFormState extends State<_ReportForm> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Text(
-                          model.locating
+                          model.waitingForLocation
                               ? 'Finding your location...'
                               : 'Submit report',
                         ),
@@ -264,6 +352,12 @@ class _ReportFormState extends State<_ReportForm> {
     );
   }
 }
+
+/// @param items at least one item
+/// @return the items as text, e.g. "how bad it is, where it is and a note"
+String _listed(List<String> items) => items.length == 1
+    ? items.single
+    : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
 /// A large tile for one condition type.
 class _ConditionTile extends StatelessWidget {
@@ -321,26 +415,27 @@ class _ConditionTile extends StatelessWidget {
   }
 }
 
-/// The three severities side by side. The chosen one is filled with its own
-/// colour.
+/// The three severities side by side, with none chosen at first. The chosen one
+/// is filled with its own colour.
 class _SeverityButtons extends StatelessWidget {
   const _SeverityButtons({required this.chosen, required this.onChosen});
 
-  final Severity chosen;
+  final Severity? chosen;
   final ValueChanged<Severity> onChosen;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colours = ConditionColours.ofSeverity(chosen);
+    final chosen = this.chosen;
+    final colours = chosen == null ? null : ConditionColours.ofSeverity(chosen);
     return SegmentedButton<Severity>(
       expandedInsets: EdgeInsets.zero,
       showSelectedIcon: false,
       style: SegmentedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
         foregroundColor: theme.colorScheme.onSurface,
-        selectedBackgroundColor: colours.circle,
-        selectedForegroundColor: colours.onCircle,
+        selectedBackgroundColor: colours?.circle,
+        selectedForegroundColor: colours?.onCircle,
         textStyle: theme.textTheme.labelLarge?.copyWith(
           fontSize: 15,
           fontWeight: FontWeight.bold,
@@ -368,13 +463,14 @@ class _SeverityButtons extends StatelessWidget {
             ),
           ),
       ],
-      selected: {chosen},
+      emptySelectionAllowed: chosen == null,
+      selected: {?chosen},
       onSelectionChanged: (choice) => onChosen(choice.first),
     );
   }
 }
 
-/// One of the two ways to add a location, taking half of the row.
+/// One of the answers to where the problem is, sharing the width of its row.
 class _LocationButton extends StatelessWidget {
   const _LocationButton({
     required this.icon,
@@ -401,12 +497,22 @@ class _LocationButton extends StatelessWidget {
   }
 }
 
-/// Says that the report has a location, which can be changed or removed.
-class _LocationAdded extends StatelessWidget {
-  const _LocationAdded({required this.onChange, required this.onRemove});
+/// Shows where the user said the problem is, which can be changed and, with
+/// [onRemove], removed.
+class _LocationAnswer extends StatelessWidget {
+  const _LocationAnswer({
+    required this.icon,
+    required this.title,
+    required this.details,
+    required this.onChange,
+    this.onRemove,
+  });
 
+  final IconData icon;
+  final String title;
+  final String details;
   final VoidCallback onChange;
-  final VoidCallback onRemove;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -421,21 +527,18 @@ class _LocationAdded extends StatelessWidget {
             Row(
               spacing: 12,
               children: [
-                const IconCircle(Icons.location_on),
+                IconCircle(icon),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Location added',
+                        title,
                         style: text.bodyLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Text(
-                        'Shown as a pin on the nearest point of the trail',
-                        style: text.bodyMedium,
-                      ),
+                      Text(details, style: text.bodyMedium),
                     ],
                   ),
                 ),
@@ -449,12 +552,13 @@ class _LocationAdded extends StatelessWidget {
                     child: const Text('Change'),
                   ),
                 ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: onRemove,
-                    child: const Text('Remove'),
+                if (onRemove != null)
+                  Expanded(
+                    child: TextButton(
+                      onPressed: onRemove,
+                      child: const Text('Remove'),
+                    ),
                   ),
-                ),
               ],
             ),
           ],
