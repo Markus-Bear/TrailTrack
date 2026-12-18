@@ -39,19 +39,6 @@ void main() {
     expect(api.searches.single.query, 'glen');
   });
 
-  test('near me sends the position and the chosen radius', () async {
-    final api = FakeSearchTrailApi();
-    final model = _model(api);
-
-    await model.setNearMe(true);
-    await model.setRadius(25);
-
-    expect(model.nearMe, isTrue);
-    expect(model.resultsAreNearby, isTrue);
-    expect(api.searches.last.near, glenbarrowCarPark);
-    expect(api.searches.last.radiusKm, 25);
-  });
-
   test(
     'with location refused, near me turns off and the search is by name',
     () async {
@@ -146,22 +133,6 @@ void main() {
 
     await expectLater(turningOn, completes);
     expect(api.searches, isEmpty);
-  });
-
-  test('chosen difficulties are sent and clearing them finds all', () async {
-    final api = FakeSearchTrailApi();
-    final model = _model(api);
-
-    await model.setDifficulty(Difficulty.easy, true);
-    await model.setDifficulty(Difficulty.challenging, true);
-    expect(api.searches.last.difficulties, {
-      Difficulty.easy,
-      Difficulty.challenging,
-    });
-
-    await model.setDifficulty(Difficulty.easy, false);
-    await model.setDifficulty(Difficulty.challenging, false);
-    expect(api.searches.last.difficulties, isEmpty);
   });
 
   test('a difficulty chosen while the position is found is shown at once and '

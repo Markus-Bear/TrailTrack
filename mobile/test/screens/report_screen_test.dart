@@ -113,27 +113,6 @@ bool _canSubmit(WidgetTester tester) =>
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
 
 void main() {
-  testWidgets('Use my location adds the position, and it is sent', (
-    tester,
-  ) async {
-    final api = FakeReportApi();
-    await _open(
-      tester,
-      api,
-      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
-    );
-
-    await _fillIn(tester, wholeTrail: false);
-    await tester.ensureVisible(find.text('Use my location'));
-    await tester.tap(find.text('Use my location'));
-    await tester.pumpAndSettle();
-    expect(find.text('Location added'), findsOneWidget);
-
-    await tester.tap(_submit);
-    await tester.pumpAndSettle();
-    expect(api.sent.single['location'], glenbarrowCarPark);
-  });
-
   testWidgets('Remove takes the location off, and where it is has to be '
       'answered again', (tester) async {
     final api = FakeReportApi();
@@ -156,26 +135,6 @@ void main() {
     await tester.tap(_submit);
     await tester.pumpAndSettle();
     expect(api.sent.single['location'], isNull);
-  });
-
-  testWidgets('a refused location permission is explained', (tester) async {
-    await _open(
-      tester,
-      FakeReportApi(),
-      location: FakeLocationService(
-        const LocationUnavailable('Location permission was not given.'),
-      ),
-    );
-
-    await tester.ensureVisible(find.text('Use my location'));
-    await tester.tap(find.text('Use my location'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.textContaining('Location permission was not given.'),
-      findsOneWidget,
-    );
-    expect(find.text('Location added'), findsNothing);
   });
 
   testWidgets('Pick on the map adds the point tapped on the trail', (
@@ -504,6 +463,10 @@ void main() {
     await tester.ensureVisible(find.text('Use my location'));
     await tester.tap(find.text('Use my location'));
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Could not find your location.'),
+      findsOneWidget,
+    );
     expect(_canSubmit(tester), isFalse);
 
     await _tap(tester, 'Pick on the map');

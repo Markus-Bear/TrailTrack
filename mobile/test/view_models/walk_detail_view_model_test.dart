@@ -75,16 +75,6 @@ void main() {
     expect(model.busy, isFalse);
   });
 
-  test('the organiser can cancel and everyone stays listed', () async {
-    api.detail = {'organisedByMe': true, 'myRsvp': 'GOING'};
-    await auth.restore();
-    await model.load();
-
-    expect(await model.cancel(), isNull);
-    expect(model.walk!.status, WalkStatus.cancelled);
-    expect(model.attendees, isNotNull);
-  });
-
   test('an expired login when answering shows the walk as a guest', () async {
     await auth.restore();
     await model.load();

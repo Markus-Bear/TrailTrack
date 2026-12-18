@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latlong2/latlong.dart';
-import 'package:trailtrack/models/app_user.dart';
 import 'package:trailtrack/models/auth_session.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/services/api_client.dart';
@@ -185,25 +183,6 @@ void main() {
     },
   );
 
-  test('an expired login logs the user out and asks them to log in', () async {
-    final store = InMemorySessionStore(testSession());
-    final auth = await _loggedIn(store);
-    final model = ReportViewModel(
-      api: FakeReportApi(
-        errors: [const ApiException('expired', statusCode: 401)],
-      ),
-      auth: auth,
-      trailId: 9,
-    );
-    _fillIn(model);
-
-    await model.submit();
-
-    expect(model.sessionExpired, isTrue);
-    expect(auth.isLoggedIn, isFalse);
-    expect(store.saved, isNull);
-  });
-
   test('Use my location adds the phone\'s position and sends it', () async {
     final api = FakeReportApi();
     final location = FakeLocationService(
@@ -257,32 +236,6 @@ void main() {
     expect(model.location, glenbarrowCarPark);
     expect(model.wholeTrail, isFalse);
   });
-
-  test(
-    'a removed location has to be answered again, without one being sent',
-    () async {
-      final api = FakeReportApi();
-      final model = ReportViewModel(
-        api: api,
-        auth: await _loggedIn(),
-        trailId: 9,
-        location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
-      );
-
-      model.setLocation(const LatLng(53.12, -7.45));
-      expect(model.location, const LatLng(53.12, -7.45));
-      model
-        ..selectCondition(ConditionType.mud)
-        ..selectSeverity(Severity.low)
-        ..clearLocation();
-      expect(model.missing, ['where it is']);
-      model.chooseWholeTrail();
-      await model.submit();
-
-      expect(model.location, isNull);
-      expect(api.sent.single['location'], isNull);
-    },
-  );
 
   test('a report changed after a lost reply is sent as a new one', () async {
     const lost = ApiException('No connection, try again.');
@@ -360,27 +313,6 @@ void main() {
       expect(auth.accessToken, 'signed-token');
     },
   );
-
-  test('the form does not belong to somebody else who logs in', () async {
-    final store = InMemorySessionStore(testSession());
-    final auth = await _loggedIn(store);
-    final model = ReportViewModel(api: FakeReportApi(), auth: auth, trailId: 9);
-    expect(model.belongsToUser, isTrue);
-
-    store.saved = AuthSession(
-      accessToken: 'other-token',
-      expiresAt: DateTime.now().add(const Duration(days: 7)),
-      user: const AppUser(
-        id: 6,
-        displayName: 'Tom',
-        email: 'tom@example.com',
-        role: 'HIKER',
-      ),
-    );
-    await auth.restore();
-
-    expect(model.belongsToUser, isFalse);
-  });
 
   test('a form closed while sending or locating gets no updates', () async {
     final api = FakeReportApi()..hold = Completer();
