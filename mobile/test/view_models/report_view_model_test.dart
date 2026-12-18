@@ -23,18 +23,80 @@ Future<AuthViewModel> _loggedIn([InMemorySessionStore? store]) async {
   return auth;
 }
 
+/// Fills in everything a report of a problem needs.
+void _fillIn(ReportViewModel model, {ConditionType type = ConditionType.mud}) =>
+    model
+      ..selectCondition(type)
+      ..selectSeverity(Severity.moderate)
+      ..chooseWholeTrail();
+
 void main() {
-  test('nothing can be sent until a condition is chosen', () async {
+  test('nothing is chosen for the user, and a report waits for each '
+      'answer', () async {
+    final api = FakeReportApi();
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+    );
+
+    expect(model.missing, ['what you found', 'where it is']);
+    model.selectCondition(ConditionType.mud);
+    expect(model.severity, isNull);
+    expect(model.missing, ['how bad it is', 'where it is']);
+    model.selectSeverity(Severity.low);
+    expect(model.wholeTrail, isFalse);
+    expect(model.missing, ['where it is']);
+    expect(model.canSubmit, isFalse);
+    expect(await model.submit(), isNull);
+    expect(api.sent, isEmpty);
+
+    model.chooseWholeTrail();
+    expect(model.missing, isEmpty);
+    expect(model.canSubmit, isTrue);
+  });
+
+  test('only Other needs a note', () async {
     final model = ReportViewModel(
       api: FakeReportApi(),
       auth: await _loggedIn(),
       trailId: 9,
     );
+    _fillIn(model, type: ConditionType.other);
 
+    expect(model.missing, ['a note']);
+    model.setNote('  ');
     expect(model.canSubmit, isFalse);
-    model.selectCondition(ConditionType.mud);
+    model.setNote('Broken stile');
     expect(model.canSubmit, isTrue);
-    expect(model.severity, Severity.moderate);
+
+    model
+      ..setNote('')
+      ..selectCondition(ConditionType.livestock);
+    expect(model.canSubmit, isTrue);
+  });
+
+  test('the location is left out for Clear and comes back with a '
+      'problem', () async {
+    final api = FakeReportApi(
+      errors: [const ApiException('No connection, try again.')],
+    );
+    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
+      ..selectCondition(ConditionType.mud)
+      ..selectSeverity(Severity.high)
+      ..setLocation(glenbarrowCarPark)
+      ..selectCondition(ConditionType.clear);
+
+    expect(model.needsLocation, isFalse);
+    expect(model.missing, isEmpty);
+    await model.submit();
+    expect(api.sent.last['location'], isNull);
+    expect(api.sent.last['severity'], isNull);
+
+    model.selectCondition(ConditionType.mud);
+    await model.submit();
+    expect(api.sent.last['location'], glenbarrowCarPark);
+    expect(api.sent.last['severity'], Severity.high);
   });
 
   test(
@@ -48,15 +110,18 @@ void main() {
       );
       model
         ..selectCondition(ConditionType.fallenTree)
-        ..selectSeverity(Severity.high);
+        ..selectSeverity(Severity.high)
+        ..chooseWholeTrail()
+        ..setNote('Across the path');
 
-      final report = await model.submit(note: 'Across the path');
+      final report = await model.submit();
 
       expect(report, isNotNull);
       expect(api.sent.single['trailId'], 9);
       expect(api.sent.single['token'], 'signed-token');
       expect(api.sent.single['conditionType'], ConditionType.fallenTree);
       expect(api.sent.single['severity'], Severity.high);
+      expect(api.sent.single['note'], 'Across the path');
     },
   );
 
@@ -78,22 +143,6 @@ void main() {
     },
   );
 
-  test('the location is left out for Clear and comes back with a '
-      'problem', () async {
-    final api = FakeReportApi();
-    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
-      ..setLocation(glenbarrowCarPark)
-      ..selectCondition(ConditionType.clear);
-
-    expect(model.needsLocation, isFalse);
-    await model.submit();
-    expect(api.sent.last['location'], isNull);
-
-    model.selectCondition(ConditionType.mud);
-    await model.submit();
-    expect(api.sent.last['location'], glenbarrowCarPark);
-  });
-
   test(
     'a retry after a dropped connection reuses the same clientRef',
     () async {
@@ -104,7 +153,8 @@ void main() {
         api: api,
         auth: await _loggedIn(),
         trailId: 9,
-      )..selectCondition(ConditionType.mud);
+      );
+      _fillIn(model);
 
       expect(await model.submit(), isNull);
       expect(model.error, 'No connection, try again.');
@@ -124,7 +174,8 @@ void main() {
       ),
       auth: auth,
       trailId: 9,
-    )..selectCondition(ConditionType.mud);
+    );
+    _fillIn(model);
 
     await model.submit();
 
@@ -146,7 +197,9 @@ void main() {
     );
 
     await model.useMyLocation();
-    model.selectCondition(ConditionType.fallenTree);
+    model
+      ..selectCondition(ConditionType.fallenTree)
+      ..selectSeverity(Severity.high);
     await model.submit();
 
     // An old position would put the pin in the wrong place.
@@ -155,7 +208,8 @@ void main() {
     expect(api.sent.single['location'], glenbarrowCarPark);
   });
 
-  test('when the position is unavailable the reason is shown', () async {
+  test('when the position is unavailable the reason is shown and the other '
+      'answers work', () async {
     final model = ReportViewModel(
       api: FakeReportApi(),
       auth: await _loggedIn(),
@@ -171,13 +225,21 @@ void main() {
     expect(
       model.locationError,
       'Location permission was not given. '
-      'You can pick the place on the map instead.',
+      'Pick the place on the map or choose "Whole trail or not sure".',
     );
     expect(model.locating, isFalse);
+    expect(model.wholeTrail, isFalse);
+
+    model.chooseWholeTrail();
+    expect(model.wholeTrail, isTrue);
+    expect(model.locationError, isNull);
+    model.setLocation(glenbarrowCarPark);
+    expect(model.location, glenbarrowCarPark);
+    expect(model.wholeTrail, isFalse);
   });
 
   test(
-    'a picked location can be removed, and the report is sent without one',
+    'a removed location has to be answered again, without one being sent',
     () async {
       final api = FakeReportApi();
       final model = ReportViewModel(
@@ -189,8 +251,12 @@ void main() {
 
       model.setLocation(const LatLng(53.12, -7.45));
       expect(model.location, const LatLng(53.12, -7.45));
-      model.clearLocation();
-      model.selectCondition(ConditionType.mud);
+      model
+        ..selectCondition(ConditionType.mud)
+        ..selectSeverity(Severity.low)
+        ..clearLocation();
+      expect(model.missing, ['where it is']);
+      model.chooseWholeTrail();
       await model.submit();
 
       expect(model.location, isNull);
@@ -201,17 +267,23 @@ void main() {
   test('a report changed after a lost reply is sent as a new one', () async {
     const lost = ApiException('No connection, try again.');
     final api = FakeReportApi(errors: [lost, lost, lost, lost, lost]);
-    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
-      ..selectCondition(ConditionType.mud);
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+    );
+    _fillIn(model);
 
-    await model.submit(note: 'By the bridge');
+    model.setNote('By the bridge');
+    await model.submit();
     model.selectSeverity(Severity.high);
-    await model.submit(note: 'By the bridge');
-    await model.submit(note: 'By the second bridge');
+    await model.submit();
+    model.setNote('By the second bridge');
+    await model.submit();
     model.setLocation(glenbarrowCarPark);
-    await model.submit(note: 'By the second bridge');
+    await model.submit();
     model.selectCondition(ConditionType.flooding);
-    await model.submit(note: 'By the second bridge');
+    await model.submit();
 
     expect({for (final report in api.sent) report['clientRef']}, hasLength(5));
   });
@@ -220,14 +292,21 @@ void main() {
       'clientRef', () async {
     const lost = ApiException('No connection, try again.');
     final api = FakeReportApi(errors: [lost, lost]);
-    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
-      ..selectCondition(ConditionType.mud);
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+    );
+    _fillIn(model);
 
-    await model.submit(note: 'By the bridge');
+    model.setNote('By the bridge');
+    await model.submit();
     model.selectCondition(ConditionType.flooding);
-    await model.submit(note: 'By the bridge');
-    model.selectCondition(ConditionType.mud);
-    await model.submit(note: ' By the bridge ');
+    await model.submit();
+    model
+      ..selectCondition(ConditionType.mud)
+      ..setNote(' By the bridge ');
+    await model.submit();
 
     final refs = [for (final report in api.sent) report['clientRef']];
     expect(refs[1], isNot(refs[0]));
@@ -249,8 +328,8 @@ void main() {
       final api = FakeReportApi(
         errors: [const ApiException('expired', statusCode: 401)],
       )..hold = Completer();
-      final model = ReportViewModel(api: api, auth: auth, trailId: 9)
-        ..selectCondition(ConditionType.mud);
+      final model = ReportViewModel(api: api, auth: auth, trailId: 9);
+      _fillIn(model);
 
       final sending = model.submit();
       await auth.login(email: 'hiker@example.com', password: 'correct horse');
@@ -292,7 +371,8 @@ void main() {
       auth: await _loggedIn(),
       trailId: 9,
       location: location,
-    )..selectCondition(ConditionType.mud);
+    );
+    _fillIn(model);
 
     final sending = model.submit();
     final locating = model.useMyLocation();
@@ -313,12 +393,19 @@ void main() {
       auth: await _loggedIn(),
       trailId: 9,
       location: location,
-    )..selectCondition(ConditionType.mud);
+    );
+    model
+      ..selectCondition(ConditionType.mud)
+      ..selectSeverity(Severity.low);
 
     final locating = model.useMyLocation();
     expect(model.canSubmit, isFalse);
     expect(await model.submit(), isNull);
     expect(api.sent, isEmpty);
+    // A clear report does not wait for a position it would not use.
+    model.selectCondition(ConditionType.clear);
+    expect(model.canSubmit, isTrue);
+    model.selectCondition(ConditionType.mud);
 
     location.hold!.complete();
     await locating;

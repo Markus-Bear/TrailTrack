@@ -263,8 +263,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('What did you find?'), findsOneWidget);
 
-      await tester.tap(find.text('Flooding'));
-      await tester.pump();
+      for (final answer in ['Flooding', 'High', 'Whole trail or not sure']) {
+        await tester.ensureVisible(find.text(answer));
+        await tester.tap(find.text(answer));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.widgetWithText(FilledButton, 'Submit report'));
       await tester.pumpAndSettle();
 

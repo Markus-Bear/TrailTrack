@@ -15,9 +15,8 @@ typedef _Contents = ({
   LatLng? location,
 });
 
-/// The report form's state: the chosen condition and severity, the optional
-/// location and sending the report. The form belongs to the user who opened
-/// it.
+/// The report form's state: the chosen condition and severity, where it is,
+/// the note and sending the report. The form belongs to the user who opened it.
 class ReportViewModel extends ChangeNotifier {
   ReportViewModel({
     required this._api,
@@ -34,11 +33,13 @@ class ReportViewModel extends ChangeNotifier {
   final int? _userId;
 
   LatLng? _location;
+  bool _wholeTrail = false;
   bool _locating = false;
   String? _locationError;
 
   ConditionType? _conditionType;
-  Severity _severity = Severity.moderate;
+  Severity? _severity;
+  String _note = '';
   bool _busy = false;
   String? _error;
   bool _sessionExpired = false;
@@ -51,7 +52,9 @@ class ReportViewModel extends ChangeNotifier {
   final Map<_Contents, String> _clientRefs = {};
 
   ConditionType? get conditionType => _conditionType;
-  Severity get severity => _severity;
+
+  /// How bad it is, or null until the user has chosen.
+  Severity? get severity => _severity;
   bool get busy => _busy;
 
   /// Why the last attempt failed, or null.
@@ -65,6 +68,10 @@ class ReportViewModel extends ChangeNotifier {
 
   /// Where the problem is, or null if the user has not added a location.
   LatLng? get location => _location;
+
+  /// Whether the user said the problem is on the whole trail or that they are
+  /// not sure where it is.
+  bool get wholeTrail => _wholeTrail;
 
   /// Whether the phone's position is being found.
   bool get locating => _locating;
@@ -84,8 +91,11 @@ class ReportViewModel extends ChangeNotifier {
     switch (result) {
       case LocationFound(:final position):
         _location = position;
+        _wholeTrail = false;
       case LocationUnavailable(:final reason):
-        _locationError = '$reason You can pick the place on the map instead.';
+        _locationError =
+            '$reason Pick the place on the map or choose "Whole trail or not '
+            'sure".';
     }
     _locating = false;
     _notify();
@@ -94,14 +104,26 @@ class ReportViewModel extends ChangeNotifier {
   /// Sets the report's location to a point picked on the map.
   void setLocation(LatLng point) {
     _location = point;
+    _wholeTrail = false;
     _locationError = null;
     _error = null;
     _notify();
   }
 
-  /// Removes the location, so the report is sent without one.
+  /// Answers that the problem has no one place, so the report is sent without
+  /// a location.
+  void chooseWholeTrail() {
+    _location = null;
+    _wholeTrail = true;
+    _locationError = null;
+    _error = null;
+    _notify();
+  }
+
+  /// Takes back where the problem is, so the user has to choose again.
   void clearLocation() {
     _location = null;
+    _wholeTrail = false;
     _locationError = null;
     _error = null;
     _notify();
@@ -114,9 +136,24 @@ class ReportViewModel extends ChangeNotifier {
   /// Clear reports are about the whole trail.
   bool get needsLocation => _conditionType != ConditionType.clear;
 
-  /// Whether Submit is enabled: a condition is chosen and nothing is sending.
-  /// Not while the position is being found, as the report would go without it.
-  bool get canSubmit => _conditionType != null && !_busy && !_locating;
+  /// "Other" says nothing by itself.
+  bool get needsNote => _conditionType == ConditionType.other;
+
+  /// Whether the report has to wait for the phone's position.
+  bool get waitingForLocation => _locating && needsLocation;
+
+  /// What must still be filled in, e.g. "how bad it is", in the form's order.
+  List<String> get missing => [
+    if (_conditionType == null) 'what you found',
+    if (needsSeverity && _severity == null) 'how bad it is',
+    if (needsLocation && !_locating && _location == null && !_wholeTrail)
+      'where it is',
+    if (needsNote && _note.trim().isEmpty) 'a note',
+  ];
+
+  /// Whether Submit is enabled: nothing is missing and nothing is sending or
+  /// waited for.
+  bool get canSubmit => missing.isEmpty && !_busy && !waitingForLocation;
 
   /// Chooses the condition being reported.
   void selectCondition(ConditionType type) {
@@ -131,6 +168,12 @@ class ReportViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Sets the note, which may be empty unless [needsNote].
+  void setNote(String note) {
+    _note = note;
+    _notify();
+  }
+
   /// Removes the request to log in, once the user has. The report is kept as
   /// it was filled in.
   void loggedInAgain() {
@@ -141,16 +184,15 @@ class ReportViewModel extends ChangeNotifier {
 
   /// Sends the report.
   ///
-  /// @param note optional extra detail
   /// @return the stored report, or null if it could not be sent or
   ///         [canSubmit] is false
-  Future<ConditionReport?> submit({String? note}) async {
+  Future<ConditionReport?> submit() async {
     final type = _conditionType;
     if (type == null || !canSubmit) return null;
     final _Contents contents = (
       type: type,
       severity: needsSeverity ? _severity : null,
-      note: (note ?? '').trim(),
+      note: _note.trim(),
       location: needsLocation ? _location : null,
     );
     final clientRef = _clientRefs.putIfAbsent(contents, newClientRef);

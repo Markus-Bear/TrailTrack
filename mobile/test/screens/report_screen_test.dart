@@ -88,6 +88,28 @@ Future<void> _logInAgain(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls to some text and taps it.
+Future<void> _tap(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+/// Fills in a problem and how bad it is, and where it is unless told not to.
+Future<void> _fillIn(
+  WidgetTester tester, {
+  String type = 'Mud',
+  bool wholeTrail = true,
+}) async {
+  await _tap(tester, type);
+  await _tap(tester, 'Moderate');
+  if (wholeTrail) await _tap(tester, 'Whole trail or not sure');
+}
+
+bool _canSubmit(WidgetTester tester) =>
+    tester.widget<FilledButton>(_submit).onPressed != null;
+
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
 
 void main() {
@@ -101,8 +123,7 @@ void main() {
       location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
     );
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester, wholeTrail: false);
     await tester.ensureVisible(find.text('Use my location'));
     await tester.tap(find.text('Use my location'));
     await tester.pumpAndSettle();
@@ -113,7 +134,8 @@ void main() {
     expect(api.sent.single['location'], glenbarrowCarPark);
   });
 
-  testWidgets('Remove takes the location off again', (tester) async {
+  testWidgets('Remove takes the location off, and where it is has to be '
+      'answered again', (tester) async {
     final api = FakeReportApi();
     await _open(
       tester,
@@ -121,16 +143,16 @@ void main() {
       location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
     );
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester, wholeTrail: false);
     await tester.ensureVisible(find.text('Use my location'));
     await tester.tap(find.text('Use my location'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(find.text('Location added'), findsNothing);
-    expect(find.text('Use my location'), findsOneWidget);
+    expect(_canSubmit(tester), isFalse);
 
+    await _tap(tester, 'Whole trail or not sure');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
     expect(api.sent.single['location'], isNull);
@@ -162,8 +184,7 @@ void main() {
     final api = FakeReportApi();
     await _open(tester, api, trailApi: FakeDetailTrailApi());
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester, wholeTrail: false);
     await tester.ensureVisible(find.text('Pick on the map'));
     await tester.tap(find.text('Pick on the map'));
     await tester.pumpAndSettle();
@@ -203,58 +224,49 @@ void main() {
     },
   );
 
-  testWidgets('choosing Clear hides the severity choice', (tester) async {
-    await _open(tester, FakeReportApi());
-
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
-    expect(find.text('How bad is it?'), findsOneWidget);
-
-    await tester.tap(find.text('Clear'));
-    await tester.pump();
-    expect(find.text('How bad is it?'), findsNothing);
-  });
-
-  testWidgets('Clear says what it does and does not ask where', (tester) async {
+  testWidgets('Clear says what it does and asks neither how bad nor '
+      'where', (tester) async {
     final api = FakeReportApi();
     await _open(
       tester,
       api,
       location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
     );
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('Use my location'));
-    await tester.tap(find.text('Use my location'));
-    await tester.pumpAndSettle();
+    await _fillIn(tester, wholeTrail: false);
+    await _tap(tester, 'Use my location');
 
-    await tester.ensureVisible(find.text('Clear'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear'));
-    await tester.pumpAndSettle();
+    await _tap(tester, 'Clear');
     expect(find.textContaining('the whole trail is fine'), findsOneWidget);
+    expect(find.text('How bad is it?'), findsNothing);
+    expect(find.text('Where is it?'), findsNothing);
     expect(find.text('Location added'), findsNothing);
     expect(
       find.text('For example, the flooding has gone down'),
       findsOneWidget,
     );
+    expect(_canSubmit(tester), isTrue);
 
+    await _tap(tester, 'Mud');
+    expect(find.textContaining('the whole trail is fine'), findsNothing);
+    expect(find.text('Location added'), findsOneWidget);
+
+    await _tap(tester, 'Clear');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
     expect(api.sent.single['location'], isNull);
   });
 
-  testWidgets('a quick report is just a tile, then Submit', (tester) async {
+  testWidgets('a quick report is three taps, then Submit', (tester) async {
     final api = FakeReportApi();
     final results = await _open(tester, api);
 
-    await tester.tap(find.text('Fallen tree'));
-    await tester.pump();
+    await _fillIn(tester, type: 'Fallen tree');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
 
     expect(api.sent.single['conditionType'], ConditionType.fallenTree);
     expect(api.sent.single['severity'], Severity.moderate);
+    expect(api.sent.single['location'], isNull);
     expect(results.single?.id, 50);
     expect(find.text('Home'), findsOneWidget);
   });
@@ -267,8 +279,7 @@ void main() {
     );
     await _open(tester, api);
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester);
     await tester.tap(_submit);
     await tester.pumpAndSettle();
 
@@ -292,8 +303,7 @@ void main() {
     );
     final results = await _open(tester, api);
 
-    await tester.tap(find.text('Flooding'));
-    await tester.pump();
+    await _fillIn(tester, type: 'Flooding');
     await tester.enterText(find.byType(TextField), 'Stepping stones covered');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
@@ -334,8 +344,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester);
     await tester.tap(_submit);
     await tester.pumpAndSettle();
     await _logInAgain(tester);
@@ -352,14 +361,13 @@ void main() {
     final api = FakeReportApi()..hold = Completer();
     final results = await _open(tester, api);
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester);
     await tester.tap(_submit);
     await tester.pump();
     await tester.tap(find.byType(BackButton));
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('What did you find?'), findsOneWidget);
+    expect(find.text('Report condition'), findsOneWidget);
 
     api.hold!.complete();
     await tester.pumpAndSettle();
@@ -386,8 +394,7 @@ void main() {
       ..hold = Completer();
     await _open(tester, api, location: location);
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester, wholeTrail: false);
     await tester.ensureVisible(find.text('Use my location'));
     await tester.tap(find.text('Use my location'));
     await tester.pump();
@@ -404,26 +411,35 @@ void main() {
     expect(api.sent.single['location'], glenbarrowCarPark);
   });
 
-  testWidgets('a report can still be sent when the position is not found', (
+  testWidgets('without a position the other two answers still work', (
     tester,
   ) async {
     final api = FakeReportApi();
     await _open(
       tester,
       api,
+      trailApi: FakeDetailTrailApi(),
       location: FakeLocationService(
         const LocationUnavailable('Could not find your location.'),
       ),
     );
 
-    await tester.tap(find.text('Mud'));
-    await tester.pump();
+    await _fillIn(tester, wholeTrail: false);
     await tester.ensureVisible(find.text('Use my location'));
     await tester.tap(find.text('Use my location'));
     await tester.pumpAndSettle();
+    expect(_canSubmit(tester), isFalse);
+
+    await _tap(tester, 'Pick on the map');
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    await _tap(tester, 'Use this spot');
+    expect(_canSubmit(tester), isTrue);
+
+    await _tap(tester, 'Remove');
+    await _tap(tester, 'Whole trail or not sure');
     await tester.tap(_submit);
     await tester.pumpAndSettle();
-
     expect(api.sent.single['location'], isNull);
   });
 
