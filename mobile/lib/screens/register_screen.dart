@@ -62,7 +62,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             decoration: const InputDecoration(
               labelText: 'Display name',
               helperText:
-                  'Anyone can see it on walks you organise, also without an '
+                  'Anyone can see it on walks you organise, even without an '
                   'account. A nickname is fine.',
               helperMaxLines: 3,
             ),
@@ -77,6 +77,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           EmailField(
             controller: _email,
+            helperText: 'Only used to log in. Other users never see it.',
             serverError: auth.fieldErrors['email'],
           ),
           PasswordField(

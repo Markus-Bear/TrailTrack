@@ -50,14 +50,16 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
 
-/// Chooses the trail, the 15th of next month at 10:00 and a title.
+/// Chooses the trail, the 15th of next month at 10:00, a title and a meeting
+/// point.
 Future<void> _fillIn(WidgetTester tester) async {
   await _tap(tester, _field('Trail'));
   expect(find.text('Choose a trail'), findsWidgets);
   await _tap(tester, find.text('Glenbarrow - Waterfall Loop'));
   await tester.enterText(_field('Title'), 'Sunday loop');
+  await tester.enterText(_field('Meeting point'), 'Glenbarrow car park');
   await _tap(tester, _field('Date'));
-  // Typing a date would take the month before the day.
+  // The picker is calendar only.
   expect(find.byTooltip('Switch to input'), findsNothing);
   await _tap(tester, find.byTooltip('Next month'));
   await _tap(tester, find.text('15'));
@@ -86,8 +88,8 @@ void main() {
     await _logIn(tester);
 
     await _fillIn(tester);
-    await tester.enterText(_field('Meeting point (optional)'), 'The car park');
-    await tester.enterText(_field('Most people who can go (optional)'), '12');
+    await tester.enterText(_field('Meeting point'), 'The car park');
+    await tester.enterText(_field('Maximum number of people (optional)'), '12');
     await _submit(tester);
 
     final sent = api.created.single;
@@ -106,7 +108,7 @@ void main() {
   ) async {
     final api = FakeWalkApi();
     await _open(tester, api, session: testSession());
-    await tester.enterText(_field('Most people who can go (optional)'), '1');
+    await tester.enterText(_field('Maximum number of people (optional)'), '1');
     await _submit(tester);
 
     for (final message in [
@@ -114,6 +116,7 @@ void main() {
       'Title is required',
       'Choose a date',
       'Choose a time',
+      'Meeting point is required',
       'A walk needs room for at least 2 people',
     ]) {
       expect(find.text(message), findsOneWidget);
