@@ -42,7 +42,7 @@ class TrailControllerTest {
                 new TrailFeatureCollection.Feature("Feature", 7L,
                         "{\"type\":\"MultiLineString\",\"coordinates\":[[[-7.5,53.1],[-7.6,53.2]]]}",
                         new TrailFeatureCollection.Properties("Waterfall Loop", "Easy", 2.0, "blue",
-                                "site-0", "Glenbarrow", List.of(-7.45, 53.12), null, 0)))));
+                                "site-0", "Glenbarrow", List.of(-7.45, 53.12), null, 0, false, 0)))));
 
         var response = mvc.get().uri("/api/trails").exchange();
 
@@ -69,7 +69,7 @@ class TrailControllerTest {
         when(trailDetailService.getTrailDetail(9L)).thenReturn(new TrailDetailResponse(9L,
                 "Glenbarrow - Waterfall Loop", "Moderate", null, "Looped Walk", 3.0, "1 hour", "By the river",
                 null, "blue", List.of(mud), List.of(mud),
-                List.of(new SharedPath(10L, "Glenbarrow - Eco Walk", 2.5))));
+                List.of(new SharedPath(10L, "Glenbarrow - Eco Walk", 2.5)), false, 0));
 
         var response = mvc.get().uri("/api/trails/9").exchange();
 

@@ -70,6 +70,7 @@ class LocatedReportIntegrationTest {
     private long sharing;
     private long crossing;
     private long userId;
+    private long otherUserId;
 
     // A route through the given points, in metres east and north of LAT, LON.
     private long route(int sourceId, String name, double... eastNorth) {
@@ -95,14 +96,23 @@ class LocatedReportIntegrationTest {
     }
 
     private ReportResponse report(long trailId, ConditionType type, Severity severity, ReportLocation location) {
-        return reportService.submit(trailId, userId,
+        return report(userId, trailId, type, severity, location);
+    }
+
+    private ReportResponse report(long reporterId, long trailId, ConditionType type, Severity severity,
+                                  ReportLocation location) {
+        return reportService.submit(trailId, reporterId,
                 new SubmitReportRequest(type, severity, null, UUID.randomUUID(), location)).report();
     }
 
-    private ReportResponse worstOnMap(long trailId) {
+    private TrailFeatureCollection.Properties onMap(long trailId) {
         return trailService.getTrailSummaries().features().stream()
                 .filter(feature -> feature.id() == trailId)
-                .findFirst().orElseThrow().properties().worstCondition();
+                .findFirst().orElseThrow().properties();
+    }
+
+    private ReportResponse worstOnMap(long trailId) {
+        return onMap(trailId).worstCondition();
     }
 
     private ReportResponse worstInSearch(String name) {
@@ -126,6 +136,14 @@ class LocatedReportIntegrationTest {
         user.setRole(UserRole.HIKER);
         user.setCreatedAt(Instant.now());
         userId = userRepository.save(user).getId();
+
+        User other = new User();
+        other.setEmail("located-other@example.com");
+        other.setPasswordHash("not-a-real-hash");
+        other.setDisplayName("Other Tester");
+        other.setRole(UserRole.HIKER);
+        other.setCreatedAt(Instant.now());
+        otherUserId = userRepository.save(other).getId();
     }
 
     @Test
@@ -278,18 +296,33 @@ class LocatedReportIntegrationTest {
     }
 
     @Test
-    @DisplayName("a closure on a shared stretch closes both routes on the map until a CLEAR on its route")
-    void closureOnSharedStretchClosesBothRoutesOnTheMap() {
+    @DisplayName("a closure on a shared stretch closes both routes once a second user reports it, until a CLEAR")
+    void closureOnSharedStretchNeedsTwoUsers() {
         report(main, ConditionType.FALLEN_TREE, at(100, 0));
         ReportResponse closure = report(main, ConditionType.CLOSURE, Severity.LOW, at(500, 1));
+        report(main, ConditionType.CLOSURE, Severity.HIGH, at(520, 1));
 
-        assertThat(worstOnMap(main).id()).isEqualTo(closure.id());
-        assertThat(worstOnMap(sharing).id()).isEqualTo(closure.id());
+        assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLOSURE);
+        assertThat(worstOnMap(sharing).conditionType()).isEqualTo(ConditionType.CLOSURE);
         assertThat(worstOnMap(crossing)).isNull();
+        // The same user twice is still one.
+        assertThat(onMap(main).closed()).isFalse();
+        assertThat(onMap(sharing).closed()).isFalse();
 
+        report(otherUserId, sharing, ConditionType.CLOSURE, Severity.HIGH, at(500, 3));
+
+        assertThat(onMap(main).closed()).isTrue();
+        assertThat(onMap(sharing).closed()).isTrue();
+        assertThat(onMap(sharing).closureReporters()).isEqualTo(2);
+        assertThat(trailDetailService.getTrailDetail(sharing).closed()).isTrue();
+        assertThat(onMap(crossing).closed()).isFalse();
+
+        // Ends the first user's closures on both routes, but not the other user's.
         report(main, ConditionType.CLEAR, null);
 
-        assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLEAR);
-        assertThat(worstOnMap(sharing)).isNull();
+        assertThat(onMap(main).closed()).isFalse();
+        assertThat(onMap(sharing).closed()).isFalse();
+        assertThat(onMap(sharing).closureReporters()).isEqualTo(1);
+        assertThat(worstOnMap(sharing).id()).isNotEqualTo(closure.id());
     }
 }

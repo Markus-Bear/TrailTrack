@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/trail_site.dart';
 import 'package:trailtrack/widgets/map_overlays.dart';
@@ -39,9 +40,8 @@ void main() {
     expect(find.byType(ChoiceChip), findsNWidgets(2));
   });
 
-  testWidgets('card for a route shows its short name and summary', (
-    tester,
-  ) async {
+  testWidgets('card for a route shows its short name, summary and worst '
+      'condition', (tester) async {
     await _pump(
       tester,
       SelectionCard(
@@ -53,6 +53,39 @@ void main() {
 
     expect(find.text('Moderate | 2.8 km'), findsOneWidget);
     expect(find.text('Mass Rock Walk'), findsNWidgets(2));
+    expect(find.text('No current conditions'), findsOneWidget);
+
+    // One walker's closure is shown as a condition, not as a closed route.
+    final reported = TrailSite.group([
+      Trail(
+        id: 3,
+        name: 'Oughaval Woods - Mass Rock Walk',
+        difficulty: Difficulty.moderate,
+        lengthKm: 2.8,
+        lines: const [
+          [LatLng(53.0, -7.1), LatLng(53.01, -7.11)],
+        ],
+        siteName: 'Oughaval Woods',
+        worstCondition: ConditionReport(
+          id: 1,
+          conditionType: ConditionType.closure,
+          severity: Severity.high,
+          note: null,
+          reportedAt: DateTime(2026, 12, 18),
+        ),
+      ),
+    ]).single;
+    await _pump(
+      tester,
+      SelectionCard(
+        site: reported,
+        selected: reported.routes.single,
+        onSelectRoute: (_) {},
+      ),
+    );
+
+    expect(find.text('Closure, high'), findsOneWidget);
+    expect(find.text('Reported closed'), findsNothing);
   });
 
   testWidgets('tapping a route chip selects that route', (tester) async {
@@ -112,12 +145,12 @@ void main() {
 
     expect(find.text('Colour of the trail signs'), findsOneWidget);
     expect(find.text('National Waymarked Way'), findsOneWidget);
-    expect(find.text('Reported closed'), findsNothing);
+    expect(find.text('Reported closed by 2+ walkers'), findsNothing);
     expect(find.text('Problem reported, by how bad'), findsNothing);
 
     await _pump(tester, const RouteLegend(problems: true, closures: true));
 
-    expect(find.text('Reported closed'), findsOneWidget);
+    expect(find.text('Reported closed by 2+ walkers'), findsOneWidget);
     expect(find.text('Problem reported, by how bad'), findsOneWidget);
   });
 

@@ -199,7 +199,12 @@ class _DetailBody extends StatelessWidget {
         ],
         if (detail.currentConditions.firstOrNull case final closure?
             when closure.conditionType == ConditionType.closure) ...[
-          _ClosedBanner(closure, trailId: detail.id, now: now),
+          _ClosedBanner(
+            closure,
+            trailId: detail.id,
+            reporters: detail.closed ? detail.closureReporters : 1,
+            now: now,
+          ),
           const SizedBox(height: 16),
         ],
         IntrinsicHeight(
@@ -309,15 +314,27 @@ class _DetailBody extends StatelessWidget {
   }
 }
 
-/// Says at the top of the page that the route has been reported closed. A
-/// walker's report is not an official closure, so it says who reported it.
+/// Says at the top of the page that a closure has been reported, and whether
+/// enough different walkers have reported it for the route to count as
+/// closed. A walker's report is not an official closure, so it says who
+/// reported it.
 class _ClosedBanner extends StatelessWidget {
-  const _ClosedBanner(this.closure, {required this.trailId, required this.now});
+  const _ClosedBanner(
+    this.closure, {
+    required this.trailId,
+    required this.reporters,
+    required this.now,
+  });
 
+  /// The newest of the worst closures.
   final ConditionReport closure;
 
   /// The trail whose page this is.
   final int trailId;
+
+  /// How many different walkers reported it closed: 1 until the route counts
+  /// as closed.
+  final int reporters;
   final DateTime now;
 
   @override
@@ -350,17 +367,23 @@ class _ClosedBanner extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Reported closed',
-                      style: TextStyle(
+                    Text(
+                      reporters > 1 ? 'Reported closed' : 'Closure reported',
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
                       [
-                        'A walker reported $where closed '
-                            '${timeAgo(closure.reportedAt, now)}.',
+                        if (reporters > 1)
+                          '$reporters walkers have reported $where closed, '
+                              'most recently ${timeAgo(closure.reportedAt, now)}.'
+                        else ...[
+                          'A walker reported $where closed '
+                              '${timeAgo(closure.reportedAt, now)}.',
+                          'Nobody else has confirmed it yet.',
+                        ],
                         if (closure.note != null) closure.note!,
                         'Check before you set out.',
                       ].join('\n'),

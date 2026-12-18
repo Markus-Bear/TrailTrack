@@ -191,7 +191,7 @@ class SelectionCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(routeSummary(route), style: text.bodyMedium),
                 const SizedBox(height: 8),
-                if (route.isReportedClosed) ...[
+                if (route.closed) ...[
                   Text(
                     'Reported closed',
                     style: text.titleSmall?.copyWith(
@@ -346,7 +346,7 @@ class RouteLegend extends StatelessWidget {
               if (closures)
                 row(
                   swatch(const [grey, Colors.transparent, grey]),
-                  'Reported closed',
+                  'Reported closed by 2+ walkers',
                 ),
               if (problems)
                 row(

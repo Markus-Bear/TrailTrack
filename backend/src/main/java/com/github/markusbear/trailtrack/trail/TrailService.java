@@ -56,7 +56,7 @@ public class TrailService {
 
         return TrailFeatureCollection.of(summaries.stream()
                 .map(s -> TrailFeatureCollection.Feature.from(s, siteKey(s), siteNames.get(siteKey(s)),
-                        conditions.get(s.getId()).current()))
+                        conditions.get(s.getId())))
                 .toList());
     }
 
