@@ -1,6 +1,7 @@
 package com.github.markusbear.trailtrack.trail;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
+import com.github.markusbear.trailtrack.report.ReportResponse;
 import java.util.List;
 import java.util.Locale;
 
@@ -34,9 +35,11 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
          * @param summary the trail summary
          * @param siteKey identifies the trail's site within this response
          * @param siteName display name of the trail's site
+         * @param worstFirst the trail's current conditions, worst first
          * @return the feature
          */
-        public static Feature from(TrailSummary summary, String siteKey, String siteName) {
+        public static Feature from(TrailSummary summary, String siteKey, String siteName,
+                                   List<ReportResponse> worstFirst) {
             List<Double> trailhead = summary.getTrailheadLon() == null ? null
                     : List.of(summary.getTrailheadLon(), summary.getTrailheadLat());
             return new Feature("Feature", summary.getId(), summary.getGeometry(), new Properties(
@@ -46,7 +49,9 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
                     WaymarkColour.fromDescription(summary.getWaymarking()).name().toLowerCase(Locale.ROOT),
                     siteKey,
                     siteName,
-                    trailhead));
+                    trailhead,
+                    worstFirst.isEmpty() ? null : worstFirst.getFirst(),
+                    Math.max(0, worstFirst.size() - 1)));
         }
     }
 
@@ -60,8 +65,12 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
      * @param siteId identifies the trail's site; trails from one trailhead share it
      * @param siteName display name of the site, e.g. "Oughaval Woods"
      * @param trailhead the route's start point as [longitude, latitude], may be null
+     * @param worstCondition the worst of the trail's current conditions (a closure
+     *        first, then the highest severity, then the newest), or null
+     * @param moreConditions how many other current conditions the trail has
      */
     public record Properties(String name, String difficulty, Double lengthKm, String waymarkColour,
-                             String siteId, String siteName, List<Double> trailhead) {
+                             String siteId, String siteName, List<Double> trailhead,
+                             ReportResponse worstCondition, int moreConditions) {
     }
 }

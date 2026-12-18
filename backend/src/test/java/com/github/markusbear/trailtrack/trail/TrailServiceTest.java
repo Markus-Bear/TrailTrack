@@ -1,10 +1,19 @@
 package com.github.markusbear.trailtrack.trail;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.github.markusbear.trailtrack.report.ConditionType;
+import com.github.markusbear.trailtrack.report.ReportResponse;
+import com.github.markusbear.trailtrack.report.ReportStatus;
+import com.github.markusbear.trailtrack.report.Severity;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,11 +30,26 @@ class TrailServiceTest {
                 "{\"type\":\"MultiLineString\"}");
     }
 
+    private static final TrailConditions NONE = new TrailConditions(List.of(), List.of());
+
     private static TrailFeatureCollection serve(Summary... summaries) {
+        return serve(Map.of(), summaries);
+    }
+
+    // Trails missing from current have no conditions.
+    private static TrailFeatureCollection serve(Map<Long, List<ReportResponse>> current, Summary... summaries) {
         TrailRepository repository = mock(TrailRepository.class);
         when(repository.findAllSummaries(TrailService.DISPLAY_TOLERANCE_DEGREES, TrailService.SITE_RADIUS_METRES))
                 .thenReturn(List.of(summaries));
-        return new TrailService(repository).getTrailSummaries();
+        TrailConditionService conditions = mock(TrailConditionService.class);
+        when(conditions.conditionsOf(any())).thenAnswer(call -> call.<Collection<Long>>getArgument(0).stream()
+                .collect(Collectors.toMap(id -> id, id -> current.containsKey(id)
+                        ? new TrailConditions(current.get(id), current.get(id)) : NONE)));
+        return new TrailService(repository, conditions).getTrailSummaries();
+    }
+
+    private static ReportResponse report(long id, ConditionType type, Severity severity) {
+        return new ReportResponse(id, 1L, type, severity, null, ReportStatus.OPEN, Instant.now(), "Walk A", null);
     }
 
     @Test
@@ -44,6 +68,22 @@ class TrailServiceTest {
             assertThat(f.properties().trailhead()).containsExactly(-7.1271, 53.0035);
             assertThat(f.geometry()).isEqualTo("{\"type\":\"MultiLineString\"}");
         });
+    }
+
+    @Test
+    @DisplayName("each trail carries its worst current condition and how many more it has")
+    void eachTrailCarriesItsWorstCondition() {
+        ReportResponse closure = report(5, ConditionType.CLOSURE, Severity.LOW);
+        ReportResponse mud = report(6, ConditionType.MUD, Severity.HIGH);
+
+        TrailFeatureCollection result = serve(Map.of(1L, List.of(closure, mud)),
+                summary(1, "Walk A", null, 3),
+                summary(2, "Walk B", null, 3));
+
+        assertThat(result.features().get(0).properties().worstCondition()).isEqualTo(closure);
+        assertThat(result.features().get(0).properties().moreConditions()).isEqualTo(1);
+        assertThat(result.features().get(1).properties().worstCondition()).isNull();
+        assertThat(result.features().get(1).properties().moreConditions()).isZero();
     }
 
     @Test

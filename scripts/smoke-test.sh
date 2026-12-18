@@ -122,6 +122,8 @@ check_reading() {
   call GET /api/trails
   check "the map data loads" 200 "$status"
   check "it contains trails" true "$(json '.features | length > 0')"
+  check "it gives each trail's current conditions" true \
+    "$(json 'all(.features[]; .properties | has("worstCondition") and has("moreConditions"))')"
   trail="$(json '[.features[] | select(.properties.name | test("Waterfall Loop"))][0].id')"
   lon="$(json ".features[] | select(.id == $trail) | .properties.trailhead[0]")"
   lat="$(json ".features[] | select(.id == $trail) | .properties.trailhead[1]")"
@@ -201,6 +203,9 @@ check_writing() {
   call GET /api/trails/search
   check "search shows it for that route too" "$id" \
     "$(json ".[] | select(.id == $sharing) | .worstCondition.id")"
+  call GET /api/trails
+  check "the map shows it for that route too" "$id" \
+    "$(json ".features[] | select(.id == $sharing) | .properties.worstCondition.id")"
   call POST "/api/trails/$trail/reports" "$mary" "{\"conditionType\": \"MUD\", \"severity\": \"LOW\",
     \"clientRef\": \"$(uuidgen)\", \"location\": {\"latitude\": 52, \"longitude\": -9}}"
   check "a location far from the trail is refused" 400 "$status"

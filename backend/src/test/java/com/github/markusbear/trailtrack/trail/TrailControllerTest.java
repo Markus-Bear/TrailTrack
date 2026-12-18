@@ -42,7 +42,7 @@ class TrailControllerTest {
                 new TrailFeatureCollection.Feature("Feature", 7L,
                         "{\"type\":\"MultiLineString\",\"coordinates\":[[[-7.5,53.1],[-7.6,53.2]]]}",
                         new TrailFeatureCollection.Properties("Waterfall Loop", "Easy", 2.0, "blue",
-                                "site-0", "Glenbarrow", List.of(-7.45, 53.12))))));
+                                "site-0", "Glenbarrow", List.of(-7.45, 53.12), null, 0)))));
 
         var response = mvc.get().uri("/api/trails").exchange();
 
