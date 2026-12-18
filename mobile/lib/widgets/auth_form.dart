@@ -41,9 +41,17 @@ class AuthForm extends StatelessWidget {
 
 /// Email field with the email keyboard and a basic format check.
 class EmailField extends StatelessWidget {
-  const EmailField({super.key, required this.controller, this.serverError});
+  const EmailField({
+    super.key,
+    required this.controller,
+    this.serverError,
+    this.helperText,
+  });
 
   final TextEditingController controller;
+
+  /// Shown under the field, e.g. what the email is used for.
+  final String? helperText;
 
   /// The backend's message for this field from the last attempt, if any.
   final String? serverError;
@@ -52,7 +60,11 @@ class EmailField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
-      decoration: const InputDecoration(labelText: 'Email'),
+      decoration: InputDecoration(
+        labelText: 'Email',
+        helperText: helperText,
+        helperMaxLines: 2,
+      ),
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.next,
       autocorrect: false,

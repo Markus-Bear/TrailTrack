@@ -27,8 +27,8 @@ class ProfileScreen extends StatelessWidget {
             Text('You are browsing as a guest', style: text.titleMedium),
             const SizedBox(height: 8),
             Text(
-              'Log in to report trail conditions. You can read every report '
-              'without an account.',
+              'Log in to report trail conditions and join walks. You can read '
+              'every report and browse every walk without an account.',
               style: text.bodyMedium,
             ),
             const SizedBox(height: 24),

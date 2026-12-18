@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
@@ -23,6 +24,12 @@ class TrailTrackApp extends StatelessWidget {
 
   final AuthViewModel auth;
 
+  /// Dates such as "Thu 17 Dec", with weeks starting on Monday.
+  static const locale = Locale('en', 'GB');
+
+  /// Material's texts and formats in [locale].
+  static const localizationsDelegates = GlobalMaterialLocalizations.delegates;
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider.value(
@@ -32,6 +39,9 @@ class TrailTrackApp extends StatelessWidget {
         // Hides the ribbon Flutter shows on debug builds.
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
+        locale: locale,
+        supportedLocales: const [locale],
+        localizationsDelegates: localizationsDelegates,
         home: const HomeScreen(),
       ),
     );

@@ -111,7 +111,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
       // The backend takes walks up to a year from this moment, so the same
       // day next year could be too late.
       lastDate: DateTime(today.year + 1, today.month, today.day - 1),
-      // Typing is left out, as it would expect the month before the day.
+      // Calendar only: picking a day needs no typing.
       initialEntryMode: DatePickerEntryMode.calendarOnly,
     );
     if (date == null || !mounted) return;
@@ -281,11 +281,15 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   maxLength: 200,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
-                    labelText: 'Meeting point (optional)',
+                    labelText: 'Meeting point',
+                    hintText: 'e.g. Glenbarrow car park',
                     helperText: 'Only shown to people who are logged in',
                     helperMaxLines: 2,
                   ),
                   forceErrorText: errors['meetingPoint'],
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Meeting point is required'
+                      : null,
                 ),
                 TextFormField(
                   controller: _description,
@@ -296,7 +300,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   decoration: const InputDecoration(
                     labelText: 'Description (optional)',
                     helperText:
-                        'Anyone can read this, also without an account. Say '
+                        'Anyone can read this, even without an account. Say '
                         'where to meet in Meeting point instead.',
                     helperMaxLines: 3,
                   ),
@@ -310,7 +314,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                     LengthLimitingTextInputFormatter(4),
                   ],
                   decoration: const InputDecoration(
-                    labelText: 'Most people who can go (optional)',
+                    labelText: 'Maximum number of people (optional)',
                     helperText: 'Including you. Leave empty for no limit.',
                     helperMaxLines: 2,
                   ),

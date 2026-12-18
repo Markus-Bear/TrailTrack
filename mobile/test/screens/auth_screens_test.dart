@@ -139,7 +139,8 @@ void main() {
     // Correcting the field clears the message, so the form can be sent again.
     api.error = null;
     await tester.enterText(_field('Email'), 'other@example.com');
-    await tester.pump();
+    // The message fades into the field's helper text.
+    await tester.pumpAndSettle();
     expect(
       find.text('An account with this email already exists'),
       findsNothing,
