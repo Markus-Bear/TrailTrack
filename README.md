@@ -37,6 +37,7 @@ is released as v0.2 in January 2027.
 | Shared path network: routes that share a stretch of path share its located reports. Matched against OpenStreetMap with 99.5% precision and 98.8% recall ([evaluation](evaluation/network-matching/RESULTS.md)) | Done |
 | Community walks: create, browse and RSVP | Done |
 | Reports that say how bad and where, shown as pins on the trail | Done |
+| Current conditions on the map, with routes reported closed by two different walkers drawn dashed | Done |
 | Reports that expire after 3 to 30 days, depending on the condition | Done |
 | Search by difficulty | Done |
 | Hosted backend over HTTPS and a signed app | Done |
@@ -54,8 +55,8 @@ colour of its trail signs. Routes that start from the same trailhead are
 grouped into a site, such as the three loops at Oughaval Woods, so each route
 can be picked out and its difficulty and length shown.
 
-**Roadmap:** Iteration 3 (v0.3) adds live condition overlays on the map,
-offline report queuing and moderation rules. Weather, suggested at the Iteration 1 interview, is planned for v0.3. Iteration 4
+**Roadmap:** Iteration 3 (v0.3) adds offline report queuing and moderation
+rules. Weather, suggested at the Iteration 1 interview, is planned for v0.3. Iteration 4
 (v1.0) is testing and polish.
 
 ## Tech stack
@@ -424,9 +425,9 @@ the debug key.
 | POST | `/api/auth/register` | No      | Creates an account and returns a login token |
 | POST | `/api/auth/login` | No      | Returns a login token for an email and password |
 | GET | `/api/auth/me` | Yes     | Returns the logged-in user's account |
-| GET | `/api/trails` | No      | Returns every trail as GeoJSON, simplified for map display |
+| GET | `/api/trails` | No      | Returns every trail as GeoJSON, simplified for map display, with each trail's worst condition (a closure first, then the highest severity, then the newest), how many more it has and whether two or more users have reported it closed (`closed`, `closureReporters`) |
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=&difficulty=` | No      | Finds trails by name, by one or more difficulties (`Easy`, `Moderate`, `Challenging`) and/or within a radius of a position (nearest first), with each trail's worst condition (a closure first, then the highest severity, then the newest) and how many more it has |
-| GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions (closures first, then the highest severity, then the newest), the reports that have not expired (including located reports from other routes on the same stretch of path, until a later `CLEAR` on that route) and the routes it shares path with |
+| GET | `/api/trails/{id}` | No      | Returns one trail's details, current conditions (closures first, then the highest severity, then the newest), the reports that have not expired (including located reports from other routes on the same stretch of path, until a later `CLEAR` on that route), the routes it shares path with and whether two or more users have reported it closed (`closed`, `closureReporters`) |
 | POST | `/api/trails/{id}/reports` | Yes     | Reports a trail's condition, optionally with a `location` within 100 m of the trail (stored snapped onto it, ignored for `CLEAR`); sending the same `clientRef` again returns the stored report |
 | GET | `/api/walks` | No      | Upcoming scheduled walks, soonest first; optionally `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
 | GET | `/api/walks/mine` | Yes     | Walks the user is going to, interested in or organising, including cancelled or removed ones and those from the last 30 days |
