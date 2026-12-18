@@ -21,6 +21,9 @@ class LogInSheet extends StatelessWidget {
   }) async {
     final wantsToLogIn = await showModalBottomSheet<bool>(
       context: context,
+      // Lets the sheet grow past half the screen when the text is large.
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => LogInSheet._(title: title, message: message),
     );
     if (wantsToLogIn != true || !context.mounted) return false;
@@ -31,7 +34,7 @@ class LogInSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

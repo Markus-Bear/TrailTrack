@@ -69,11 +69,12 @@ class AuthViewModel extends ChangeNotifier {
     ),
   );
 
-  /// Logs out, forgetting the saved session.
+  /// Logs out, forgetting the saved session. Screens show the guest before
+  /// the saved session is cleared, as clearing it can be slow or fail.
   Future<void> logout() async {
     _session = null;
-    await _store.clear();
     notifyListeners();
+    await _store.clear();
   }
 
   /// Runs a request that needs a login, such as joining a walk. If the login

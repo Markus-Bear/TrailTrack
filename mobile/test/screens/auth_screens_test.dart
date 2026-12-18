@@ -6,6 +6,7 @@ import 'package:trailtrack/services/auth_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
+import '../helpers/large_text.dart';
 
 /// Opens [screen] on top of a home page, as the map would.
 Future<void> _open(
@@ -70,6 +71,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(auth.isLoggedIn, isTrue);
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('the login screen scrolls to every button with text at 200%', (
+    tester,
+  ) async {
+    useLargeText(tester, scale: 2);
+    await _open(
+      tester,
+      const LoginScreen(),
+      AuthViewModel(api: FakeAuthApi(), store: InMemorySessionStore()),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Continue as guest'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Home'), findsOneWidget);
   });
 
