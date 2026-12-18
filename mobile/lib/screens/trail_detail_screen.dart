@@ -183,7 +183,7 @@ class _DetailBody extends StatelessWidget {
     // Current reports that say where the problem is, shown as pins.
     final located = [
       for (final report in detail.currentConditions)
-        if (report.location != null) report,
+        if (report.pin != null) report,
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -238,7 +238,7 @@ class _DetailBody extends StatelessWidget {
                 route: route!,
                 pins: [
                   for (final report in located)
-                    MapPin(report.location!, label: report.summary),
+                    MapPin(report.pin!, label: report.summary),
                 ],
               ),
             ),
@@ -424,7 +424,7 @@ class _ReportRow extends StatelessWidget {
               ],
             ),
           ),
-          if (report.location != null)
+          if (report.pin != null)
             Icon(Icons.location_on, color: theme.colorScheme.primary),
         ],
       ),

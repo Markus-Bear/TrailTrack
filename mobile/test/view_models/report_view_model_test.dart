@@ -78,6 +78,22 @@ void main() {
     },
   );
 
+  test('the location is left out for Clear and comes back with a '
+      'problem', () async {
+    final api = FakeReportApi();
+    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
+      ..setLocation(glenbarrowCarPark)
+      ..selectCondition(ConditionType.clear);
+
+    expect(model.needsLocation, isFalse);
+    await model.submit();
+    expect(api.sent.last['location'], isNull);
+
+    model.selectCondition(ConditionType.mud);
+    await model.submit();
+    expect(api.sent.last['location'], glenbarrowCarPark);
+  });
+
   test(
     'a retry after a dropped connection reuses the same clientRef',
     () async {

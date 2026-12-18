@@ -111,6 +111,9 @@ class ReportViewModel extends ChangeNotifier {
   bool get needsSeverity =>
       _conditionType != null && _conditionType != ConditionType.clear;
 
+  /// Clear reports are about the whole trail.
+  bool get needsLocation => _conditionType != ConditionType.clear;
+
   /// Whether Submit is enabled: a condition is chosen and nothing is sending.
   /// Not while the position is being found, as the report would go without it.
   bool get canSubmit => _conditionType != null && !_busy && !_locating;
@@ -148,7 +151,7 @@ class ReportViewModel extends ChangeNotifier {
       type: type,
       severity: needsSeverity ? _severity : null,
       note: (note ?? '').trim(),
-      location: _location,
+      location: needsLocation ? _location : null,
     );
     final clientRef = _clientRefs.putIfAbsent(contents, newClientRef);
 

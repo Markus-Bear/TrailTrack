@@ -161,6 +161,14 @@ class _ReportFormState extends State<_ReportForm> {
                   ),
               ],
             ),
+            if (model.conditionType == ConditionType.clear) ...[
+              const SizedBox(height: 16),
+              Text(
+                'This says the whole trail is fine. Earlier reports will no '
+                'longer be shown as current.',
+                style: text.bodyMedium,
+              ),
+            ],
             if (model.needsSeverity) ...[
               const SizedBox(height: 24),
               Text('How bad is it?', style: text.titleSmall),
@@ -170,40 +178,44 @@ class _ReportFormState extends State<_ReportForm> {
                 onChosen: model.selectSeverity,
               ),
             ],
-            const SizedBox(height: 24),
-            Text('Where is it? (optional)', style: text.titleSmall),
-            const SizedBox(height: 8),
-            if (model.location == null) ...[
-              // Makes both buttons the same height.
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    _LocationButton(
-                      icon: Icons.my_location,
-                      label: 'Use my location',
-                      onPressed: model.locating ? null : model.useMyLocation,
-                    ),
-                    _LocationButton(
-                      icon: Icons.map_outlined,
-                      label: 'Pick on the map',
-                      onPressed: model.locating ? null : _pickOnMap,
-                    ),
-                  ],
+            if (model.needsLocation) ...[
+              const SizedBox(height: 24),
+              Text('Where is it? (optional)', style: text.titleSmall),
+              const SizedBox(height: 8),
+              if (model.location == null) ...[
+                // Makes both buttons the same height.
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      _LocationButton(
+                        icon: Icons.my_location,
+                        label: 'Use my location',
+                        onPressed: model.locating ? null : model.useMyLocation,
+                      ),
+                      _LocationButton(
+                        icon: Icons.map_outlined,
+                        label: 'Pick on the map',
+                        onPressed: model.locating ? null : _pickOnMap,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (model.locating) const LinearProgressIndicator(),
-              if (model.locationError != null)
-                Text(
-                  model.locationError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                if (model.locating) const LinearProgressIndicator(),
+                if (model.locationError != null)
+                  Text(
+                    model.locationError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ] else
+                _LocationAdded(
+                  onChange: _pickOnMap,
+                  onRemove: model.clearLocation,
                 ),
-            ] else
-              _LocationAdded(
-                onChange: _pickOnMap,
-                onRemove: model.clearLocation,
-              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _note,
@@ -211,10 +223,12 @@ class _ReportFormState extends State<_ReportForm> {
               maxLines: 3,
               minLines: 1,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Note (optional)',
-                prefixIcon: Icon(Icons.edit_note),
-                hintText: 'For example, deep mud by the footbridge',
+                prefixIcon: const Icon(Icons.edit_note),
+                hintText: model.conditionType == ConditionType.clear
+                    ? 'For example, the flooding has gone down'
+                    : 'For example, deep mud by the footbridge',
               ),
             ),
           ],

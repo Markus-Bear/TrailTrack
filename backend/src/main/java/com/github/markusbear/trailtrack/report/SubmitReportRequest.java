@@ -13,7 +13,7 @@ import java.util.UUID;
  * @param severity how bad it is; required unless the condition is CLEAR
  * @param note optional extra detail, up to 500 characters
  * @param clientRef a UUID the app creates once per report
- * @param location optional: where on the trail the problem is
+ * @param location optional: where on the trail the problem is; ignored for CLEAR
  */
 public record SubmitReportRequest(
         @NotNull(message = "Condition type is required")

@@ -91,7 +91,8 @@ public class ReportService {
         report.setStatus(ReportStatus.OPEN);
         report.setReportedAt(Instant.now());
         report.setClientRef(request.clientRef());
-        if (request.location() != null) {
+        // A CLEAR report is about the whole trail, so a location would only make it look like a hazard.
+        if (request.location() != null && request.conditionType() != ConditionType.CLEAR) {
             report.setHazardLocation(snap(trailId, request.location()));
         }
         return new SubmitResult(ReportResponse.from(reportRepository.save(report)), true);

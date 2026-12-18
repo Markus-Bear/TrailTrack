@@ -215,6 +215,35 @@ void main() {
     expect(find.text('How bad is it?'), findsNothing);
   });
 
+  testWidgets('Clear says what it does and does not ask where', (tester) async {
+    final api = FakeReportApi();
+    await _open(
+      tester,
+      api,
+      location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+    );
+    await tester.tap(find.text('Mud'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Use my location'));
+    await tester.tap(find.text('Use my location'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Clear'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('the whole trail is fine'), findsOneWidget);
+    expect(find.text('Location added'), findsNothing);
+    expect(
+      find.text('For example, the flooding has gone down'),
+      findsOneWidget,
+    );
+
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(api.sent.single['location'], isNull);
+  });
+
   testWidgets('a quick report is just a tile, then Submit', (tester) async {
     final api = FakeReportApi();
     final results = await _open(tester, api);

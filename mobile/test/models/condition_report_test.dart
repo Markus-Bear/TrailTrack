@@ -67,6 +67,20 @@ void main() {
       expect(reports.map((r) => r.id), [1, 3, 2, 4, 5]);
     });
 
+    test('a clear report has no pin, even with a location', () {
+      ConditionReport report(ConditionType type) => ConditionReport(
+        id: 7,
+        conditionType: type,
+        severity: null,
+        note: null,
+        reportedAt: DateTime.utc(2026, 10, 23),
+        location: const LatLng(53.1227, -7.4502),
+      );
+
+      expect(report(ConditionType.clear).pin, isNull);
+      expect(report(ConditionType.mud).pin, const LatLng(53.1227, -7.4502));
+    });
+
     test('a clear report has no severity', () {
       final report = ConditionReport.fromJson({
         'id': 4,

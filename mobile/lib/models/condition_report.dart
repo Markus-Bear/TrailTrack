@@ -75,6 +75,10 @@ class ConditionReport {
   /// Where on the trail the problem is, or null if the reporter did not say.
   final LatLng? location;
 
+  /// Where to show the report's pin, or null for none. A clear report is about
+  /// the whole trail and a pin would mark a hazard, so it never has one.
+  LatLng? get pin => conditionType == ConditionType.clear ? null : location;
+
   /// e.g. "Fallen tree, high", or "Clear".
   String get summary => severity == null
       ? conditionType.label
