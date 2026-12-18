@@ -43,6 +43,7 @@ class ReportViewModel extends ChangeNotifier {
   bool _busy = false;
   String? _error;
   bool _sessionExpired = false;
+  bool _mayExist = false;
   bool _disposed = false;
 
   /// The reference each version of the report was sent with. The same version
@@ -62,6 +63,10 @@ class ReportViewModel extends ChangeNotifier {
 
   /// Whether the user must log in again before the report can be sent.
   bool get sessionExpired => _sessionExpired;
+
+  /// Whether an attempt got no clear answer, so the report may have been stored
+  /// without the user knowing.
+  bool get mayExist => _mayExist;
 
   /// Whether the user logged in is still the one who opened the form.
   bool get belongsToUser => _auth.user?.id == _userId;
@@ -155,6 +160,13 @@ class ReportViewModel extends ChangeNotifier {
   /// waited for.
   bool get canSubmit => missing.isEmpty && !_busy && !waitingForLocation;
 
+  /// Whether nothing has been filled in.
+  bool get isEmpty =>
+      _conditionType == null &&
+      _location == null &&
+      !_wholeTrail &&
+      _note.trim().isEmpty;
+
   /// Chooses the condition being reported.
   void selectCondition(ConditionType type) {
     _conditionType = type;
@@ -214,6 +226,7 @@ class ReportViewModel extends ChangeNotifier {
         ),
       );
     } on ApiException catch (e) {
+      _mayExist = _mayExist || e.noConnection || e.statusCode! >= 500;
       _error = e.message;
       _sessionExpired = e.loginNeeded;
       return null;

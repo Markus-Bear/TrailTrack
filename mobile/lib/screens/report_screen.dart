@@ -9,6 +9,7 @@ import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/report_view_model.dart';
 import '../widgets/condition_style.dart';
+import '../widgets/confirm.dart';
 import '../widgets/icon_circle.dart';
 import 'login_screen.dart';
 import 'pick_location_screen.dart';
@@ -113,13 +114,43 @@ class _ReportFormState extends State<_ReportForm> {
     if (point != null) model.setLocation(point);
   }
 
+  /// Closes the form when the user goes back, asking first if they would lose
+  /// something. Not while the report is being sent, as that would hide whether
+  /// it was stored.
+  Future<void> _leave() async {
+    final model = context.read<ReportViewModel>();
+    if (model.busy) return;
+    final leaving = model.mayExist
+        ? await confirm(
+            context,
+            title: 'This report may exist already',
+            message:
+                'The server did not answer, so the report may have been sent. '
+                'If you leave, look at the trail page before you report it '
+                'again.',
+            no: 'Stay',
+            yes: 'Leave',
+          )
+        : model.isEmpty ||
+              await confirm(
+                context,
+                title: 'Discard this report?',
+                message: 'What you filled in will be lost.',
+                no: 'Keep editing',
+                yes: 'Discard',
+              );
+    if (leaving && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<ReportViewModel>();
     final text = Theme.of(context).textTheme;
-    // Leaving while the report is being sent would hide whether it was stored.
     return PopScope(
-      canPop: !model.busy,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
       child: Scaffold(
         appBar: AppBar(
           title: Column(

@@ -374,9 +374,44 @@ void main() {
     expect(results.single?.id, 50);
   });
 
-  testWidgets('Back closes the form when nothing is being sent', (
+  testWidgets('Back asks before a filled-in report is lost', (tester) async {
+    final results = await _open(tester, FakeReportApi());
+    await _tap(tester, 'Mud');
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('How bad is it?'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(results.single, isNull);
+  });
+
+  testWidgets('Back says that a report without an answer may exist', (
     tester,
   ) async {
+    await _open(
+      tester,
+      FakeReportApi(errors: [const ApiException('No connection, try again.')]),
+    );
+    await _fillIn(tester);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('This report may exist already'), findsOneWidget);
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('Back closes an empty form without asking', (tester) async {
     final results = await _open(tester, FakeReportApi());
 
     await tester.tap(find.byType(BackButton));

@@ -40,6 +40,7 @@ void main() {
       trailId: 9,
     );
 
+    expect(model.isEmpty, isTrue);
     expect(model.missing, ['what you found', 'where it is']);
     model.selectCondition(ConditionType.mud);
     expect(model.severity, isNull);
@@ -97,6 +98,25 @@ void main() {
     await model.submit();
     expect(api.sent.last['location'], glenbarrowCarPark);
     expect(api.sent.last['severity'], Severity.high);
+  });
+
+  test('a report that got no clear answer may exist', () async {
+    final model = ReportViewModel(
+      api: FakeReportApi(
+        errors: [
+          const ApiException('Too many reports', statusCode: 429),
+          const ApiException('No connection, try again.'),
+        ],
+      ),
+      auth: await _loggedIn(),
+      trailId: 9,
+    );
+    _fillIn(model);
+
+    await model.submit();
+    expect(model.mayExist, isFalse);
+    await model.submit();
+    expect(model.mayExist, isTrue);
   });
 
   test(
