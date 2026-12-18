@@ -35,11 +35,12 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
          * @param summary the trail summary
          * @param siteKey identifies the trail's site within this response
          * @param siteName display name of the trail's site
-         * @param worstFirst the trail's current conditions, worst first
+         * @param conditions the trail's conditions
          * @return the feature
          */
         public static Feature from(TrailSummary summary, String siteKey, String siteName,
-                                   List<ReportResponse> worstFirst) {
+                                   TrailConditions conditions) {
+            List<ReportResponse> worstFirst = conditions.current();
             List<Double> trailhead = summary.getTrailheadLon() == null ? null
                     : List.of(summary.getTrailheadLon(), summary.getTrailheadLat());
             return new Feature("Feature", summary.getId(), summary.getGeometry(), new Properties(
@@ -51,7 +52,9 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
                     siteName,
                     trailhead,
                     worstFirst.isEmpty() ? null : worstFirst.getFirst(),
-                    Math.max(0, worstFirst.size() - 1)));
+                    Math.max(0, worstFirst.size() - 1),
+                    conditions.closed(),
+                    conditions.closureReporters()));
         }
     }
 
@@ -68,9 +71,14 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
      * @param worstCondition the worst of the trail's current conditions (a closure
      *        first, then the highest severity, then the newest), or null
      * @param moreConditions how many other current conditions the trail has
+     * @param closed whether enough different users have reported the trail
+     *        closed for it to be shown as closed
+     * @param closureReporters how many different users have reported a closure
+     *        that still applies to the trail
      */
     public record Properties(String name, String difficulty, Double lengthKm, String waymarkColour,
                              String siteId, String siteName, List<Double> trailhead,
-                             ReportResponse worstCondition, int moreConditions) {
+                             ReportResponse worstCondition, int moreConditions, boolean closed,
+                             int closureReporters) {
     }
 }

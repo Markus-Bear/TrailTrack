@@ -123,7 +123,7 @@ check_reading() {
   check "the map data loads" 200 "$status"
   check "it contains trails" true "$(json '.features | length > 0')"
   check "it gives each trail's current conditions" true \
-    "$(json 'all(.features[]; .properties | has("worstCondition") and has("moreConditions"))')"
+    "$(json 'all(.features[]; .properties | has("worstCondition") and has("moreConditions") and has("closed"))')"
   trail="$(json '[.features[] | select(.properties.name | test("Waterfall Loop"))][0].id')"
   lon="$(json ".features[] | select(.id == $trail) | .properties.trailhead[0]")"
   lat="$(json ".features[] | select(.id == $trail) | .properties.trailhead[1]")"

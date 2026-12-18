@@ -15,6 +15,7 @@ import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
 import com.github.markusbear.trailtrack.report.Severity;
 import com.github.markusbear.trailtrack.report.SharedReportRow;
+import com.github.markusbear.trailtrack.user.User;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -61,6 +62,9 @@ class TrailConditionServiceTest {
         report.setConditionType(type);
         report.setStatus(ReportStatus.OPEN);
         report.setReportedAt(Instant.now().minus(age));
+        User reporter = new User();
+        reporter.setId(100 + id);
+        report.setUser(reporter);
         return report;
     }
 
@@ -221,6 +225,28 @@ class TrailConditionServiceTest {
 
         assertThat(conditions.current()).extracting(ReportResponse::id).containsExactly(2L);
         assertThat(conditions.recent()).extracting(ReportResponse::id).containsExactly(2L, 1L);
+    }
+
+    @Test
+    @DisplayName("a closure counts the different users who reported it since the newest CLEAR, while it lasts")
+    void closureReportersAreCounted() {
+        Map<Long, Long> reporterOf = Map.of(1L, 7L, 2L, 7L, 3L, 8L, 4L, 9L, 5L, 10L, 6L, 11L);
+        List<ReportResponse> newestFirst = List.of(
+                report(1, ConditionType.CLOSURE, Severity.HIGH, 1, null),
+                report(2, ConditionType.CLOSURE, Severity.HIGH, 2, 50),
+                report(3, ConditionType.MUD, Severity.LOW, 3, null),
+                report(4, ConditionType.CLOSURE, Severity.LOW, 24 * 31, null),
+                report(5, ConditionType.CLEAR, null, 24 * 32, null),
+                report(6, ConditionType.CLOSURE, Severity.HIGH, 24 * 33, null));
+
+        // Users 7 and 7 again; 9's closure has expired and 11's came before a CLEAR.
+        assertThat(TrailConditionService.closureReporters(newestFirst, NOW, r -> reporterOf.get(r.id())))
+                .isEqualTo(1);
+        assertThat(TrailConditionService.closureReporters(
+                List.of(newestFirst.get(0), report(3, ConditionType.CLOSURE, Severity.LOW, 3, null)), NOW,
+                r -> reporterOf.get(r.id()))).isEqualTo(2);
+        assertThat(new TrailConditions(List.of(), List.of(), 1).closed()).isFalse();
+        assertThat(new TrailConditions(List.of(), List.of(), 2).closed()).isTrue();
     }
 
     @Test

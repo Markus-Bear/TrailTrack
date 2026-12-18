@@ -21,9 +21,14 @@ import java.util.List;
  * @param recentReports the reports that have not expired, newest first
  * @param sharedPaths the other routes that use part of the same path, the
  *        longest shared length first
+ * @param closed whether enough different users have reported the trail closed
+ *        for it to be shown as closed
+ * @param closureReporters how many different users have reported a closure that
+ *        still applies to the trail
  */
 public record TrailDetailResponse(Long id, String name, String difficulty, String grade, String trailType,
                                   Double lengthKm, String timeToComplete, String description, String website,
                                   String waymarkColour, List<ReportResponse> currentConditions,
-                                  List<ReportResponse> recentReports, List<SharedPath> sharedPaths) {
+                                  List<ReportResponse> recentReports, List<SharedPath> sharedPaths,
+                                  boolean closed, int closureReporters) {
 }

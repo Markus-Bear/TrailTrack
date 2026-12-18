@@ -36,15 +36,14 @@ class TrailServiceTest {
         return serve(Map.of(), summaries);
     }
 
-    // Trails missing from current have no conditions.
-    private static TrailFeatureCollection serve(Map<Long, List<ReportResponse>> current, Summary... summaries) {
+    // Trails missing from conditions have none.
+    private static TrailFeatureCollection serve(Map<Long, TrailConditions> byTrail, Summary... summaries) {
         TrailRepository repository = mock(TrailRepository.class);
         when(repository.findAllSummaries(TrailService.DISPLAY_TOLERANCE_DEGREES, TrailService.SITE_RADIUS_METRES))
                 .thenReturn(List.of(summaries));
         TrailConditionService conditions = mock(TrailConditionService.class);
         when(conditions.conditionsOf(any())).thenAnswer(call -> call.<Collection<Long>>getArgument(0).stream()
-                .collect(Collectors.toMap(id -> id, id -> current.containsKey(id)
-                        ? new TrailConditions(current.get(id), current.get(id)) : NONE)));
+                .collect(Collectors.toMap(id -> id, id -> byTrail.getOrDefault(id, NONE))));
         return new TrailService(repository, conditions).getTrailSummaries();
     }
 
@@ -71,19 +70,22 @@ class TrailServiceTest {
     }
 
     @Test
-    @DisplayName("each trail carries its worst current condition and how many more it has")
+    @DisplayName("each trail carries its worst current condition, how many more it has and whether it is closed")
     void eachTrailCarriesItsWorstCondition() {
         ReportResponse closure = report(5, ConditionType.CLOSURE, Severity.LOW);
         ReportResponse mud = report(6, ConditionType.MUD, Severity.HIGH);
 
-        TrailFeatureCollection result = serve(Map.of(1L, List.of(closure, mud)),
+        TrailFeatureCollection result = serve(Map.of(1L, new TrailConditions(List.of(closure, mud), List.of(), 2)),
                 summary(1, "Walk A", null, 3),
                 summary(2, "Walk B", null, 3));
 
         assertThat(result.features().get(0).properties().worstCondition()).isEqualTo(closure);
         assertThat(result.features().get(0).properties().moreConditions()).isEqualTo(1);
+        assertThat(result.features().get(0).properties().closed()).isTrue();
+        assertThat(result.features().get(0).properties().closureReporters()).isEqualTo(2);
         assertThat(result.features().get(1).properties().worstCondition()).isNull();
         assertThat(result.features().get(1).properties().moreConditions()).isZero();
+        assertThat(result.features().get(1).properties().closed()).isFalse();
     }
 
     @Test

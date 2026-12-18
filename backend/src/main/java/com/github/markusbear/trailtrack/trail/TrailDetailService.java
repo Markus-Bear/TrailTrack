@@ -41,6 +41,6 @@ public class TrailDetailService {
                 trail.getWebsite(),
                 WaymarkColour.fromDescription(trail.getWaymarking()).name().toLowerCase(Locale.ROOT),
                 conditions.current(), conditions.recent().stream().limit(MAX_RECENT_REPORTS).toList(),
-                networkService.sharedPaths(trailId));
+                networkService.sharedPaths(trailId), conditions.closed(), conditions.closureReporters());
     }
 }
