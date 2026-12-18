@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
@@ -59,29 +60,37 @@ class ReportControllerTest {
     }
 
     @Test
-    @DisplayName("a location outside the valid range of latitude returns 400 for that field")
-    void locationOutOfRangeIsRejected() {
-        var response = post("""
+    @DisplayName("each invalid field is rejected with 400, with a message for the field where it has one")
+    void invalidFieldsAreRejected() {
+        var outOfRange = post("""
                 {"conditionType": "MUD", "severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90",
                  "location": {"latitude": 95, "longitude": -7.4}}
                 """).exchange();
-
-        assertThat(response).hasStatus(400);
-        assertThat(response).bodyJson().extractingPath("$.errors['location.latitude']")
+        assertThat(outOfRange).hasStatus(400);
+        assertThat(outOfRange).bodyJson().extractingPath("$.errors['location.latitude']")
                 .isEqualTo("Latitude must be between -90 and 90");
-    }
 
-    @Test
-    @DisplayName("a location missing its longitude returns 400 for that field")
-    void locationWithoutLongitudeIsRejected() {
-        var response = post("""
+        var noLongitude = post("""
                 {"conditionType": "MUD", "severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90",
                  "location": {"latitude": 53.1}}
                 """).exchange();
-
-        assertThat(response).hasStatus(400);
-        assertThat(response).bodyJson().extractingPath("$.errors['location.longitude']")
+        assertThat(noLongitude).hasStatus(400);
+        assertThat(noLongitude).bodyJson().extractingPath("$.errors['location.longitude']")
                 .isEqualTo("Longitude is required");
+
+        var noType = post("""
+                {"severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
+                """).exchange();
+        assertThat(noType).hasStatus(400);
+        assertThat(noType).bodyJson().extractingPath("$.errors.conditionType").isEqualTo("Condition type is required");
+
+        assertThat(post("""
+                {"conditionType": "FLOODING", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
+                """).exchange()).as("a problem without a severity").hasStatus(400);
+        assertThat(post("""
+                {"conditionType": "SNOW", "severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
+                """).exchange()).as("an unknown condition type").hasStatus(400);
+        verifyNoInteractions(reportService);
     }
 
     @Test
@@ -103,28 +112,6 @@ class ReportControllerTest {
     }
 
     @Test
-    @DisplayName("a report without a condition type returns 400")
-    void missingConditionTypeIsRejected() {
-        var response = post("""
-                {"severity": "LOW", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
-                """).exchange();
-
-        assertThat(response).hasStatus(400);
-        assertThat(response).bodyJson().extractingPath("$.errors.conditionType")
-                .isEqualTo("Condition type is required");
-    }
-
-    @Test
-    @DisplayName("a report other than CLEAR without a severity returns 400")
-    void missingSeverityIsRejected() {
-        var response = post("""
-                {"conditionType": "FLOODING", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
-                """).exchange();
-
-        assertThat(response).hasStatus(400);
-    }
-
-    @Test
     @DisplayName("a CLEAR report needs no severity")
     void clearNeedsNoSeverity() {
         when(reportService.submit(anyLong(), anyLong(), any()))
@@ -135,17 +122,6 @@ class ReportControllerTest {
                 """).exchange();
 
         assertThat(response).hasStatus(201);
-    }
-
-    @Test
-    @DisplayName("an unknown condition type returns 400")
-    void unknownConditionTypeIsRejected() {
-        var response = post("""
-                {"conditionType": "SNOW", "severity": "LOW",
-                 "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
-                """).exchange();
-
-        assertThat(response).hasStatus(400);
     }
 
     @Test
