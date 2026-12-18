@@ -124,6 +124,8 @@ check_reading() {
   shared="$(json '[.sharedPaths[].trailId] | join(" ")')"
   call GET "/api/trails/search?q=waterfall"
   check "search by name finds it" true "$(json "any(.[]; .id == $trail)")"
+  check "search results give each trail's current conditions" true \
+    "$(json 'length > 0 and all(.[]; has("worstCondition") and has("moreConditions"))')"
   call GET "/api/trails/search?lat=$lat&lon=$lon&radiusKm=5"
   check "search near its start finds it" true "$(json "any(.[]; .id == $trail and .distanceKm < 0.1)")"
   call GET "/api/trails/search?difficulty=Easy,Challenging"
@@ -199,6 +201,7 @@ check_writing() {
   echo "Community walks"
   local walk new_walk
   new_walk="{\"trailId\": $trail, \"title\": \"Smoke test walk\", \"maxAttendees\": 2,
+    \"meetingPoint\": \"The car park\",
     \"clientRef\": \"$(uuidgen)\", \"scheduledAt\": \"$(jq -rn 'now + 3 * 86400 | todate')\"}"
   call POST /api/walks "$mary" "$new_walk"
   check "a user can organise a walk" 201 "$status"

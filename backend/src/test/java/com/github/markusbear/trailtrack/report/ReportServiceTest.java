@@ -153,6 +153,18 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("an OTHER report without a note is rejected with 400 on the note and nothing is stored")
+    void otherNeedsNote() {
+        for (String note : new String[] {null, "  "}) {
+            assertThatThrownBy(() -> service.submit(12L, 5L,
+                    new SubmitReportRequest(ConditionType.OTHER, Severity.LOW, note, CLIENT_REF, null)))
+                    .isInstanceOfSatisfying(ErrorResponseException.class, e -> assertThat(e.getBody().getProperties())
+                            .containsEntry("errors", Map.of("note", "Say what the problem is in the note")));
+        }
+        verify(reportRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("a CLEAR report is stored without a severity")
     void clearReportHasNoSeverity() {
         ReportService.SubmitResult result = service.submit(12L, 5L,

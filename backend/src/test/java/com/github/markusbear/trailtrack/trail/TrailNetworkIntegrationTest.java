@@ -18,11 +18,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Builds the network on the real database with three made-up routes in
- * County Kerry, away from the imported trails; each test's changes are
- * rolled back.
- */
+// Builds the network on the real database with three made-up routes in
+// County Kerry, away from the imported trails; each test's changes are
+// rolled back.
 @SpringBootTest
 @Transactional
 @DisplayName("TrailNetworkService, end to end")

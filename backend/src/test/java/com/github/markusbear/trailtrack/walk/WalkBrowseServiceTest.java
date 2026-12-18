@@ -23,7 +23,7 @@ class WalkBrowseServiceTest {
     }
 
     @Test
-    @DisplayName("half a position, a position out of range, or a bad radius is rejected with 400 before querying")
+    @DisplayName("half a position, a position out of range or not a number, or a bad radius is rejected with 400 before querying")
     void rejectsBadParameters() {
         assertThatThrownBy(() -> service.upcoming(false, null, 53.0, null, null))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("together");
@@ -33,6 +33,12 @@ class WalkBrowseServiceTest {
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("radiusKm");
         assertThatThrownBy(() -> service.upcoming(false, null, 53.0, -7.0, 101.0))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("radiusKm");
+        assertThatThrownBy(() -> service.upcoming(false, null, Double.NaN, -7.0, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.upcoming(false, null, 53.0, Double.NaN, null))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.upcoming(false, null, 53.0, -7.0, Double.NaN))
+                .isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(jdbc);
     }
 }

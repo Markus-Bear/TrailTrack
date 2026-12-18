@@ -24,12 +24,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Runs against the real database with two made-up trails in County Kerry,
- * about 60 km apart, and walks on them; each test's changes are rolled back.
- * Results are narrowed to these walks, so walks already in the database do
- * not matter.
- */
+// Runs against the real database with two made-up trails in County Kerry,
+// about 60 km apart, and walks on them; each test's changes are rolled back.
+// Results are narrowed to these walks, so walks already in the database do
+// not matter.
 @SpringBootTest
 @Transactional
 @DisplayName("WalkBrowseService, end to end")

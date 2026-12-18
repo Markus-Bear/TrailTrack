@@ -131,8 +131,9 @@ export ADMIN_EMAIL='<email>'
 export ADMIN_PASSWORD='<password>'
 ```
 
-On startup the backend creates that account, or, if the email is already
-registered, makes it an administrator without changing its password. The
+On startup the backend creates that account. If the email is already
+registered, the account becomes an administrator only if `ADMIN_PASSWORD` is
+its password; otherwise the backend logs a warning and changes nothing. The
 password must be at least 8 characters. With neither variable set, no
 administrator is created.
 

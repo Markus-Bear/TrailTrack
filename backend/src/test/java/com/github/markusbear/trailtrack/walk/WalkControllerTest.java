@@ -81,7 +81,7 @@ class WalkControllerTest {
     void repeatedCreateReturnsOk() {
         when(walkService.create(eq(5L), any())).thenReturn(new WalkService.CreateResult(WALK, false));
 
-        assertThat(create(walk("Saturday waterfall walk", NEXT_WEEK, null, null, null))).hasStatusOk();
+        assertThat(create(walk("Saturday waterfall walk", NEXT_WEEK, null, "The car park", null))).hasStatusOk();
     }
 
     @Test
@@ -109,6 +109,8 @@ class WalkControllerTest {
                 .extractingPath("$.errors.scheduledAt").isEqualTo("Date and time are required");
         assertThat(create(walk("Walk", NEXT_WEEK, 1, null, null))).bodyJson()
                 .extractingPath("$.errors.maxAttendees").isEqualTo("A walk needs room for at least 2 people");
+        assertThat(create(walk("Walk", NEXT_WEEK, null, " ", null))).bodyJson()
+                .extractingPath("$.errors.meetingPoint").isEqualTo("Meeting point is required");
         assertThat(create(walk("Walk", NEXT_WEEK, null, "x".repeat(201), null))).bodyJson()
                 .extractingPath("$.errors.meetingPoint").isEqualTo("Meeting point must be at most 200 characters");
         assertThat(create(walk("Walk", NEXT_WEEK, null, null, "x".repeat(1001)))).bodyJson()
@@ -117,8 +119,23 @@ class WalkControllerTest {
                 {"title": "Walk", "scheduledAt": "%s"}
                 """.formatted(NEXT_WEEK))).bodyJson()
                 .extractingPath("$.errors").isEqualTo(Map.of("trailId", "Trail is required",
-                        "clientRef", "Client reference is required"));
+                        "meetingPoint", "Meeting point is required", "clientRef", "Client reference is required"));
         verify(walkService, never()).create(any(Long.class), any());
+    }
+
+    @Test
+    @DisplayName("text with a control character is rejected with 400 and its field, but line breaks are allowed")
+    void controlCharactersAreRejected() {
+        when(walkService.create(eq(5L), any())).thenReturn(new WalkService.CreateResult(WALK, true));
+
+        var response = create(walk("Walk\\u0000", NEXT_WEEK, null, "The car park", null));
+
+        assertThat(response).hasStatus(400);
+        assertThat(response).bodyJson().extractingPath("$.errors.title")
+                .isEqualTo("Must not contain control characters");
+        assertThat(create(walk("Walk", NEXT_WEEK, null, "The car park", "Two lines\\nand a\\ttab")))
+                .hasStatus(201);
+        verify(walkService).create(eq(5L), any());
     }
 
     @Test

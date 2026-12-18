@@ -52,6 +52,8 @@ void main() {
       near: const LatLng(53.1227, -7.4503),
       radiusKm: 25,
     );
+    // A failed request throws, so an empty list here still means it worked.
+    expect(walks, isA<List<WalkSummary>>());
     expect(walks.every((w) => w.distanceKm != null), isTrue);
   });
 

@@ -27,11 +27,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Runs against the real database. The rows have to be committed for several
- * transactions to see them, so they are deleted before and after each test
- * instead of rolled back.
- */
+// Runs against the real database. The rows have to be committed for several
+// transactions to see them, so they are deleted before and after each test
+// instead of rolled back.
 @SpringBootTest
 @DisplayName("Sending the same thing several times at the same moment")
 class RepeatedRequestIntegrationTest {

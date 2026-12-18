@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Builds the shared path network at startup when trails have been imported
- * but no network exists yet, such as on a database migrated from v0.1.
+ * but no network exists yet.
  */
 @Component
 public class TrailNetworkInitializer implements ApplicationRunner {

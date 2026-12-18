@@ -27,10 +27,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
 
-/**
- * Runs against the real database with three made-up routes in County Kerry,
- * away from the imported trails; each test's changes are rolled back.
- */
+// Runs against the real database with three made-up routes in County Kerry,
+// away from the imported trails; each test's changes are rolled back.
 @SpringBootTest
 @Transactional
 @DisplayName("Located reports, end to end")

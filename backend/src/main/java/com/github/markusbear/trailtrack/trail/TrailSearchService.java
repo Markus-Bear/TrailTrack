@@ -57,11 +57,12 @@ public class TrailSearchService {
         if ((lat == null) != (lon == null)) {
             throw badRequest("lat and lon must be given together");
         }
-        if (lat != null && (lat < -90 || lat > 90 || lon < -180 || lon > 180)) {
+        if (lat != null && (!Double.isFinite(lat) || !Double.isFinite(lon)
+                || lat < -90 || lat > 90 || lon < -180 || lon > 180)) {
             throw badRequest("lat must be between -90 and 90, and lon between -180 and 180");
         }
         double radius = radiusKm == null ? DEFAULT_RADIUS_KM : radiusKm;
-        if (radius <= 0 || radius > MAX_RADIUS_KM) {
+        if (!Double.isFinite(radius) || radius <= 0 || radius > MAX_RADIUS_KM) {
             throw badRequest("radiusKm must be more than 0 and at most " + (int) MAX_RADIUS_KM);
         }
 
