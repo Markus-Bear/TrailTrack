@@ -16,6 +16,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Imports trails from the Sport Ireland National Trails Register into the
@@ -27,6 +28,12 @@ import java.util.Map;
  */
 @Service
 public class TrailImportService {
+
+    /**
+     * A quote or dash written in UTF-8 but read as Windows-1252, with or
+     * without its first character: "â€" then one of ˜ ™ œ “ ” or U+009D.
+     */
+    private static final Pattern MISREAD = Pattern.compile("â?€([˜™œ\u009d“”])");
 
     private static final int SRID = 4326;
     private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), SRID);
@@ -182,11 +189,27 @@ public class TrailImportService {
     }
 
     /**
-     * @return the field's text, or null if the field is missing or null
+     * @return the field's text, cleaned, or null if the field is missing or null
      */
     private String textOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        return value != null && !value.isNull() ? value.asText() : null;
+        return value != null && !value.isNull() ? clean(value.asText()) : null;
+    }
+
+    /**
+     * Repairs quotes and dashes that the register stores as the wrong
+     * characters, such as "â€˜" or "€˜" for an opening quote, and writes them
+     * as plain quotes and hyphens.
+     *
+     * @param text text from the register
+     * @return the text with those characters repaired
+     */
+    static String clean(String text) {
+        return MISREAD.matcher(text).replaceAll(match -> switch (match.group(1)) {
+            case "˜", "™" -> "'";
+            case "œ", "\u009d" -> "\"";
+            default -> "-";
+        });
     }
 
     /**
