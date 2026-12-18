@@ -1,5 +1,6 @@
 package com.github.markusbear.trailtrack.walk;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,7 +27,9 @@ class WalkBrowseServiceTest {
     @DisplayName("half a position, a position out of range or not a number, or a bad radius is rejected with 400 before querying")
     void rejectsBadParameters() {
         assertThatThrownBy(() -> service.upcoming(false, null, 53.0, null, null))
-                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("together");
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(400))
+                .hasMessageContaining("together");
         assertThatThrownBy(() -> service.upcoming(false, null, 95.0, -7.0, null))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("between");
         assertThatThrownBy(() -> service.upcoming(false, null, 53.0, -7.0, 0.0))

@@ -19,12 +19,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
-import org.springframework.web.server.ResponseStatusException;
 
 @WebMvcTest(WalkController.class)
 @WithApiSecurity
@@ -200,15 +198,6 @@ class WalkControllerTest {
         assertThat(response).hasStatusOk();
         assertThat(response).bodyJson().extractingPath("$[0].status").isEqualTo("CANCELLED");
         assertThat(response).bodyJson().extractingPath("$[0].myRsvp").isEqualTo("GOING");
-    }
-
-    @Test
-    @DisplayName("bad browse parameters return 400")
-    void badBrowseParametersReturnBadRequest() {
-        when(browseService.upcoming(false, null, 53.0, null, null))
-                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "lat and lon must be given together"));
-
-        assertThat(mvc.get().uri("/api/walks?lat=53.0").exchange()).hasStatus(400);
     }
 
     @Test

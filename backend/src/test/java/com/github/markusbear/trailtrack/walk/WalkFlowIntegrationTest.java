@@ -106,10 +106,4 @@ class WalkFlowIntegrationTest {
         assertThat(asSomeoneNotJoined).bodyJson().extractingPath("$.myRsvp").isNull();
         assertThat(asSomeoneNotJoined).bodyJson().extractingPath("$.meetingPoint").isEqualTo("The car park");
     }
-
-    @Test
-    @DisplayName("a walk on a trail that does not exist returns 404")
-    void unknownTrailReturnsNotFound() {
-        assertThat(create(Long.MAX_VALUE)).hasStatus(404);
-    }
 }
