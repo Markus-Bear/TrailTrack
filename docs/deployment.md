@@ -7,7 +7,8 @@ folder is deployed. Heroku builds it with Gradle and starts it with
 
 These steps need the
 [Heroku CLI](https://devcenter.heroku.com/articles/heroku-cli) and a
-logged-in Heroku account.
+logged-in Heroku account. The commands are for Bash: on Windows, run them in
+Git Bash.
 
 ## Release order
 
@@ -91,14 +92,24 @@ hosted address instead of `http://localhost:8080`.
 ## Build the release app
 
 Release builds are signed with an upload key kept outside the repository. To
-create it once (on macOS), with your own name and location:
+create it once on macOS, with your own name and location:
 
 ```bash
 ./scripts/create-signing-key.sh "CN=<name>, L=<town>, ST=<county>, C=IE"
 ```
 
 This writes `~/trailtrack-upload-keystore.jks` and stores its random password
-in the login Keychain. Back up both: later versions of the app only install
+in the login Keychain. On Windows or Linux, create it with Java's `keytool`
+and a password of your own instead, then set `TRAILTRACK_KEYSTORE_PASSWORD`
+to that password before building:
+
+```bash
+keytool -genkeypair -keystore ~/trailtrack-upload-keystore.jks -storetype PKCS12 \
+  -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=<name>, L=<town>, ST=<county>, C=IE"
+```
+
+Back up the keystore and its password: later versions of the app only install
 over earlier ones when signed with the same key.
 
 Then build release APKs that use the hosted backend, one per CPU

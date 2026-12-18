@@ -1,12 +1,23 @@
 # Getting started
 
 Set up TrailTrack on your own computer: the database, the backend, the trail data and the app.
+It builds on Windows, macOS and Linux. Commands are given for a Bash or Zsh terminal (macOS and
+Linux) and for PowerShell (Windows) where they differ.
 
 ## Prerequisites
 
-- Java 21
+- Java 21, for example [Eclipse Temurin](https://adoptium.net/)
 - PostgreSQL 16 or later with the PostGIS extension
-- Flutter SDK, plus the Android SDK and an emulator or device
+- The [Flutter SDK](https://docs.flutter.dev/get-started/install), plus Android Studio for the
+  Android SDK and an emulator
+- Git. On Windows, [Git for Windows](https://gitforwindows.org/) also gives you Git Bash, which
+  runs the [scripts](development.md)
+
+| System | PostgreSQL with PostGIS |
+|---|---|
+| Windows | The [installer](https://www.postgresql.org/download/windows/), then add PostGIS with its Stack Builder |
+| macOS | [Postgres.app](https://postgresapp.com/), which includes PostGIS |
+| Ubuntu or Debian | `sudo apt install postgresql postgis` |
 
 ## Create the database
 
@@ -15,41 +26,45 @@ The backend creates the tables itself when it first starts (see
 [Database migrations](development.md#database-migrations)).
 
 ```bash
-sudo -u postgres createuser --createdb --login <your-username>
-sudo -u postgres createdb -O <your-username> trailtrack
-sudo -u postgres psql -d trailtrack -c "CREATE EXTENSION postgis;"
-psql -d trailtrack -c "ALTER USER <your-username> WITH PASSWORD '<password>';"
+psql -U postgres -c "CREATE USER trailtrack WITH CREATEDB PASSWORD '<password>';"
+psql -U postgres -c "CREATE DATABASE trailtrack OWNER trailtrack;"
+psql -U postgres -d trailtrack -c "CREATE EXTENSION postgis;"
 ```
+
+On Linux, run each as `sudo -u postgres psql ...` without `-U postgres`.
 
 ## Set the secrets
 
-The database username is set in
-`backend/src/main/resources/application.properties`
-(`spring.datasource.username`). The password and the login token key are
-read from environment variables, so they are never stored in the repository.
+The backend reads the database login and the login token key from
+environment variables, so they are never stored in the repository.
 
 ```bash
+export DB_USERNAME=trailtrack
 export DB_PASSWORD='<password>'
 export JWT_SECRET="$(openssl rand -base64 48)"
 ```
 
-- `DB_PASSWORD` is the database password.
-- `JWT_SECRET` signs login tokens. It must be at least 32 characters. The
-  command above generates a random one. Changing it logs everyone out.
+```powershell
+$env:DB_USERNAME = 'trailtrack'
+$env:DB_PASSWORD = '<password>'
+$key = [byte[]]::new(48)
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($key)
+$env:JWT_SECRET = [Convert]::ToBase64String($key)
+```
 
-Add both exports to your shell profile (for example `~/.zshrc`) so they are
-set in every terminal.
+- `DB_USERNAME` is the database user. Without it, your computer's user name is used.
+- `DB_PASSWORD` is its password.
+- `JWT_SECRET` signs login tokens. It must be at least 32 characters. The
+  commands above generate a random one. Changing it logs everyone out.
+
+These last until the terminal closes. To keep them, add the exports to your
+shell profile (for example `~/.zshrc`) or, on Windows, save each one with
+`setx`, for example `setx DB_USERNAME trailtrack`, and open a new terminal.
 
 ## Create an administrator (optional)
 
 Registering only creates ordinary accounts. To get an administrator, set
-these before starting the backend:
-
-```bash
-export ADMIN_EMAIL='<email>'
-export ADMIN_PASSWORD='<password>'
-```
-
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` the same way before starting the backend.
 On startup the backend acts on them:
 
 - **New email:** it creates the administrator account.
@@ -67,6 +82,8 @@ cd backend
 ./gradlew bootRun
 ```
 
+On Windows, run `.\gradlew.bat bootRun` instead.
+
 The API runs on `http://localhost:8080`. On startup the backend runs any
 database migrations it has not run yet.
 
@@ -79,9 +96,10 @@ The import needs an administrator's login token. Log in as the administrator
 (see the [API reference](api.md#auth)), then:
 
 ```bash
-curl -X POST http://localhost:8080/api/admin/trails/import \
-  -H "Authorization: Bearer <token>"
+curl -X POST http://localhost:8080/api/admin/trails/import -H "Authorization: Bearer <token>"
 ```
+
+In PowerShell, type `curl.exe`, as `curl` there is a different command.
 
 The first run returns `{"created":28,"updated":0}`. Running it again updates
 the existing trails instead of creating duplicates. Each import also rebuilds
@@ -112,8 +130,8 @@ cd backend
 ./gradlew test
 ```
 
-The backend tests need PostgreSQL running, plus `DB_PASSWORD` and
-`JWT_SECRET` set.
+On Windows, run `.\gradlew.bat test`. The backend tests need PostgreSQL
+running and the variables above set.
 
 ```bash
 cd mobile

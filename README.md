@@ -61,7 +61,7 @@ released. v0.2 will be released in January 2027.
 
 | Document | What it covers |
 |---|---|
-| [Getting started](docs/getting-started.md) | Set up the database, backend, trail data and app on your computer |
+| [Getting started](docs/getting-started.md) | Set up the database, backend, trail data and app on Windows, macOS or Linux |
 | [Development](docs/development.md) | Migrations, the smoke test, pull request checks, code docs and the website |
 | [Deployment and releases](docs/deployment.md) | Heroku, the release order, the signed app and release packages |
 | [API reference](docs/api.md) | Endpoints, login tokens and rate limits |
