@@ -88,6 +88,8 @@ void main() {
                   'lengthKm': 2.5,
                 },
               ],
+              'closed': true,
+              'closureReporters': 3,
             }),
             200,
           );
@@ -101,6 +103,8 @@ void main() {
       expect(detail.sharedPaths.single.trailId, 10);
       expect(detail.sharedPaths.single.name, 'Glenbarrow - Eco Walk');
       expect(detail.sharedPaths.single.lengthKm, 2.5);
+      expect(detail.closed, isTrue);
+      expect(detail.closureReporters, 3);
     },
   );
 

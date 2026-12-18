@@ -61,6 +61,7 @@ class Trail {
     this.trailhead,
     this.worstCondition,
     this.moreConditions = 0,
+    this.closed = false,
   }) : siteId = siteId ?? 'trail-$id',
        siteName = siteName ?? name;
 
@@ -99,10 +100,10 @@ class Trail {
       ? null
       : worstCondition;
 
-  /// Whether a closure has been reported on the route, or on a path it shares
-  /// with another route. Closures come before any other condition.
-  bool get isReportedClosed =>
-      worstCondition?.conditionType == ConditionType.closure;
+  /// Whether enough different walkers have reported the route closed, on the
+  /// route or on a path it shares, for it to be shown as closed. One report
+  /// alone only shows as a condition.
+  final bool closed;
 
   /// Where on the map a marker for the whole route goes: halfway along it,
   /// away from the trailhead's pin.
@@ -139,6 +140,7 @@ class Trail {
         _ => null,
       },
       moreConditions: (properties['moreConditions'] as num?)?.toInt() ?? 0,
+      closed: properties['closed'] as bool? ?? false,
     );
   }
 

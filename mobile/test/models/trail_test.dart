@@ -11,6 +11,7 @@ Map<String, dynamic> feature({
   String? waymarkColour = 'green',
   String? worstType,
   int? moreConditions,
+  bool? closed,
 }) => {
   'type': 'Feature',
   'id': 19,
@@ -27,6 +28,7 @@ Map<String, dynamic> feature({
         'reportedAt': '2026-12-18T09:00:00Z',
       },
     'moreConditions': ?moreConditions,
+    'closed': ?closed,
   },
   'geometry':
       geometry ??
@@ -58,19 +60,23 @@ void main() {
       expect(trail.waymarkColour, WaymarkColour.green);
     });
 
-    test('parses the worst condition: a closure closes the route, and a '
+    test('parses the worst condition and whether the route is closed, and a '
         'clear report is no problem', () {
       final closed = Trail.fromFeature(
-        feature(worstType: 'CLOSURE', moreConditions: 2),
+        feature(worstType: 'CLOSURE', moreConditions: 2, closed: true),
       );
       expect(closed.worstProblem?.conditionType, ConditionType.closure);
       expect(closed.moreConditions, 2);
-      expect(closed.isReportedClosed, isTrue);
+      expect(closed.closed, isTrue);
+
+      final reported = Trail.fromFeature(feature(worstType: 'CLOSURE'));
+      expect(reported.worstProblem?.conditionType, ConditionType.closure);
+      expect(reported.closed, isFalse);
 
       final clear = Trail.fromFeature(feature(worstType: 'CLEAR'));
       expect(clear.worstCondition?.conditionType, ConditionType.clear);
       expect(clear.worstProblem, isNull);
-      expect(clear.isReportedClosed, isFalse);
+      expect(clear.closed, isFalse);
 
       final none = Trail.fromFeature(feature());
       expect(none.worstCondition, isNull);

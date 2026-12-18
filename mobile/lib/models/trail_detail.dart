@@ -15,6 +15,8 @@ class TrailDetail {
     required this.currentConditions,
     required this.recentReports,
     this.sharedPaths = const [],
+    this.closed = false,
+    this.closureReporters = 0,
   });
 
   final int id;
@@ -34,6 +36,13 @@ class TrailDetail {
   /// The other routes that use part of the same path, the longest shared
   /// length first.
   final List<SharedPath> sharedPaths;
+
+  /// Whether enough different walkers have reported the trail closed for it
+  /// to be shown as closed.
+  final bool closed;
+
+  /// How many different walkers have reported a closure that still applies.
+  final int closureReporters;
 
   /// Parses the backend's `GET /api/trails/{id}` response.
   ///
@@ -63,6 +72,8 @@ class TrailDetail {
         for (final p in (json['sharedPaths'] as List? ?? const []))
           SharedPath.fromJson(p as Map<String, dynamic>),
       ],
+      closed: json['closed'] as bool? ?? false,
+      closureReporters: (json['closureReporters'] as num?)?.toInt() ?? 0,
     );
   }
 }

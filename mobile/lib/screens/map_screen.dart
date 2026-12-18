@@ -431,7 +431,7 @@ class _MapScreenState extends State<MapScreen> {
               alignment: Alignment.topLeft,
               child: RouteLegend(
                 problems: _trails.any((t) => t.worstProblem != null),
-                closures: _trails.any((t) => t.isReportedClosed),
+                closures: _trails.any((t) => t.closed),
               ),
             ),
           SafeArea(
@@ -556,7 +556,7 @@ class _MapScreenState extends State<MapScreen> {
               color: routeColour(trail, site).withValues(alpha: opacity),
               borderStrokeWidth: national ? 1.2 : 0,
               borderColor: Colors.black.withValues(alpha: opacity),
-              pattern: trail.isReportedClosed
+              pattern: trail.closed
                   ? StrokePattern.dashed(segments: [width * 2.5, width * 1.5])
                   : const StrokePattern.solid(),
             ),

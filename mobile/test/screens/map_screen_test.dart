@@ -85,6 +85,7 @@ Trail _trail(
   List<LatLng> line, {
   ConditionReport? worst,
   int more = 0,
+  bool closed = false,
 }) => Trail(
   id: id,
   name: 'Trail $id',
@@ -93,6 +94,7 @@ Trail _trail(
   lines: [line],
   worstCondition: worst,
   moreConditions: more,
+  closed: closed,
 );
 
 ConditionReport _current(ConditionType type, {Severity? severity}) =>
@@ -633,15 +635,22 @@ void main() {
     expect(_conditionMarkers, findsNothing);
   });
 
-  testWidgets('a route reported closed is drawn dashed and its card says so', (
+  testWidgets('a route reported closed by enough walkers is drawn dashed and '
+      'its card says so; a single closure report is only a condition', (
     tester,
   ) async {
-    final closed = _trail(1, const [
-      LatLng(53.0, -7.4),
-      LatLng(53.2, -7.4),
-    ], worst: _current(ConditionType.closure, severity: Severity.high));
-    final open = _trail(2, const [LatLng(53.0, -7.6), LatLng(53.0, -7.2)]);
-    await _pumpMap(tester, _FakeTrailApi([closed, open]));
+    final closure = _current(ConditionType.closure, severity: Severity.high);
+    final closed = _trail(
+      1,
+      const [LatLng(53.0, -7.4), LatLng(53.2, -7.4)],
+      worst: closure,
+      closed: true,
+    );
+    final reported = _trail(2, const [
+      LatLng(53.0, -7.6),
+      LatLng(53.0, -7.2),
+    ], worst: closure);
+    await _pumpMap(tester, _FakeTrailApi([closed, reported]));
     await tester.pump();
     await tester.pump();
 
@@ -650,13 +659,15 @@ void main() {
       drawn.singleWhere((p) => p.hitValue == closed).pattern.segments,
       isNotNull,
     );
-    expect(drawn.singleWhere((p) => p.hitValue == open).pattern.segments, null);
-    expect(find.text('Reported closed'), findsOneWidget);
+    expect(
+      drawn.singleWhere((p) => p.hitValue == reported).pattern.segments,
+      null,
+    );
+    expect(find.text('Reported closed by 2+ walkers'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Trail 1, 1 route, Closure, high'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Reported closed'), findsNWidgets(2));
+    expect(find.text('Reported closed'), findsOneWidget);
     expect(find.text('Closure, high'), findsOneWidget);
   });
 
