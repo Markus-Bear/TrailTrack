@@ -92,9 +92,14 @@ class ReportViewModel extends ChangeNotifier {
   /// Opens the phone's settings for this app, to allow location.
   Future<void> openLocationSettings() => _locationService.openSettings();
 
-  /// Adds the phone's current position as the report's location. An older
-  /// position is not used, as it would put the problem in the wrong place.
-  Future<void> useMyLocation() async {
+  /// Finds the phone's current position for the user to place on the trail
+  /// and confirm. It is not the report's location until it is confirmed with
+  /// [setLocation]. An older position is not used, as it would put the
+  /// problem in the wrong place.
+  ///
+  /// @return the position, or null if it was not found (then
+  ///         [locationError] says why) or is no longer needed
+  Future<LocationFound?> useMyLocation() async {
     _locating = true;
     _locationError = null;
     _settingsNeeded = false;
@@ -103,16 +108,17 @@ class ReportViewModel extends ChangeNotifier {
       allowLastKnown: false,
       precise: true,
     );
+    _locating = false;
     switch (result) {
-      case LocationFound(:final position):
-        _location = position;
-        _wholeTrail = false;
+      case LocationFound():
+        _notify();
+        return needsLocation && !_disposed ? result : null;
       case LocationUnavailable(:final reason, :final settingsNeeded):
         _locationError = _withAdvice(reason);
         _settingsNeeded = settingsNeeded;
+        _notify();
+        return null;
     }
-    _locating = false;
-    _notify();
   }
 
   /// Sets the report's location to a point picked on the map.
