@@ -6,7 +6,8 @@ import 'package:trailtrack/models/trail_detail.dart';
 
 void main() {
   group('ConditionReport', () {
-    test('parses a report from the API', () {
+    test('parses a report from the API, where the trail name, location and '
+        'severity are optional', () {
       final report = ConditionReport.fromJson({
         'id': 3,
         'trailId': 9,
@@ -21,9 +22,9 @@ void main() {
       expect(report.severity, Severity.high);
       expect(report.summary, 'Fallen tree, high');
       expect(report.reportedAt, DateTime.utc(2026, 10, 23, 7, 40, 32));
-    });
+      expect(report.location, isNull);
+      expect(report.trailName, isNull);
 
-    test('parses the trail name and location, which are optional', () {
       final located = ConditionReport.fromJson({
         'id': 5,
         'trailId': 10,
@@ -33,18 +34,18 @@ void main() {
         'reportedAt': '2026-10-23T07:40:32Z',
         'location': {'latitude': 53.1227, 'longitude': -7.4502},
       });
-      final unlocated = ConditionReport.fromJson({
-        'id': 6,
-        'conditionType': 'MUD',
-        'severity': 'LOW',
-        'reportedAt': '2026-10-23T07:40:32Z',
-      });
-
       expect(located.trailId, 10);
       expect(located.trailName, 'Glenbarrow - Eco Walk');
       expect(located.location, const LatLng(53.1227, -7.4502));
-      expect(unlocated.location, isNull);
-      expect(unlocated.trailName, isNull);
+
+      final clear = ConditionReport.fromJson({
+        'id': 4,
+        'conditionType': 'CLEAR',
+        'severity': null,
+        'reportedAt': '2026-10-23T07:40:32Z',
+      });
+      expect(clear.severity, isNull);
+      expect(clear.summary, 'Clear');
     });
 
     test('worst first means closures, then the severity, then the newest', () {
@@ -79,18 +80,6 @@ void main() {
 
       expect(report(ConditionType.clear).pin, isNull);
       expect(report(ConditionType.mud).pin, const LatLng(53.1227, -7.4502));
-    });
-
-    test('a clear report has no severity', () {
-      final report = ConditionReport.fromJson({
-        'id': 4,
-        'conditionType': 'CLEAR',
-        'severity': null,
-        'reportedAt': '2026-10-23T07:40:32Z',
-      });
-
-      expect(report.severity, isNull);
-      expect(report.summary, 'Clear');
     });
   });
 

@@ -48,24 +48,23 @@ void main() {
     expect(trails.single.name, 'Waterfall Loop');
   });
 
-  test('fetchTrails throws TrailApiException on a server error', () {
-    final api = TrailApi(
+  test('fetchTrails throws TrailApiException on a server error or when the '
+      'server is unreachable', () async {
+    final failing = TrailApi(
       baseUrl: 'http://example.test',
       client: MockClient((_) async => http.Response('oops', 500)),
     );
-    expect(api.fetchTrails(), throwsA(isA<TrailApiException>()));
-  });
+    await expectLater(failing.fetchTrails(), throwsA(isA<TrailApiException>()));
 
-  test(
-    'fetchTrails throws TrailApiException when the server is unreachable',
-    () {
-      final api = TrailApi(
-        baseUrl: 'http://example.test',
-        client: MockClient((_) async => throw http.ClientException('no route')),
-      );
-      expect(api.fetchTrails(), throwsA(isA<TrailApiException>()));
-    },
-  );
+    final unreachable = TrailApi(
+      baseUrl: 'http://example.test',
+      client: MockClient((_) async => throw http.ClientException('no route')),
+    );
+    await expectLater(
+      unreachable.fetchTrails(),
+      throwsA(isA<TrailApiException>()),
+    );
+  });
 
   test(
     'fetchTrailDetail calls /api/trails/{id} and parses the detail',
