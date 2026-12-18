@@ -34,10 +34,25 @@ class _HomeScreenState extends State<HomeScreen> {
   /// downloaded when the app starts.
   bool _walksOpened = false;
 
-  void _show(int tab) => setState(() {
-    _tab = tab;
-    _walksOpened = _walksOpened || tab == _walksTab;
-  });
+  /// Counts the times the map's tab is opened again, so the map fetches the
+  /// current conditions each time.
+  final _mapShown = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _mapShown.dispose();
+    super.dispose();
+  }
+
+  void _show(int tab) {
+    if (tab == _mapTab && _tab != _mapTab) {
+      _mapShown.value++;
+    }
+    setState(() {
+      _tab = tab;
+      _walksOpened = _walksOpened || tab == _walksTab;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
             api: _api,
             location: widget.location,
             onSearch: () => _show(_searchTab),
+            shown: _mapShown,
           ),
           SearchScreen(api: _api, location: widget.location, autofocus: false),
           if (_walksOpened)

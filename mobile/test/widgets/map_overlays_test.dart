@@ -106,13 +106,19 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('legend explains sign colours and National Waymarked Ways', (
-    tester,
-  ) async {
+  testWidgets('legend explains sign colours, National Waymarked Ways and, '
+      'while shown, condition markers and closed routes', (tester) async {
     await _pump(tester, const RouteLegend());
 
     expect(find.text('Colour of the trail signs'), findsOneWidget);
     expect(find.text('National Waymarked Way'), findsOneWidget);
+    expect(find.text('Reported closed'), findsNothing);
+    expect(find.text('Problem reported, by how bad'), findsNothing);
+
+    await _pump(tester, const RouteLegend(problems: true, closures: true));
+
+    expect(find.text('Reported closed'), findsOneWidget);
+    expect(find.text('Problem reported, by how bad'), findsOneWidget);
   });
 
   testWidgets('a selected route has a View details button', (tester) async {
