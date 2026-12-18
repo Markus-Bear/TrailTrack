@@ -30,6 +30,16 @@ else
   full=true
 fi
 
+# Git Bash on Windows has no uuidgen, so a random version 4 UUID is made there.
+new_uuid() {
+  if command -v uuidgen > /dev/null; then
+    uuidgen
+  else
+    printf '%04x%04x-%04x-4%03x-%04x-%04x%04x%04x\n' $RANDOM $RANDOM $RANDOM \
+      $((RANDOM & 0xfff)) $(((RANDOM & 0x3fff) | 0x8000)) $RANDOM $RANDOM $RANDOM
+  fi
+}
+
 clean_up() {
   if [ -n "$server" ]; then
     kill "$server" 2> /dev/null
@@ -185,7 +195,7 @@ check_writing() {
   check "an ordinary user cannot use the admin endpoints" 403 "$status"
 
   echo "Condition reports"
-  local report="{\"conditionType\": \"FALLEN_TREE\", \"severity\": \"HIGH\", \"clientRef\": \"$(uuidgen)\",
+  local report="{\"conditionType\": \"FALLEN_TREE\", \"severity\": \"HIGH\", \"clientRef\": \"$(new_uuid)\",
     \"location\": {\"latitude\": $lat, \"longitude\": $lon}}"
   call POST "/api/trails/$trail/reports" "$mary" "$report"
   check "a located report is stored" 201 "$status"
@@ -207,14 +217,14 @@ check_writing() {
   check "the map shows it for that route too" "$id" \
     "$(json ".features[] | select(.id == $sharing) | .properties.worstCondition.id")"
   call POST "/api/trails/$trail/reports" "$mary" "{\"conditionType\": \"MUD\", \"severity\": \"LOW\",
-    \"clientRef\": \"$(uuidgen)\", \"location\": {\"latitude\": 52, \"longitude\": -9}}"
+    \"clientRef\": \"$(new_uuid)\", \"location\": {\"latitude\": 52, \"longitude\": -9}}"
   check "a location far from the trail is refused" 400 "$status"
 
   echo "Community walks"
   local walk new_walk
   new_walk="{\"trailId\": $trail, \"title\": \"Smoke test walk\", \"maxAttendees\": 2,
     \"meetingPoint\": \"The car park\",
-    \"clientRef\": \"$(uuidgen)\", \"scheduledAt\": \"$(jq -rn 'now + 3 * 86400 | todate')\"}"
+    \"clientRef\": \"$(new_uuid)\", \"scheduledAt\": \"$(jq -rn 'now + 3 * 86400 | todate')\"}"
   call POST /api/walks "$mary" "$new_walk"
   check "a user can organise a walk" 201 "$status"
   walk="$(json .id)"

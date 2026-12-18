@@ -2,7 +2,8 @@
 # Builds signed release APKs of the app, one per CPU architecture, that talk
 # to the given backend.
 #
-# The keystore password is read from the macOS login Keychain entry made by
+# The keystore password is read from TRAILTRACK_KEYSTORE_PASSWORD when it is
+# set, otherwise from the macOS login Keychain entry made by
 # scripts/create-signing-key.sh. The APKs are written to
 # mobile/build/app/outputs/flutter-apk/.
 #
@@ -27,15 +28,27 @@ if [[ ! -f "$TRAILTRACK_KEYSTORE" ]]; then
     exit 1
 fi
 
-TRAILTRACK_KEYSTORE_PASSWORD="$(security find-generic-password -s trailtrack-upload-keystore -a upload -w)"
+if [[ -z "${TRAILTRACK_KEYSTORE_PASSWORD:-}" ]]; then
+    if ! command -v security > /dev/null; then
+        echo "Set TRAILTRACK_KEYSTORE_PASSWORD to the keystore's password." >&2
+        exit 1
+    fi
+    TRAILTRACK_KEYSTORE_PASSWORD="$(security find-generic-password -s trailtrack-upload-keystore -a upload -w)"
+fi
 export TRAILTRACK_KEYSTORE TRAILTRACK_KEYSTORE_PASSWORD
 
 cd "$(dirname "$0")/../mobile"
 flutter build apk --release --split-per-abi --dart-define=API_BASE_URL="$API_BASE_URL"
 
 # Confirms each APK is signed with the upload key, not the debug key.
-SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-APKSIGNER="$(ls -d "$SDK"/build-tools/*/apksigner | sort -V | tail -n 1)"
+# The Android Studio default on macOS, Linux and Windows, unless ANDROID_HOME is set.
+case "$(uname -s)" in
+    Darwin) SDK_DEFAULT="$HOME/Library/Android/sdk" ;;
+    MINGW* | MSYS* | CYGWIN*) SDK_DEFAULT="${LOCALAPPDATA:-}/Android/Sdk" ;;
+    *) SDK_DEFAULT="$HOME/Android/Sdk" ;;
+esac
+SDK="${ANDROID_HOME:-$SDK_DEFAULT}"
+APKSIGNER="$(ls -d "$SDK"/build-tools/*/apksigner "$SDK"/build-tools/*/apksigner.bat 2> /dev/null | sort -V | tail -n 1)"
 EXPECTED="$(keytool -list -v -keystore "$TRAILTRACK_KEYSTORE" -storepass:env TRAILTRACK_KEYSTORE_PASSWORD -alias upload \
     | awk '/SHA256:/ {print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
 for apk in build/app/outputs/flutter-apk/app-*-release.apk; do

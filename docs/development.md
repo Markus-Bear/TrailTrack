@@ -3,6 +3,9 @@
 Tasks for working on TrailTrack once it runs locally (see
 [Getting started](getting-started.md)).
 
+The scripts in `scripts/` are Bash scripts. On Windows, run them from Git Bash,
+which comes with [Git for Windows](https://gitforwindows.org/).
+
 ## Database migrations
 
 The schema is managed by [Flyway](https://flywaydb.org/). Every change to it
@@ -28,6 +31,11 @@ at version 1. This keeps all its data:
 SPRING_FLYWAY_BASELINE_ON_MIGRATE=true ./gradlew bootRun
 ```
 
+```powershell
+$env:SPRING_FLYWAY_BASELINE_ON_MIGRATE = 'true'; .\gradlew.bat bootRun
+Remove-Item Env:SPRING_FLYWAY_BASELINE_ON_MIGRATE
+```
+
 After that, start the backend normally.
 
 ## Run the smoke test
@@ -43,8 +51,9 @@ registers users, reports a condition and organises a walk. It also runs the
 app's own API code against the backend. The database is deleted afterwards,
 so the development data is never touched.
 
-It needs `curl`, `jq`, the Flutter SDK, PostgreSQL running, `DB_PASSWORD` set
-and an internet connection.
+It needs `curl`, [`jq`](https://jqlang.org/download/), the Flutter SDK,
+PostgreSQL running with its `psql` tools on the path, `DB_PASSWORD` set and an
+internet connection.
 
 To check a running server instead, for example after deploying, give its
 address. This only reads, so nothing is created on the server:
@@ -64,6 +73,11 @@ GitHub Actions runs these on every pull request and every push to `main`:
 The smoke test imports the trails from the live register, so it can also fail
 when that service is down.
 
+A separate Windows build builds the backend and the app and runs the app tests
+on Windows. It runs on pull requests that change the build setup (the Gradle
+files, `mobile/pubspec.yaml`, `mobile/pubspec.lock` or `mobile/android/`), when
+a version is tagged and from the Actions tab with "Run workflow".
+
 ## Build the code documentation
 
 The backend is documented with Doxygen and the app with `dart doc`, since
@@ -79,8 +93,10 @@ the repository root:
 | Backend | `backend/build/docs/doxygen/html/index.html`, with class diagrams |
 | App | `mobile/build/docs/api/index.html` |
 
-This needs Doxygen and Graphviz (on macOS: `brew install doxygen graphviz`)
-plus the Flutter SDK. The generated HTML is not committed. It is attached to
+This needs [Doxygen](https://www.doxygen.nl/download.html) and
+[Graphviz](https://graphviz.org/download/) plus the Flutter SDK. On macOS:
+`brew install doxygen graphviz`. On Ubuntu or Debian:
+`sudo apt install doxygen graphviz`. The generated HTML is not committed. It is attached to
 each GitHub release instead.
 
 ## Build the website
