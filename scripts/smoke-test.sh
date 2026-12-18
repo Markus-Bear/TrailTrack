@@ -94,7 +94,14 @@ start_backend() {
   for _ in $(seq 60); do
     kill -0 "$server" 2> /dev/null || break
     call GET /api/trails
-    [ "$status" = 200 ] && return
+    [ "$status" = 200 ] && break
+    sleep 1
+  done
+  # The server answers before its startup tasks finish, one of which creates
+  # the administrator.
+  for _ in $(seq 30); do
+    [ "$status" = 200 ] || break
+    grep -q "Created the administrator account" "$work/server.log" && return
     sleep 1
   done
   tail -20 "$work/server.log" >&2
