@@ -35,6 +35,13 @@ class _PhoneUnderTrees extends GeolocatorPlatform {
   );
 }
 
+/// A phone that only allows its approximate location.
+class _PhoneAllowingApproximate extends _PhoneUnderTrees {
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async =>
+      LocationAccuracyStatus.reduced;
+}
+
 /// A phone that gives the readings it is told to, then stops.
 class _PhoneGivingReadings extends _PhoneUnderTrees {
   _PhoneGivingReadings(this.accuracies);
@@ -54,10 +61,10 @@ class _PhoneGivingReadings extends _PhoneUnderTrees {
       ]);
 }
 
-Position _reading(double latitude, double accuracy) => Position(
+Position _reading(double latitude, double accuracy, {DateTime? at}) => Position(
   latitude: latitude,
   longitude: -7.4,
-  timestamp: DateTime(2026),
+  timestamp: at ?? DateTime.now(),
   accuracy: accuracy,
   altitude: 0,
   altitudeAccuracy: 0,
@@ -108,6 +115,25 @@ void main() {
     expect((await early)?.latitude, 53.2);
     expect(phone.hasListener, isFalse);
 
+    // A stored reading from before the wait is skipped, however accurate.
+    final stored = StreamController<Position>();
+    addTearDown(stored.close);
+    final fresh = bestReading(
+      stored.stream,
+      within: const Duration(minutes: 1),
+      goodEnoughMetres: 8,
+    );
+    stored
+      ..add(
+        _reading(
+          53.3,
+          3,
+          at: DateTime.now().subtract(const Duration(minutes: 5)),
+        ),
+      )
+      ..add(_reading(53.4, 7));
+    expect((await fresh)?.latitude, 53.4);
+
     final silent = StreamController<Position>();
     addTearDown(silent.close);
     final none = await bestReading(
@@ -118,10 +144,44 @@ void main() {
     expect(none, isNull);
   });
 
-  test('with no current position the last known one is given', () async {
+  test('a reading exactly 30 m out is precise enough for a pin and 31 m is '
+      'not', () async {
+    expect(DeviceLocationService.preciseEnough(30), isTrue);
+    expect(DeviceLocationService.preciseEnough(31), isFalse);
+
+    GeolocatorPlatform.instance = _PhoneGivingReadings([30]);
+    final found = await const DeviceLocationService().currentPosition(
+      allowLastKnown: false,
+      precise: true,
+    );
+    expect((found as LocationFound).accuracyMetres, 30);
+
+    GeolocatorPlatform.instance = _PhoneGivingReadings([31]);
+    final refused = await const DeviceLocationService().currentPosition(
+      allowLastKnown: false,
+      precise: true,
+    );
+    expect(refused, isA<LocationUnavailable>());
+  });
+
+  test('approximate location only is refused for a pin and points to the '
+      'settings', () async {
+    GeolocatorPlatform.instance = _PhoneAllowingApproximate();
+    final result = await const DeviceLocationService().currentPosition(
+      precise: true,
+    );
+
+    expect((result as LocationUnavailable).settingsNeeded, isTrue);
+    expect(result.reason, contains('approximate'));
+  });
+
+  test('with no current position the last known one is given, saying when '
+      'the phone found it', () async {
     final result = await const DeviceLocationService().currentPosition();
 
     expect((result as LocationFound).position, const LatLng(53.1, -7.4));
+    expect(result.lastKnownAt, DateTime(2026));
+    expect(result.accuracyMetres, 10);
   });
 
   test('the last known position is not given when it is not allowed', () async {

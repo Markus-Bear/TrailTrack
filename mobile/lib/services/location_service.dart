@@ -11,12 +11,16 @@ sealed class LocationResult {
 
 /// The phone's position was found.
 class LocationFound extends LocationResult {
-  const LocationFound(this.position, {this.accuracyMetres});
+  const LocationFound(this.position, {this.accuracyMetres, this.lastKnownAt});
 
   final LatLng position;
 
   /// How far out the position may be, in metres, if known.
   final double? accuracyMetres;
+
+  /// When the phone found this position, if it is the last one it knew
+  /// rather than a current one; null for a current position.
+  final DateTime? lastKnownAt;
 }
 
 /// The position could not be found, e.g. location is off or permission was
@@ -65,6 +69,13 @@ class DeviceLocationService implements LocationService {
   /// A reading this accurate, in metres, ends the wait at once.
   static const goodEnoughMetres = 8.0;
 
+  /// Whether a reading is accurate enough for a pin on the trail.
+  ///
+  /// @param accuracyMetres how far out the reading may be
+  /// @return true when it is at most [maxPinErrorMetres] out
+  static bool preciseEnough(double accuracyMetres) =>
+      accuracyMetres <= maxPinErrorMetres;
+
   @override
   Future<void> openSettings() => Geolocator.openAppSettings();
 
@@ -95,10 +106,12 @@ class DeviceLocationService implements LocationService {
             LocationAccuracyStatus.reduced) {
       return const LocationUnavailable(
         'Only your approximate location is allowed, which is not precise '
-        'enough for a pin.',
+        'enough for a pin. Allow precise location in settings.',
+        settingsNeeded: true,
       );
     }
     if (precise) {
+      final asked = DateTime.now();
       final best = await bestReading(
         // Android's own location manager, rather than Google Play services,
         // which asks users to share sensor and wireless data with Google.
@@ -111,11 +124,12 @@ class DeviceLocationService implements LocationService {
         ),
         within: readingTime,
         goodEnoughMetres: goodEnoughMetres,
+        since: asked,
       );
       if (best == null) {
         return const LocationUnavailable('Could not find your location.');
       }
-      if (best.accuracy > maxPinErrorMetres) {
+      if (!preciseEnough(best.accuracy)) {
         return LocationUnavailable(
           'Your location is only accurate to about '
           '${best.accuracy.round()} m here, which is not enough for a pin.',
@@ -146,7 +160,11 @@ class DeviceLocationService implements LocationService {
             )
           : null;
       if (last != null) {
-        return LocationFound(LatLng(last.latitude, last.longitude));
+        return LocationFound(
+          LatLng(last.latitude, last.longitude),
+          accuracyMetres: last.accuracy,
+          lastKnownAt: last.timestamp,
+        );
       }
       return const LocationUnavailable('Could not find your location.');
     }
@@ -154,17 +172,22 @@ class DeviceLocationService implements LocationService {
 }
 
 /// Listens to position readings and keeps the most accurate one. Readings
-/// that fail are skipped.
+/// that fail, and readings the phone made before the wait began, are skipped:
+/// a stored reading can arrive first and would end the wait with an old
+/// position.
 ///
 /// @param readings the phone's position readings
 /// @param within how long to listen for
 /// @param goodEnoughMetres a reading at least this accurate ends the wait
+/// @param since readings made before this are skipped; defaults to now
 /// @return the most accurate reading, or null if there was none
 Future<Position?> bestReading(
   Stream<Position> readings, {
   required Duration within,
   required double goodEnoughMetres,
+  DateTime? since,
 }) async {
+  final start = since ?? DateTime.now();
   Position? best;
   final done = Completer<void>();
   void finish() {
@@ -174,6 +197,7 @@ Future<Position?> bestReading(
   final timer = Timer(within, finish);
   final subscription = readings.listen(
     (reading) {
+      if (reading.timestamp.isBefore(start)) return;
       if (best == null || reading.accuracy < best!.accuracy) best = reading;
       if (reading.accuracy <= goodEnoughMetres) finish();
     },
