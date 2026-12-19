@@ -28,6 +28,19 @@ network does.
 Matched against OpenStreetMap, the network has 99.5% precision and 98.8%
 recall ([evaluation](../evaluation/network-matching/RESULTS.md)).
 
+## Closures
+
+A trail counts as closed once two different users have reported a closure at
+the same spot (within 100 m), on the trail or on a path it shares. A closure
+without a location covers the whole trail, so it counts with every closure on
+that trail. More reports from one user count once, and only accounts that were
+a day old when they reported count, so new accounts cannot close a trail.
+
+Until then a closure shows as a condition that is not confirmed. A closed
+trail needs clear reports from two different users to open again, or the
+closures to expire after 30 days. A clear report ends only the reports made on
+its own trail, wherever they show.
+
 ## Database schema
 
 [Flyway](https://flywaydb.org/) manages the schema. Each migration file runs
