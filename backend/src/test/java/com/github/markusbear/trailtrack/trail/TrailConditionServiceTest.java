@@ -15,6 +15,7 @@ import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
 import com.github.markusbear.trailtrack.report.Severity;
 import com.github.markusbear.trailtrack.report.SharedReportRow;
+import com.github.markusbear.trailtrack.trail.TrailConditionService.Counted;
 import com.github.markusbear.trailtrack.user.User;
 import java.time.Duration;
 import java.time.Instant;
@@ -64,6 +65,7 @@ class TrailConditionServiceTest {
         report.setReportedAt(Instant.now().minus(age));
         User reporter = new User();
         reporter.setId(100 + id);
+        reporter.setCreatedAt(Instant.EPOCH);
         report.setUser(reporter);
         return report;
     }
@@ -227,26 +229,98 @@ class TrailConditionServiceTest {
         assertThat(conditions.recent()).extracting(ReportResponse::id).containsExactly(2L, 1L);
     }
 
-    @Test
-    @DisplayName("a closure counts the different users who reported it since the newest CLEAR, while it lasts")
-    void closureReportersAreCounted() {
-        Map<Long, Long> reporterOf = Map.of(1L, 7L, 2L, 7L, 3L, 8L, 4L, 9L, 5L, 10L, 6L, 11L);
-        List<ReportResponse> newestFirst = List.of(
-                report(1, ConditionType.CLOSURE, Severity.HIGH, 1, null),
-                report(2, ConditionType.CLOSURE, Severity.HIGH, 2, 50),
-                report(3, ConditionType.MUD, Severity.LOW, 3, null),
-                report(4, ConditionType.CLOSURE, Severity.LOW, 24 * 31, null),
-                report(5, ConditionType.CLEAR, null, 24 * 32, null),
-                report(6, ConditionType.CLOSURE, Severity.HIGH, 24 * 33, null));
+    // A report on another trail, as shared over a path.
+    private static ReportResponse on(long trailId, ReportResponse report) {
+        return new ReportResponse(report.id(), trailId, report.conditionType(), report.severity(), report.note(),
+                report.status(), report.reportedAt(), "Trail " + trailId, report.location());
+    }
 
-        // Users 7 and 7 again; 9's closure has expired and 11's came before a CLEAR.
-        assertThat(TrailConditionService.closureReporters(newestFirst, NOW, r -> reporterOf.get(r.id())))
-                .isEqualTo(1);
-        assertThat(TrailConditionService.closureReporters(
-                List.of(newestFirst.get(0), report(3, ConditionType.CLOSURE, Severity.LOW, 3, null)), NOW,
-                r -> reporterOf.get(r.id()))).isEqualTo(2);
-        assertThat(new TrailConditions(List.of(), List.of(), 1).closed()).isFalse();
-        assertThat(new TrailConditions(List.of(), List.of(), 2).closed()).isTrue();
+    private static Counted by(long userId, ReportResponse report) {
+        return new Counted(report, userId, true);
+    }
+
+    private static Counted byNewAccount(long userId, ReportResponse report) {
+        return new Counted(report, userId, false);
+    }
+
+    private static ReportResponse closure(long id, int hoursAgo, Integer metresNorth) {
+        return report(id, ConditionType.CLOSURE, Severity.HIGH, hoursAgo, metresNorth);
+    }
+
+    private static ReportResponse clear(long id, int hoursAgo) {
+        return report(id, ConditionType.CLEAR, null, hoursAgo, null);
+    }
+
+    private static TrailConditions on9(Counted... reports) {
+        return TrailConditionService.conditions(9L, List.of(reports), NOW);
+    }
+
+    @Test
+    @DisplayName("a trail is closed once two different trusted users report a closure at the same spot")
+    void closureNeedsTwoUsersAtOneSpot() {
+        Counted first = by(7, closure(1, 5, 0));
+        Counted again = by(7, closure(2, 4, 20));
+        Counted farAway = by(8, closure(3, 3, 300));
+
+        assertThat(on9(first, again, farAway).closureReporters()).isEqualTo(1);
+        assertThat(on9(first, again, farAway).closed()).isFalse();
+        assertThat(on9(first, farAway, byNewAccount(9, closure(4, 2, 50))).closed()).isFalse();
+        TrailConditions confirmed = on9(first, farAway, by(9, closure(4, 2, 50)));
+        assertThat(confirmed.closureReporters()).isEqualTo(2);
+        assertThat(confirmed.closed()).isTrue();
+        // The confirmed spot's newest closure comes before the newer one that is not confirmed.
+        assertThat(confirmed.current()).extracting(ReportResponse::id).containsExactly(4L, 3L);
+    }
+
+    @Test
+    @DisplayName("a closure without a location counts with every closure on its own trail")
+    void unlocatedClosureCountsEverywhereOnItsTrail() {
+        Counted shared = by(7, on(11, closure(1, 5, 0)));
+
+        assertThat(on9(shared, by(8, closure(2, 4, null))).closed()).isTrue();
+        assertThat(on9(by(7, closure(1, 5, null)), by(8, closure(2, 4, null))).closed()).isTrue();
+        assertThat(on9(shared, by(8, on(12, closure(2, 4, 500)))).closed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a CLEAR ends the reports made on its own trail before it, wherever they show")
+    void clearEndsOnlyItsOwnTrailsReports() {
+        Counted sharedClosure = by(7, on(11, closure(1, 5, 0)));
+        Counted mud = by(8, report(2, ConditionType.MUD, Severity.LOW, 4, null));
+        Counted clearHere = by(9, clear(3, 3));
+
+        TrailConditions afterOwnClear = on9(sharedClosure, mud, clearHere);
+        assertThat(afterOwnClear.current()).extracting(ReportResponse::id).containsExactly(1L);
+        assertThat(afterOwnClear.recent()).extracting(ReportResponse::id).containsExactly(3L, 2L, 1L);
+
+        Counted clearThere = by(10, on(11, clear(4, 2)));
+        TrailConditions afterBoth = on9(sharedClosure, mud, clearHere, clearThere);
+        assertThat(afterBoth.current()).extracting(ReportResponse::id).containsExactly(3L);
+        // The other trail's CLEAR is about that trail, so it is not listed here.
+        assertThat(afterBoth.recent()).extracting(ReportResponse::id).containsExactly(3L, 2L, 1L);
+    }
+
+    @Test
+    @DisplayName("a confirmed closure opens again only on CLEAR reports from two different trusted users")
+    void confirmedClosureNeedsTwoClears() {
+        Counted first = by(7, closure(1, 6, 0));
+        Counted second = by(8, closure(2, 5, 10));
+
+        TrailConditions oneSaysOpen = on9(first, second, by(9, clear(3, 4)));
+        assertThat(oneSaysOpen.closed()).isTrue();
+        assertThat(oneSaysOpen.openReporters()).isEqualTo(1);
+
+        TrailConditions stillOne = on9(first, second, by(9, clear(3, 4)), byNewAccount(10, clear(4, 3)),
+                by(9, clear(5, 2)));
+        assertThat(stillOne.closed()).isTrue();
+        assertThat(stillOne.openReporters()).isEqualTo(1);
+
+        TrailConditions open = on9(first, second, by(9, clear(3, 4)), by(11, clear(6, 1)));
+        assertThat(open.closed()).isFalse();
+        assertThat(open.current()).extracting(ReportResponse::id).containsExactly(6L);
+
+        // A closure nobody else confirmed is ended by one CLEAR.
+        assertThat(on9(first, by(9, clear(3, 4))).current()).extracting(ReportResponse::id).containsExactly(3L);
     }
 
     @Test

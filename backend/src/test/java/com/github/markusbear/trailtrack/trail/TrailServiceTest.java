@@ -75,7 +75,7 @@ class TrailServiceTest {
         ReportResponse closure = report(5, ConditionType.CLOSURE, Severity.LOW);
         ReportResponse mud = report(6, ConditionType.MUD, Severity.HIGH);
 
-        TrailFeatureCollection result = serve(Map.of(1L, new TrailConditions(List.of(closure, mud), List.of(), 2)),
+        TrailFeatureCollection result = serve(Map.of(1L, new TrailConditions(List.of(closure, mud), List.of(), 2, 0)),
                 summary(1, "Walk A", null, 3),
                 summary(2, "Walk B", null, 3));
 
