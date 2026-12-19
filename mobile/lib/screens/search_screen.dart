@@ -240,6 +240,7 @@ class _ResultRow extends StatelessWidget {
                     ),
                     Text(result.summary, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 8),
+                    ClosureStatus(result.worstCondition, closed: result.closed),
                     WorstCondition(
                       result.worstCondition,
                       more: result.moreConditions,

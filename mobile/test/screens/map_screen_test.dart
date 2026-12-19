@@ -389,7 +389,7 @@ void main() {
     );
     for (final (chip, pins, worst) in [
       ('Waterfall Loop', 2, 'Fallen tree, high'),
-      (null, 4, 'Closure, low'),
+      (null, 4, 'Closure'),
     ]) {
       await tester.pumpWidget(const SizedBox());
       await _pumpMap(tester, api);
@@ -665,10 +665,17 @@ void main() {
     );
     expect(find.text('Reported closed by 2+ walkers'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Trail 1, 1 route, Closure, high'));
+    // Screen readers hear whether each closure is confirmed.
+    expect(
+      find.bySemanticsLabel('Trail 2, 1 route, Closure, closure not confirmed'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.bySemanticsLabel('Trail 1, 1 route, Closure, reported closed'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Reported closed'), findsOneWidget);
-    expect(find.text('Closure, high'), findsOneWidget);
+    expect(find.text('Closure'), findsOneWidget);
   });
 
   testWidgets('returning to the map shows conditions reported in the meantime, '

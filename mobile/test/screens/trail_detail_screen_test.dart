@@ -351,9 +351,9 @@ void main() {
     expect(three[2].top, three[0].bottom + 10);
   });
 
-  testWidgets('a single closure report says nobody has confirmed it, naming '
+  testWidgets('a single closure report says it is not confirmed, naming '
       'the route it was made on when that is another one; two walkers make it '
-      'reported closed', (tester) async {
+      'reported closed, and one may say it is open again', (tester) async {
     ConditionReport closure({int? trailId, String? trailName}) =>
         ConditionReport(
           id: 7,
@@ -377,9 +377,9 @@ void main() {
     expect(find.text('Closure reported'), findsOneWidget);
     expect(
       find.textContaining(
-        'A walker reported the path this route shares with '
-        'Glenbarrow - Ridge of Capard closed 3 hours ago.\n'
-        'Nobody else has confirmed it yet.',
+        'A closure was reported on the path this route shares with '
+        'Glenbarrow - Ridge of Capard 3 hours ago.\n'
+        'It is not confirmed yet.',
       ),
       findsOneWidget,
     );
@@ -387,6 +387,7 @@ void main() {
     api.detail = testTrailDetail(
       reports: [closure(trailId: 9)],
       closureReporters: 2,
+      openReporters: 1,
     );
     await tester.drag(find.byType(ListView), const Offset(0, 300));
     await tester.pumpAndSettle();
@@ -394,10 +395,11 @@ void main() {
     expect(find.text('Reported closed'), findsOneWidget);
     expect(
       find.textContaining(
-        '2 walkers have reported this route closed, most recently 3 hours ago.',
+        '2 walkers have reported this route closed, most recently 3 hours '
+        'ago.\nOne walker says it is open again.',
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('Nobody else'), findsNothing);
+    expect(find.textContaining('not confirmed'), findsNothing);
   });
 }

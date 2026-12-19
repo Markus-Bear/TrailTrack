@@ -12,6 +12,8 @@ TrailSearchResult searchResult(
   String name, {
   double? distanceKm,
   int moreConditions = 0,
+  ConditionType worst = ConditionType.mud,
+  bool closed = false,
 }) => TrailSearchResult(
   id: id,
   name: name,
@@ -21,13 +23,14 @@ TrailSearchResult searchResult(
   worstCondition: id == 9
       ? ConditionReport(
           id: 3,
-          conditionType: ConditionType.mud,
+          conditionType: worst,
           severity: Severity.moderate,
           note: null,
           reportedAt: DateTime.now(),
         )
       : null,
   moreConditions: moreConditions,
+  closed: closed,
 );
 
 /// Records each search and answers with [results].

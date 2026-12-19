@@ -203,6 +203,7 @@ class _DetailBody extends StatelessWidget {
             closure,
             trailId: detail.id,
             reporters: detail.closed ? detail.closureReporters : 1,
+            saidOpen: detail.openReporters > 0,
             now: now,
           ),
           const SizedBox(height: 16),
@@ -323,18 +324,22 @@ class _ClosedBanner extends StatelessWidget {
     this.closure, {
     required this.trailId,
     required this.reporters,
+    required this.saidOpen,
     required this.now,
   });
 
-  /// The newest of the worst closures.
+  /// The newest closure at the spot most walkers reported.
   final ConditionReport closure;
 
   /// The trail whose page this is.
   final int trailId;
 
-  /// How many different walkers reported it closed: 1 until the route counts
-  /// as closed.
+  /// How many different walkers reported it closed at one spot: 1 until the
+  /// route counts as closed.
   final int reporters;
+
+  /// Whether a walker has said a confirmed closure is open again.
+  final bool saidOpen;
   final DateTime now;
 
   @override
@@ -376,13 +381,14 @@ class _ClosedBanner extends StatelessWidget {
                     ),
                     Text(
                       [
-                        if (reporters > 1)
+                        if (reporters > 1) ...[
                           '$reporters walkers have reported $where closed, '
-                              'most recently ${timeAgo(closure.reportedAt, now)}.'
-                        else ...[
-                          'A walker reported $where closed '
+                              'most recently ${timeAgo(closure.reportedAt, now)}.',
+                          if (saidOpen) 'One walker says it is open again.',
+                        ] else ...[
+                          'A closure was reported on $where '
                               '${timeAgo(closure.reportedAt, now)}.',
-                          'Nobody else has confirmed it yet.',
+                          'It is not confirmed yet.',
                         ],
                         if (closure.note != null) closure.note!,
                         'Check before you set out.',

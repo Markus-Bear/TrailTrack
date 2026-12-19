@@ -267,6 +267,46 @@ class NoConditionsPill extends StatelessWidget {
   }
 }
 
+/// Says whether a trail's closure is confirmed.
+///
+/// @param worst the trail's worst current condition
+/// @param closed whether enough different walkers reported a closure at one
+///        spot for the trail to count as closed
+/// @return "Reported closed", "Closure not confirmed", or null when the worst
+///         condition is not a closure
+String? closureStatus(ConditionReport? worst, {required bool closed}) {
+  if (worst?.conditionType != ConditionType.closure) return null;
+  return closed ? 'Reported closed' : 'Closure not confirmed';
+}
+
+/// Whether a trail's closure is confirmed, above its worst condition, or
+/// nothing when the worst condition is not a closure.
+class ClosureStatus extends StatelessWidget {
+  const ClosureStatus(this.worst, {super.key, required this.closed});
+
+  /// The trail's worst current condition.
+  final ConditionReport? worst;
+
+  /// Whether the trail counts as closed.
+  final bool closed;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = closureStatus(worst, closed: closed);
+    if (status == null) return const SizedBox.shrink();
+    final style = Theme.of(context).textTheme.titleSmall;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        status,
+        style: closed
+            ? style?.copyWith(color: ConditionColours.high.onFill)
+            : style,
+      ),
+    );
+  }
+}
+
 /// A trail's worst current condition as a pill, with how many more it has, or
 /// a pill saying it has none.
 class WorstCondition extends StatelessWidget {
