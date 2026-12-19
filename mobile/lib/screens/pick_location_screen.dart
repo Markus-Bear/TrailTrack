@@ -138,9 +138,7 @@ class _PickLocationScreenState extends State<PickLocationScreen> {
                 position: mine == null
                     ? null
                     : AccuracyCircle(mine.position, mine.accuracyMetres ?? 0),
-                focus: widget.initial == null && _tooFarMetres == null
-                    ? _picked
-                    : null,
+                focus: _tooFarMetres == null ? _picked : null,
                 onTap: _pick,
               ),
             ),

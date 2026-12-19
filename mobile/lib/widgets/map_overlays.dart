@@ -313,7 +313,7 @@ class RouteLegend extends StatelessWidget {
         children: [
           key,
           const SizedBox(width: 8),
-          Text(meaning, style: style),
+          Flexible(child: Text(meaning, style: style)),
         ],
       ),
     );

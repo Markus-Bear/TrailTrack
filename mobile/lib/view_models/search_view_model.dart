@@ -42,6 +42,7 @@ class SearchViewModel extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   String? _locationMessage;
+  bool _locationSettingsNeeded = false;
   Timer? _typing;
   int _latestRequest = 0;
   bool _disposed = false;
@@ -71,6 +72,12 @@ class SearchViewModel extends ChangeNotifier {
   /// Why "Near me" could not be used, or null.
   String? get locationMessage => _locationMessage;
 
+  /// Whether location can now only be allowed in the phone's settings.
+  bool get locationSettingsNeeded => _locationSettingsNeeded;
+
+  /// Opens this app's page in the phone's settings.
+  Future<void> openLocationSettings() => _location.openSettings();
+
   /// Called as the user types; searches once they pause.
   void setQuery(String query) {
     _query = query;
@@ -83,6 +90,7 @@ class SearchViewModel extends ChangeNotifier {
   /// by name and [locationMessage] says why.
   Future<void> setNearMe(bool on) async {
     _locationMessage = null;
+    _locationSettingsNeeded = false;
     if (!on) {
       _nearMe = false;
       _position = null;
@@ -97,10 +105,11 @@ class SearchViewModel extends ChangeNotifier {
     switch (result) {
       case LocationFound(:final position):
         _position = position;
-      case LocationUnavailable(:final reason):
+      case LocationUnavailable(:final reason, :final settingsNeeded):
         _nearMe = false;
         _position = null;
         _locationMessage = '$reason Searching by name only.';
+        _locationSettingsNeeded = settingsNeeded;
     }
     await search();
   }

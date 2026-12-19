@@ -81,6 +81,10 @@ class _MapScreenState extends State<MapScreen> {
   /// The phone's position, once the user asks to see it. Kept only on the
   /// map, never sent anywhere.
   LatLng? _myPosition;
+  double? _myAccuracyMetres;
+
+  /// The oldest last known position "Show my location" draws.
+  static const _maxLastKnownAge = Duration(minutes: 2);
   bool _locating = false;
   String? _error;
 
@@ -156,6 +160,9 @@ class _MapScreenState extends State<MapScreen> {
             ? _siteOf(_selectedTrail!)
             : _siteById[_selectedSite?.id];
       });
+      // Reports made elsewhere, e.g. from a search result, get their pins.
+      _pinsByTrail.clear();
+      await _loadPins();
     } on TrailApiException {
       // Keeps the conditions already shown.
     }
@@ -267,16 +274,27 @@ class _MapScreenState extends State<MapScreen> {
       );
   }
 
-  /// Shows the phone's position on the map and centres on it, asking for
-  /// location permission the first time.
+  /// Shows the phone's position on the map, with how far out it may be, and
+  /// centres on it, asking for location permission the first time. A last
+  /// known position older than [_maxLastKnownAge] is refused, as it would be
+  /// drawn as where the walker is now.
   Future<void> _showMyLocation() async {
     setState(() => _locating = true);
-    final result = await _location.currentPosition();
+    var result = await _location.currentPosition();
     if (!mounted) return;
     setState(() => _locating = false);
+    if (result case LocationFound(:final lastKnownAt?)
+        when DateTime.now().difference(lastKnownAt) > _maxLastKnownAge) {
+      result = const LocationUnavailable(
+        'Could not find where you are now. Try again somewhere more open.',
+      );
+    }
     switch (result) {
-      case LocationFound(:final position):
-        setState(() => _myPosition = position);
+      case LocationFound(:final position, :final accuracyMetres):
+        setState(() {
+          _myPosition = position;
+          _myAccuracyMetres = accuracyMetres;
+        });
         final zoom = _mapController.camera.zoom;
         _mapController.move(position, zoom < 13 ? 13 : zoom);
       case LocationUnavailable(:final reason, :final settingsNeeded):
@@ -389,6 +407,15 @@ class _MapScreenState extends State<MapScreen> {
               if (_myPosition != null)
                 CircleLayer(
                   circles: [
+                    if (_myAccuracyMetres case final metres? when metres > 0)
+                      CircleMarker(
+                        point: _myPosition!,
+                        radius: metres,
+                        useRadiusInMeter: true,
+                        color: const Color(0x331E88E5),
+                        borderColor: const Color(0x881E88E5),
+                        borderStrokeWidth: 1,
+                      ),
                     CircleMarker(
                       point: _myPosition!,
                       radius: 9,

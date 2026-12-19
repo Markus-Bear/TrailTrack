@@ -149,6 +149,14 @@ class _SearchView extends StatelessWidget {
                 model.locationMessage!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
+            if (model.locationSettingsNeeded)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: model.openLocationSettings,
+                  child: const Text('Open settings'),
+                ),
+              ),
             if (model.nearMe)
               Wrap(
                 spacing: 8,

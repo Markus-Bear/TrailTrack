@@ -93,6 +93,25 @@ void main() {
     expect(find.text('Glenbarrow - Waterfall Loop'), findsOneWidget);
   });
 
+  testWidgets('near me refused for good offers the phone settings', (
+    tester,
+  ) async {
+    final location = FakeLocationService(
+      const LocationUnavailable(
+        "Allow location for TrailTrack in your phone's settings.",
+        settingsNeeded: true,
+      ),
+    );
+    await _open(tester, FakeSearchTrailApi(), location: location);
+
+    await tester.tap(find.text('Near me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open settings'));
+    await tester.pumpAndSettle();
+
+    expect(location.settingsOpened, 1);
+  });
+
   testWidgets('no results near me suggests a wider radius', (tester) async {
     final api = FakeSearchTrailApi();
     await _open(tester, api);
