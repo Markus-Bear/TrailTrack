@@ -152,9 +152,12 @@ class ReportViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Clear reports have no severity.
+  /// Clear reports have no severity and a closure always stops walkers, so
+  /// neither is asked how bad it is.
   bool get needsSeverity =>
-      _conditionType != null && _conditionType != ConditionType.clear;
+      _conditionType != null &&
+      _conditionType != ConditionType.clear &&
+      _conditionType != ConditionType.closure;
 
   /// Clear reports are about the whole trail.
   bool get needsLocation => _conditionType != ConditionType.clear;

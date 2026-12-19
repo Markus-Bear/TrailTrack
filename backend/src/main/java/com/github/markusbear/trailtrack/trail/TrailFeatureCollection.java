@@ -71,10 +71,10 @@ public record TrailFeatureCollection(String type, List<Feature> features) {
      * @param worstCondition the worst of the trail's current conditions (a closure
      *        first, then the highest severity, then the newest), or null
      * @param moreConditions how many other current conditions the trail has
-     * @param closed whether enough different users have reported the trail
-     *        closed for it to be shown as closed
-     * @param closureReporters how many different users have reported a closure
-     *        that still applies to the trail
+     * @param closed whether enough different users have reported a closure at
+     *        one spot for the trail to be shown as closed
+     * @param closureReporters the most different users who have reported a
+     *        closure at one spot on the trail
      */
     public record Properties(String name, String difficulty, Double lengthKm, String waymarkColour,
                              String siteId, String siteName, List<Double> trailhead,

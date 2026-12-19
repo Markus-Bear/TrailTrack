@@ -135,6 +135,10 @@ class SitePinArea extends StatelessWidget {
         site.name,
         '$count ${count == 1 ? 'route' : 'routes'}',
         if (problem != null) problem.summary,
+        ?closureStatus(
+          problem,
+          closed: site.routes.any((route) => route.closed),
+        )?.toLowerCase(),
       ].join(', '),
       button: true,
       child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap),
@@ -191,15 +195,7 @@ class SelectionCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(routeSummary(route), style: text.bodyMedium),
                 const SizedBox(height: 8),
-                if (route.closed) ...[
-                  Text(
-                    'Reported closed',
-                    style: text.titleSmall?.copyWith(
-                      color: ConditionColours.high.onFill,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
+                ClosureStatus(route.worstCondition, closed: route.closed),
                 WorstCondition(
                   route.worstCondition,
                   more: route.moreConditions,
@@ -401,7 +397,10 @@ class ConditionMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      label: '${trail.name}: ${problem.summary}',
+      label: [
+        '${trail.name}: ${problem.summary}',
+        ?closureStatus(problem, closed: trail.closed)?.toLowerCase(),
+      ].join(', '),
       button: true,
       excludeSemantics: true,
       child: GestureDetector(

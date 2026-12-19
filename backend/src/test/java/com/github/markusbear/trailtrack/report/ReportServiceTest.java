@@ -165,12 +165,15 @@ class ReportServiceTest {
     }
 
     @Test
-    @DisplayName("a CLEAR report is stored without a severity")
-    void clearReportHasNoSeverity() {
-        ReportService.SubmitResult result = service.submit(12L, 5L,
+    @DisplayName("a CLEAR report is stored without a severity and a CLOSURE always as HIGH")
+    void clearHasNoSeverityAndClosureIsHigh() {
+        ReportService.SubmitResult clear = service.submit(12L, 5L,
                 new SubmitReportRequest(ConditionType.CLEAR, Severity.HIGH, null, CLIENT_REF, null));
+        ReportService.SubmitResult closure = service.submit(12L, 5L,
+                new SubmitReportRequest(ConditionType.CLOSURE, Severity.LOW, null, UUID.randomUUID(), null));
 
-        assertThat(result.report().severity()).isNull();
+        assertThat(clear.report().severity()).isNull();
+        assertThat(closure.report().severity()).isEqualTo(Severity.HIGH);
     }
 
     @Test

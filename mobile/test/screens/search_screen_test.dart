@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/screens/search_screen.dart';
 import 'package:trailtrack/services/location_service.dart';
@@ -227,6 +228,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mud, moderate'), findsOneWidget);
     expect(find.textContaining('more'), findsNothing);
+  });
+
+  testWidgets('a closure says whether enough walkers confirmed it', (
+    tester,
+  ) async {
+    final api = FakeSearchTrailApi([
+      searchResult(
+        9,
+        'Glenbarrow - Waterfall Loop',
+        worst: ConditionType.closure,
+      ),
+    ]);
+    await _open(tester, api);
+    expect(find.text('Closure not confirmed'), findsOneWidget);
+    expect(find.text('Reported closed'), findsNothing);
+
+    api.results = [
+      searchResult(
+        9,
+        'Glenbarrow - Waterfall Loop',
+        worst: ConditionType.closure,
+        closed: true,
+      ),
+    ];
+    await tester.tap(find.text('Easy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reported closed'), findsOneWidget);
+    expect(find.text('Closure'), findsOneWidget);
   });
 
   testWidgets('the last trail is not behind the navigation buttons', (

@@ -8,7 +8,7 @@ import java.time.Instant;
  * @param id the report's id
  * @param trailId the trail it is about
  * @param conditionType what was found
- * @param severity how bad it is, null for CLEAR
+ * @param severity how bad it is: null for CLEAR, always HIGH for CLOSURE
  * @param note optional extra detail
  * @param status OPEN for new reports
  * @param reportedAt when it was received
@@ -25,7 +25,8 @@ public record ReportResponse(Long id, Long trailId, ConditionType conditionType,
      */
     public static ReportResponse from(ConditionReport report) {
         return new ReportResponse(report.getId(), report.getTrail().getId(), report.getConditionType(),
-                report.getSeverity(), report.getNote(), report.getStatus(), report.getReportedAt(),
+                report.getConditionType() == ConditionType.CLOSURE ? Severity.HIGH : report.getSeverity(),
+                report.getNote(), report.getStatus(), report.getReportedAt(),
                 report.getTrail().getName() == null ? null : report.getTrail().getName().trim(),
                 report.getHazardLocation() == null ? null
                         : new ReportLocation(report.getHazardLocation().getY(), report.getHazardLocation().getX()));

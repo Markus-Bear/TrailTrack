@@ -23,12 +23,14 @@ import java.util.List;
  *        longest shared length first
  * @param closed whether enough different users have reported the trail closed
  *        for it to be shown as closed
- * @param closureReporters how many different users have reported a closure that
- *        still applies to the trail
+ * @param closureReporters the most different users who have reported a closure
+ *        at one spot on the trail
+ * @param openReporters how many different users have said the trail is open
+ *        again since it was confirmed closed: 0 or 1
  */
 public record TrailDetailResponse(Long id, String name, String difficulty, String grade, String trailType,
                                   Double lengthKm, String timeToComplete, String description, String website,
                                   String waymarkColour, List<ReportResponse> currentConditions,
                                   List<ReportResponse> recentReports, List<SharedPath> sharedPaths,
-                                  boolean closed, int closureReporters) {
+                                  boolean closed, int closureReporters, int openReporters) {
 }

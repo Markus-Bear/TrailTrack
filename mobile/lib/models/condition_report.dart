@@ -82,8 +82,10 @@ class ConditionReport {
   /// the whole trail and a pin would mark a hazard, so it never has one.
   LatLng? get pin => conditionType == ConditionType.clear ? null : location;
 
-  /// e.g. "Fallen tree, high", or "Clear".
-  String get summary => severity == null
+  /// e.g. "Fallen tree, high", "Closure" or "Clear". A closure always stops
+  /// walkers, so its severity is left out.
+  String get summary =>
+      severity == null || conditionType == ConditionType.closure
       ? conditionType.label
       : '${conditionType.label}, ${severity!.label.toLowerCase()}';
 

@@ -14,6 +14,7 @@ import com.github.markusbear.trailtrack.trail.TrailService;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
 import com.github.markusbear.trailtrack.user.UserRole;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +72,7 @@ class LocatedReportIntegrationTest {
     private long crossing;
     private long userId;
     private long otherUserId;
+    private long thirdUserId;
 
     // A route through the given points, in metres east and north of LAT, LON.
     private long route(int sourceId, String name, double... eastNorth) {
@@ -129,21 +131,20 @@ class LocatedReportIntegrationTest {
         crossing = route(-23, "Located Test Crossing", 900, -200, 900, 200);
         networkService.rebuild();
 
+        userId = user("located-test@example.com");
+        otherUserId = user("located-other@example.com");
+        thirdUserId = user("located-third@example.com");
+    }
+
+    // An account two days old, so its closures count.
+    private long user(String email) {
         User user = new User();
-        user.setEmail("located-test@example.com");
+        user.setEmail(email);
         user.setPasswordHash("not-a-real-hash");
         user.setDisplayName("Located Tester");
         user.setRole(UserRole.HIKER);
-        user.setCreatedAt(Instant.now());
-        userId = userRepository.save(user).getId();
-
-        User other = new User();
-        other.setEmail("located-other@example.com");
-        other.setPasswordHash("not-a-real-hash");
-        other.setDisplayName("Other Tester");
-        other.setRole(UserRole.HIKER);
-        other.setCreatedAt(Instant.now());
-        otherUserId = userRepository.save(other).getId();
+        user.setCreatedAt(Instant.now().minus(Duration.ofDays(2)));
+        return userRepository.save(user).getId();
     }
 
     @Test
@@ -296,33 +297,70 @@ class LocatedReportIntegrationTest {
     }
 
     @Test
-    @DisplayName("a closure on a shared stretch closes both routes once a second user reports it, until a CLEAR")
-    void closureOnSharedStretchNeedsTwoUsers() {
-        report(main, ConditionType.FALLEN_TREE, at(100, 0));
-        ReportResponse closure = report(main, ConditionType.CLOSURE, Severity.LOW, at(500, 1));
+    @DisplayName("a closure at one spot of a shared stretch closes both routes, and each route's CLEAR ends only "
+            + "its own reports once two users say it is open")
+    void closureOnSharedStretch() {
+        report(main, ConditionType.CLOSURE, Severity.LOW, at(500, 1));
         report(main, ConditionType.CLOSURE, Severity.HIGH, at(520, 1));
+        report(otherUserId, main, ConditionType.CLOSURE, null, at(100, 0));
 
-        assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLOSURE);
+        // The same user twice, and a second user at another spot, is not enough.
         assertThat(worstOnMap(sharing).conditionType()).isEqualTo(ConditionType.CLOSURE);
-        assertThat(worstOnMap(crossing)).isNull();
-        // The same user twice is still one.
+        assertThat(worstOnMap(sharing).severity()).isEqualTo(Severity.HIGH);
         assertThat(onMap(main).closed()).isFalse();
+        assertThat(onMap(main).closureReporters()).isEqualTo(1);
         assertThat(onMap(sharing).closed()).isFalse();
 
-        report(otherUserId, sharing, ConditionType.CLOSURE, Severity.HIGH, at(500, 3));
+        ReportResponse second = report(otherUserId, sharing, ConditionType.CLOSURE, null, at(500, 3));
 
         assertThat(onMap(main).closed()).isTrue();
         assertThat(onMap(sharing).closed()).isTrue();
         assertThat(onMap(sharing).closureReporters()).isEqualTo(2);
-        assertThat(trailDetailService.getTrailDetail(sharing).closed()).isTrue();
         assertThat(onMap(crossing).closed()).isFalse();
+        assertThat(trailSearchService.search("Located Test Sharing", null, null, null, null).getFirst().closed())
+                .isTrue();
 
-        // Ends the first user's closures on both routes, but not the other user's.
+        // One user saying it is open is not enough.
+        report(main, ConditionType.CLEAR, null);
+
+        assertThat(onMap(main).closed()).isTrue();
+        assertThat(onMap(sharing).closed()).isTrue();
+        assertThat(trailDetailService.getTrailDetail(main).openReporters()).isEqualTo(1);
+
+        // A second user ends the closures made on the main route. The one made on the sharing route
+        // stays on both, as the main route's CLEAR is not about it.
+        report(thirdUserId, main, ConditionType.CLEAR, null, null);
+
+        assertThat(onMap(main).closed()).isFalse();
+        assertThat(worstOnMap(main).id()).isEqualTo(second.id());
+        assertThat(onMap(sharing).closed()).isFalse();
+        assertThat(worstOnMap(sharing).id()).isEqualTo(second.id());
+
+        report(thirdUserId, sharing, ConditionType.CLEAR, null, null);
+
+        assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLEAR);
+        assertThat(worstOnMap(sharing).conditionType()).isEqualTo(ConditionType.CLEAR);
+    }
+
+    @Test
+    @DisplayName("a closure confirmed on one route stays on the route sharing its spot after one CLEAR, "
+            + "and a second CLEAR opens both")
+    void sharedClosureNeedsTwoClears() {
+        report(main, ConditionType.CLOSURE, null, at(500, 1));
+        report(otherUserId, main, ConditionType.CLOSURE, null, at(510, 1));
+        assertThat(onMap(sharing).closed()).isTrue();
+
+        report(thirdUserId, main, ConditionType.CLEAR, null, null);
+
+        assertThat(onMap(main).closed()).isTrue();
+        assertThat(onMap(sharing).closed()).isTrue();
+        assertThat(trailDetailService.getTrailDetail(sharing).openReporters()).isEqualTo(1);
+
         report(main, ConditionType.CLEAR, null);
 
         assertThat(onMap(main).closed()).isFalse();
         assertThat(onMap(sharing).closed()).isFalse();
-        assertThat(onMap(sharing).closureReporters()).isEqualTo(1);
-        assertThat(worstOnMap(sharing).id()).isNotEqualTo(closure.id());
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
+        assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
     }
 }

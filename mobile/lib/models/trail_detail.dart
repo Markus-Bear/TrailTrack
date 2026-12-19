@@ -17,6 +17,7 @@ class TrailDetail {
     this.sharedPaths = const [],
     this.closed = false,
     this.closureReporters = 0,
+    this.openReporters = 0,
   });
 
   final int id;
@@ -37,12 +38,16 @@ class TrailDetail {
   /// length first.
   final List<SharedPath> sharedPaths;
 
-  /// Whether enough different walkers have reported the trail closed for it
-  /// to be shown as closed.
+  /// Whether enough different walkers have reported a closure at one spot for
+  /// the trail to be shown as closed.
   final bool closed;
 
-  /// How many different walkers have reported a closure that still applies.
+  /// The most different walkers who have reported a closure at one spot.
   final int closureReporters;
+
+  /// How many different walkers have said the trail is open again since it
+  /// was confirmed closed: 0 or 1, as two open it.
+  final int openReporters;
 
   /// Parses the backend's `GET /api/trails/{id}` response.
   ///
@@ -74,6 +79,7 @@ class TrailDetail {
       ],
       closed: json['closed'] as bool? ?? false,
       closureReporters: (json['closureReporters'] as num?)?.toInt() ?? 0,
+      openReporters: (json['openReporters'] as num?)?.toInt() ?? 0,
     );
   }
 }

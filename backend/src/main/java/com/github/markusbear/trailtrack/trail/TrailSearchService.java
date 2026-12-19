@@ -83,15 +83,17 @@ public class TrailSearchService {
                 rows.stream().map(TrailSearchRow::getId).toList());
 
         return rows.stream()
-                .map(row -> result(row, conditions.get(row.getId()).current()))
+                .map(row -> result(row, conditions.get(row.getId())))
                 .toList();
     }
 
-    private static TrailSearchResult result(TrailSearchRow row, List<ReportResponse> worstFirst) {
+    private static TrailSearchResult result(TrailSearchRow row, TrailConditions conditions) {
+        List<ReportResponse> worstFirst = conditions.current();
         return new TrailSearchResult(row.getId(), row.getName(), row.getDifficulty(), row.getLengthKm(),
                 WaymarkColour.fromDescription(row.getWaymarking()).name().toLowerCase(Locale.ROOT),
                 row.getDistanceMetres() == null ? null : row.getDistanceMetres() / 1000,
-                worstFirst.isEmpty() ? null : worstFirst.getFirst(), Math.max(0, worstFirst.size() - 1));
+                worstFirst.isEmpty() ? null : worstFirst.getFirst(), Math.max(0, worstFirst.size() - 1),
+                conditions.closed(), conditions.closureReporters());
     }
 
     /**

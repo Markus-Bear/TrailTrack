@@ -12,6 +12,7 @@ TrailDetail testTrailDetail({
   List<ConditionReport>? current,
   List<SharedPath> sharedPaths = const [],
   int closureReporters = 0,
+  int openReporters = 0,
 }) {
   final recent =
       reports ??
@@ -37,6 +38,7 @@ TrailDetail testTrailDetail({
     sharedPaths: sharedPaths,
     closed: closureReporters >= 2,
     closureReporters: closureReporters,
+    openReporters: openReporters,
   );
 }
 

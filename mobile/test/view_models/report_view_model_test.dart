@@ -143,23 +143,24 @@ void main() {
     },
   );
 
-  test(
-    'a clear report has no severity and hides the severity choice',
-    () async {
-      final api = FakeReportApi();
-      final model = ReportViewModel(
-        api: api,
-        auth: await _loggedIn(),
-        trailId: 9,
-      );
+  test('clear and closure reports are not asked how bad it is and send no '
+      'severity', () async {
+    final api = FakeReportApi();
+    final model = ReportViewModel(
+      api: api,
+      auth: await _loggedIn(),
+      trailId: 9,
+    );
 
-      model.selectCondition(ConditionType.clear);
-      expect(model.needsSeverity, isFalse);
-      await model.submit();
+    model.selectCondition(ConditionType.clear);
+    expect(model.needsSeverity, isFalse);
+    await model.submit();
+    expect(api.sent.single['severity'], isNull);
 
-      expect(api.sent.single['severity'], isNull);
-    },
-  );
+    model.selectCondition(ConditionType.closure);
+    expect(model.needsSeverity, isFalse);
+    expect(model.needsLocation, isTrue);
+  });
 
   test(
     'a retry after a dropped connection reuses the same clientRef',

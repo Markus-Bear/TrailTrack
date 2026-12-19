@@ -15,7 +15,12 @@ import com.github.markusbear.trailtrack.report.ReportResponse;
  * @param worstCondition the worst of the trail's current conditions (a closure
  *        first, then the highest severity, then the newest), or null
  * @param moreConditions how many other current conditions the trail has
+ * @param closed whether enough different users have reported a closure at
+ *        one spot for the trail to be shown as closed
+ * @param closureReporters the most different users who have reported a
+ *        closure at one spot on the trail
  */
 public record TrailSearchResult(Long id, String name, String difficulty, Double lengthKm, String waymarkColour,
-                                Double distanceKm, ReportResponse worstCondition, int moreConditions) {
+                                Double distanceKm, ReportResponse worstCondition, int moreConditions,
+                                boolean closed, int closureReporters) {
 }

@@ -144,7 +144,7 @@ check_reading() {
   call GET "/api/trails/search?q=waterfall"
   check "search by name finds it" true "$(json "any(.[]; .id == $trail)")"
   check "search results give each trail's current conditions" true \
-    "$(json 'length > 0 and all(.[]; has("worstCondition") and has("moreConditions"))')"
+    "$(json 'length > 0 and all(.[]; has("worstCondition") and has("moreConditions") and has("closed"))')"
   call GET "/api/trails/search?lat=$lat&lon=$lon&radiusKm=5"
   check "search near its start finds it" true "$(json "any(.[]; .id == $trail and .distanceKm < 0.1)")"
   call GET "/api/trails/search?difficulty=Easy,Challenging"

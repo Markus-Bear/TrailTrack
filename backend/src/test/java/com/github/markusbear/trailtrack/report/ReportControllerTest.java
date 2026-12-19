@@ -11,6 +11,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import com.github.markusbear.trailtrack.security.WithApiSecurity;
 import com.github.markusbear.trailtrack.trail.TrailNotFoundException;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -112,16 +113,18 @@ class ReportControllerTest {
     }
 
     @Test
-    @DisplayName("a CLEAR report needs no severity")
-    void clearNeedsNoSeverity() {
+    @DisplayName("CLEAR and CLOSURE reports need no severity")
+    void clearAndClosureNeedNoSeverity() {
         when(reportService.submit(anyLong(), anyLong(), any()))
                 .thenReturn(new ReportService.SubmitResult(REPORT, true));
 
-        var response = post("""
-                {"conditionType": "CLEAR", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
-                """).exchange();
+        for (String type : List.of("CLEAR", "CLOSURE")) {
+            var response = post("""
+                    {"conditionType": "%s", "clientRef": "6f1c2b1e-8a43-4f4e-9d61-2c3b1a5e7f90"}
+                    """.formatted(type)).exchange();
 
-        assertThat(response).hasStatus(201);
+            assertThat(response).as(type).hasStatus(201);
+        }
     }
 
     @Test

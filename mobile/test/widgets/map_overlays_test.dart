@@ -84,7 +84,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Closure, high'), findsOneWidget);
+    expect(find.text('Closure'), findsOneWidget);
+    expect(find.text('Closure not confirmed'), findsOneWidget);
     expect(find.text('Reported closed'), findsNothing);
   });
 

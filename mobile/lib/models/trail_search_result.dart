@@ -11,6 +11,7 @@ class TrailSearchResult {
     required this.distanceKm,
     required this.worstCondition,
     this.moreConditions = 0,
+    this.closed = false,
   });
 
   final int id;
@@ -27,6 +28,10 @@ class TrailSearchResult {
 
   /// How many other current conditions the trail has.
   final int moreConditions;
+
+  /// Whether enough different walkers have reported a closure at one spot for
+  /// the trail to be shown as closed.
+  final bool closed;
 
   /// e.g. "Moderate | 3.2 km | 1.2 km away".
   String get summary => [
@@ -49,6 +54,7 @@ class TrailSearchResult {
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       worstCondition: worst == null ? null : ConditionReport.fromJson(worst),
       moreConditions: (json['moreConditions'] as num?)?.toInt() ?? 0,
+      closed: json['closed'] as bool? ?? false,
     );
   }
 }
