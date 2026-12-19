@@ -324,6 +324,7 @@ class LocatedReportIntegrationTest {
         report(main, ConditionType.CLEAR, null);
 
         assertThat(onMap(main).closed()).isTrue();
+        assertThat(onMap(sharing).closed()).isTrue();
         assertThat(trailDetailService.getTrailDetail(main).openReporters()).isEqualTo(1);
 
         // A second user ends the closures made on the main route. The one made on the sharing route
@@ -339,5 +340,27 @@ class LocatedReportIntegrationTest {
 
         assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLEAR);
         assertThat(worstOnMap(sharing).conditionType()).isEqualTo(ConditionType.CLEAR);
+    }
+
+    @Test
+    @DisplayName("a closure confirmed on one route stays on the route sharing its spot after one CLEAR, "
+            + "and a second CLEAR opens both")
+    void sharedClosureNeedsTwoClears() {
+        report(main, ConditionType.CLOSURE, null, at(500, 1));
+        report(otherUserId, main, ConditionType.CLOSURE, null, at(510, 1));
+        assertThat(onMap(sharing).closed()).isTrue();
+
+        report(thirdUserId, main, ConditionType.CLEAR, null, null);
+
+        assertThat(onMap(main).closed()).isTrue();
+        assertThat(onMap(sharing).closed()).isTrue();
+        assertThat(trailDetailService.getTrailDetail(sharing).openReporters()).isEqualTo(1);
+
+        report(main, ConditionType.CLEAR, null);
+
+        assertThat(onMap(main).closed()).isFalse();
+        assertThat(onMap(sharing).closed()).isFalse();
+        assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
+        assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
     }
 }

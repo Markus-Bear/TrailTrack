@@ -93,6 +93,11 @@ class ModerationIntegrationTest {
         trailId = trailRepository.save(trail).getId();
         mary = register("Mary");
         tom = register("Tom");
+        // Accounts a day old, so their CLEAR reports end other users' reports.
+        entityManager.createQuery("UPDATE User u SET u.createdAt = :then")
+                .setParameter("then", Instant.now().minus(Duration.ofDays(2)))
+                .executeUpdate();
+        entityManager.clear();
         User administrator = new User();
         administrator.setId(999L);
         administrator.setRole(UserRole.ADMIN);

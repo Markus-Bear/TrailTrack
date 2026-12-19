@@ -15,10 +15,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
  * Works out the conditions of trails from the reports that apply to them.
  *
  * A trail shows its own reports and the located reports of other trails on the
- * paths it shares. A CLEAR report ends the reports made on its own trail before
- * it, wherever they show. A trail counts as closed once two different users
- * have reported a closure at the same spot, and it then needs CLEAR reports
- * from two different users to open again. Only accounts at least a day old when
- * they report count towards closing or opening a trail.
+ * paths it shares. What happens to a report is decided on the trail it was made
+ * on, and every trail that shows it uses that result. A CLEAR report ends the
+ * reports made on its own trail before it. A closure is confirmed once two
+ * different users have reported a closure at the same spot, and it then needs
+ * CLEAR reports from two different users to end. Only accounts at least a day
+ * old when they report count towards confirming or ending a closure, and a
+ * CLEAR report from a newer account ends only its own user's reports.
  */
 @Service
 public class TrailConditionService {
@@ -39,7 +41,7 @@ public class TrailConditionService {
     /** Reports of the same condition at most this far apart are about the same problem. */
     static final double SAME_SPOT_METRES = 100;
 
-    /** How old an account must be for its reports to count towards closing or opening a trail. */
+    /** How old an account must be for its reports to count towards confirming or ending a closure. */
     static final Duration TRUSTED_ACCOUNT_AGE = Duration.ofHours(24);
 
     private final ConditionReportRepository reportRepository;
@@ -55,7 +57,7 @@ public class TrailConditionService {
      * @param report the report
      * @param userId the user who made it
      * @param trusted whether the account was old enough when it reported to
-     *        count towards closing or opening a trail
+     *        count towards confirming or ending a closure
      */
     record Counted(ReportResponse report, long userId, boolean trusted) {
 
@@ -82,6 +84,9 @@ public class TrailConditionService {
     }
 
     /**
+     * Loads the reports that apply to the trails and to every trail those
+     * reports were made on, as what happens to a report is decided there.
+     *
      * @param trailIds the trails
      * @return the conditions of each trail, by its id
      */
@@ -92,104 +97,99 @@ public class TrailConditionService {
         }
         Instant now = Instant.now();
         Instant since = now.minus(ConditionType.LONGEST_LIFETIME);
+        Map<Long, Counted> byId = new HashMap<>();
+        Map<Long, Set<Long>> applying = new HashMap<>();
+        List<Long> pending = List.copyOf(trailIds);
+        while (!pending.isEmpty()) {
+            pending.forEach(id -> applying.put(id, new LinkedHashSet<>()));
+            for (ConditionReport own : reportRepository.findRecentForTrails(pending, since, ReportStatus.REMOVED)) {
+                byId.put(own.getId(), Counted.of(own));
+                applying.computeIfAbsent(own.getTrail().getId(), id -> new LinkedHashSet<>()).add(own.getId());
+            }
+            List<SharedReportRow> shared = reportRepository.findLocatedOnSharedPaths(pending, since,
+                    ReportStatus.REMOVED.name());
+            reportRepository.findAllById(shared.stream().map(SharedReportRow::getReportId)
+                            .filter(id -> !byId.containsKey(id)).distinct().toList())
+                    .forEach(report -> byId.put(report.getId(), Counted.of(report)));
+            shared.forEach(row -> applying.get(row.getTrailId()).add(row.getReportId()));
+            pending = byId.values().stream().map(c -> c.report().trailId())
+                    .filter(id -> !applying.containsKey(id)).distinct().sorted().toList();
+        }
+
         Map<Long, List<Counted>> reports = new HashMap<>();
-        trailIds.forEach(id -> reports.put(id, new ArrayList<>()));
-        Map<Long, List<Counted>> clearsByTrail = new HashMap<>();
-
-        for (ConditionReport own : reportRepository.findRecentForTrails(trailIds, since, ReportStatus.REMOVED)) {
-            Counted counted = Counted.of(own);
-            reports.get(own.getTrail().getId()).add(counted);
-            if (counted.is(ConditionType.CLEAR)) {
-                clearsByTrail.computeIfAbsent(own.getTrail().getId(), id -> new ArrayList<>()).add(counted);
-            }
-        }
-        List<SharedReportRow> shared = reportRepository.findLocatedOnSharedPaths(trailIds, since,
-                ReportStatus.REMOVED.name());
-        Map<Long, Counted> sharedById = reportRepository
-                .findAllById(shared.stream().map(SharedReportRow::getReportId).distinct().toList()).stream()
-                .map(Counted::of)
-                .collect(Collectors.toMap(counted -> counted.report().id(), Function.identity()));
-
-        // The CLEAR reports of the trails the shared reports were made on end them here too.
-        Set<Long> otherTrails = sharedById.values().stream()
-                .map(counted -> counted.report().trailId())
-                .filter(id -> !reports.containsKey(id))
-                .collect(Collectors.toSet());
-        if (!otherTrails.isEmpty()) {
-            for (ConditionReport other : reportRepository.findRecentForTrails(otherTrails, since,
-                    ReportStatus.REMOVED)) {
-                if (other.getConditionType() == ConditionType.CLEAR
-                        && otherTrails.contains(other.getTrail().getId())) {
-                    clearsByTrail.computeIfAbsent(other.getTrail().getId(), id -> new ArrayList<>())
-                            .add(Counted.of(other));
-                }
-            }
-        }
-        shared.forEach(row -> reports.get(row.getTrailId()).add(sharedById.get(row.getReportId())));
-
-        Map<Long, TrailConditions> conditions = new HashMap<>();
-        reports.forEach((trailId, own) -> {
-            List<Counted> all = new ArrayList<>(own);
-            own.stream()
-                    .map(counted -> counted.report().trailId())
-                    .filter(origin -> !origin.equals(trailId))
-                    .distinct()
-                    .forEach(origin -> all.addAll(clearsByTrail.getOrDefault(origin, List.of())));
-            conditions.put(trailId, conditions(trailId, all, now));
-        });
+        applying.forEach((trailId, ids) -> reports.put(trailId, ids.stream().map(byId::get).toList()));
+        Map<Long, TrailConditions> conditions = conditions(reports, now);
+        conditions.keySet().retainAll(trailIds);
         return conditions;
     }
 
     /**
-     * Works out one trail's conditions by going through its reports in the
-     * order they were made.
+     * Works out the conditions of trails by going through all their reports
+     * in the order they were made.
      *
-     * @param trailId the trail
-     * @param reports its own reports, the located reports of other trails on
-     *        the paths it shares and the CLEAR reports of those trails
+     * @param applying for each trail, the reports that apply to it: its own,
+     *        CLEAR reports included, and the located reports of other trails
+     *        on the paths it shares. Every trail a report was made on must be
+     *        a key.
      * @param now the time to check expiry against
-     * @return the trail's conditions
+     * @return the conditions of each trail, by its id
      */
-    static TrailConditions conditions(long trailId, List<Counted> reports, Instant now) {
-        List<Counted> oldestFirst = reports.stream()
+    static Map<Long, TrailConditions> conditions(Map<Long, ? extends Collection<Counted>> applying, Instant now) {
+        Map<Long, Counted> all = new HashMap<>();
+        applying.values().forEach(reports -> reports.forEach(r -> all.put(r.report().id(), r)));
+        List<Counted> oldestFirst = all.values().stream()
                 .sorted(Comparator.comparing((Counted counted) -> counted.report().reportedAt())
                         .thenComparing(counted -> counted.report().id()))
                 .toList();
+
         Map<Long, Open> open = new LinkedHashMap<>();
         for (Counted report : oldestFirst) {
             if (!report.is(ConditionType.CLEAR)) {
                 open.put(report.report().id(), new Open(report));
                 continue;
             }
-            Instant then = report.report().reportedAt();
-            List<Counted> closuresThen = open.values().stream()
-                    .map(o -> o.counted)
-                    .filter(o -> o.is(ConditionType.CLOSURE) && o.report().conditionType().isCurrent(
-                            o.report().reportedAt(), then))
-                    .toList();
-            open.values().removeIf(o -> o.counted.report().trailId().equals(report.report().trailId())
-                    && endedBy(o, report, closuresThen, trailId));
+            long trailId = report.report().trailId();
+            List<Counted> closuresThen = closures(open.values(), applying.get(trailId),
+                    report.report().reportedAt());
+            open.values().removeIf(o -> o.counted.report().trailId() == trailId
+                    && endedBy(o, report, closuresThen));
         }
 
         List<Open> current = open.values().stream()
                 .filter(o -> o.counted.report().conditionType().isCurrent(o.counted.report().reportedAt(), now))
                 .toList();
-        List<Counted> closures = current.stream()
-                .map(o -> o.counted)
-                .filter(counted -> counted.is(ConditionType.CLOSURE))
-                .toList();
-        Map<Long, Integer> spotReporters = closures.stream().collect(Collectors.toMap(
-                closure -> closure.report().id(), closure -> spotReporters(closure, closures, trailId)));
-        int closureReporters = spotReporters.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        int openReporters = closureReporters < TrailConditions.REPORTERS_TO_CLOSE ? 0 : current.stream()
+        // Each closure counts its reporters on the trail it was made on.
+        Map<Long, Integer> spotReporters = new HashMap<>();
+        for (Open o : current) {
+            if (o.counted.is(ConditionType.CLOSURE)) {
+                long origin = o.counted.report().trailId();
+                spotReporters.put(o.counted.report().id(),
+                        spotReporters(o.counted, closures(current, applying.get(origin), now), origin));
+            }
+        }
+
+        Map<Long, TrailConditions> conditions = new HashMap<>();
+        applying.forEach((trailId, reports) -> conditions.put(trailId,
+                conditionsOf(trailId, reports, open.keySet(), current, spotReporters, now)));
+        return conditions;
+    }
+
+    /** One trail's conditions. Another trail's report is listed only while open, as its CLEAR is not. */
+    private static TrailConditions conditionsOf(long trailId, Collection<Counted> reports, Set<Long> openIds,
+                                                List<Open> open, Map<Long, Integer> spotReporters, Instant now) {
+        Set<Long> ids = reports.stream().map(r -> r.report().id()).collect(Collectors.toSet());
+        List<Open> current = open.stream().filter(o -> ids.contains(o.counted.report().id())).toList();
+        int closureReporters = current.stream()
+                .mapToInt(o -> spotReporters.getOrDefault(o.counted.report().id(), 0))
+                .max().orElse(0);
+        int openReporters = current.stream()
                 .filter(o -> spotReporters.getOrDefault(o.counted.report().id(), 0)
                         >= TrailConditions.REPORTERS_TO_CLOSE)
                 .mapToInt(o -> o.openedBy.size())
                 .max().orElse(0);
 
-        // Other trails' CLEAR reports are about those trails, so they are never shown here.
         List<ReportResponse> shownNewestFirst = reports.stream()
-                .filter(counted -> !counted.is(ConditionType.CLEAR) || counted.report().trailId() == trailId)
+                .filter(r -> r.report().trailId() == trailId || openIds.contains(r.report().id()))
                 .map(Counted::report)
                 .sorted(Comparator.comparing(ReportResponse::reportedAt).reversed())
                 .toList();
@@ -222,42 +222,61 @@ public class TrailConditionService {
                 .toList(), closureReporters, openReporters);
     }
 
+    /** The open closures among the reports that apply to a trail, unexpired at a time. */
+    private static List<Counted> closures(Collection<Open> open, Collection<Counted> applying, Instant at) {
+        Set<Long> ids = applying.stream().map(r -> r.report().id()).collect(Collectors.toSet());
+        return open.stream()
+                .map(o -> o.counted)
+                .filter(o -> o.is(ConditionType.CLOSURE) && ids.contains(o.report().id())
+                        && o.report().conditionType().isCurrent(o.report().reportedAt(), at))
+                .toList();
+    }
+
     /**
-     * Whether a CLEAR report on the trail a report was made on ends it. It ends
-     * every report but a confirmed closure, which needs CLEAR reports from two
-     * different trusted users.
+     * Whether a CLEAR report on the trail a report was made on ends it. A CLEAR
+     * from an account under a day old ends only its own user's reports. Any
+     * other ends every report but a confirmed closure, which needs CLEAR
+     * reports from two different trusted users.
      */
-    private static boolean endedBy(Open report, Counted clear, List<Counted> closuresThen, long trailId) {
-        if (!report.counted.is(ConditionType.CLOSURE)
-                || spotReporters(report.counted, closuresThen, trailId) < TrailConditions.REPORTERS_TO_CLOSE) {
+    private static boolean endedBy(Open report, Counted clear, List<Counted> closuresThen) {
+        if (!clear.trusted()) {
+            return report.counted.userId() == clear.userId();
+        }
+        if (!report.counted.is(ConditionType.CLOSURE) || spotReporters(report.counted, closuresThen,
+                report.counted.report().trailId()) < TrailConditions.REPORTERS_TO_CLOSE) {
             return true;
         }
-        if (clear.trusted()) {
-            report.openedBy.add(clear.userId());
-        }
+        report.openedBy.add(clear.userId());
         return report.openedBy.size() >= TrailConditions.REPORTERS_TO_CLOSE;
     }
 
     /**
      * Counts the different trusted users who reported a closure at the same
-     * spot. A closure without a location closes its whole trail, so it counts
-     * with every closure on that trail.
+     * spot as one. Two closures are at the same spot when both have a location
+     * at most {@link #SAME_SPOT_METRES} apart, or when either has no location
+     * and was made on the trail, as it then closes the whole trail.
      *
      * @param closure the closure
      * @param closures the closures that apply to the trail
-     * @param trailId the trail
+     * @param trailId the trail the closure was made on
      * @return the number of different trusted users
      */
     static int spotReporters(Counted closure, List<Counted> closures, long trailId) {
-        ReportLocation spot = closure.report().location();
         return (int) closures.stream()
                 .filter(Counted::trusted)
-                .filter(other -> other.report().location() == null
-                        ? other.report().trailId() == trailId
-                        : spot != null && spot.metresTo(other.report().location()) <= SAME_SPOT_METRES)
+                .filter(other -> sameSpot(closure, other, trailId))
                 .map(Counted::userId)
                 .distinct()
                 .count();
+    }
+
+    private static boolean sameSpot(Counted a, Counted b, long trailId) {
+        ReportLocation here = a.report().location();
+        ReportLocation there = b.report().location();
+        if ((here == null && a.report().trailId() == trailId) || (there == null && b.report().trailId() == trailId)) {
+            return true;
+        }
+        return here != null && there != null && here.metresTo(there) <= SAME_SPOT_METRES;
     }
 
     /**
@@ -272,9 +291,10 @@ public class TrailConditionService {
         if (newestFirst.isEmpty()) {
             return List.of();
         }
-        return conditions(newestFirst.getFirst().trailId(), newestFirst.stream()
+        long trailId = newestFirst.getFirst().trailId();
+        return conditions(Map.of(trailId, newestFirst.stream()
                 .map(report -> new Counted(report, report.id(), true))
-                .toList(), now).current();
+                .toList()), now).get(trailId).current();
     }
 
     private static boolean replaces(ReportResponse newer, ReportResponse older) {

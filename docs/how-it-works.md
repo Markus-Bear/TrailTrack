@@ -30,16 +30,20 @@ recall ([evaluation](../evaluation/network-matching/RESULTS.md)).
 
 ## Closures
 
-A trail counts as closed once two different users have reported a closure at
-the same spot (within 100 m), on the trail or on a path it shares. A closure
-without a location covers the whole trail, so it counts with every closure on
-that trail. More reports from one user count once, and only accounts that were
-a day old when they reported count, so new accounts cannot close a trail.
+A closure is confirmed once two different users have reported a closure at
+the same spot (within 100 m), on the trail it was made on or on a path that
+trail shares. A closure without a location covers the whole trail, so it is at
+the same spot as every closure on that trail. More reports from one user count
+once, and only accounts that were a day old when they reported count, so new
+accounts cannot close a trail. A trail counts as closed while it shows a
+confirmed closure, its own or one on a path it shares.
 
-Until then a closure shows as a condition that is not confirmed. A closed
-trail needs clear reports from two different users to open again, or the
-closures to expire after 30 days. A clear report ends only the reports made on
-its own trail, wherever they show.
+Until then a closure shows as a condition that is not confirmed. Whether a
+report is confirmed or ended is decided on the trail it was made on, and every
+trail that shows it agrees. A clear report ends only the reports made on its
+own trail, wherever they show. A confirmed closure needs clear reports from two
+different users to end, or expires after 30 days. A clear report from an
+account less than a day old ends only that user's own reports.
 
 ## Database schema
 

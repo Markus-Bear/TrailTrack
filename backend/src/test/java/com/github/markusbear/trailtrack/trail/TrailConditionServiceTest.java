@@ -19,6 +19,8 @@ import com.github.markusbear.trailtrack.trail.TrailConditionService.Counted;
 import com.github.markusbear.trailtrack.user.User;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -251,8 +253,31 @@ class TrailConditionServiceTest {
         return report(id, ConditionType.CLEAR, null, hoursAgo, null);
     }
 
+    /*
+     * Trails 9, 11 and 12, where each other trail shares a path with trail 9
+     * and trail 9's located reports lie on those paths.
+     */
+    private static Map<Long, TrailConditions> network(Counted... reports) {
+        Map<Long, List<Counted>> applying = new LinkedHashMap<>();
+        for (long trail : List.of(9L, 11L, 12L)) {
+            applying.put(trail, new ArrayList<>());
+        }
+        for (Counted report : reports) {
+            long trail = report.report().trailId();
+            applying.get(trail).add(report);
+            boolean shared = !report.is(ConditionType.CLEAR) && report.report().location() != null;
+            if (trail != 9L && shared) {
+                applying.get(9L).add(report);
+            } else if (trail == 9L && shared) {
+                applying.get(11L).add(report);
+                applying.get(12L).add(report);
+            }
+        }
+        return TrailConditionService.conditions(applying, NOW);
+    }
+
     private static TrailConditions on9(Counted... reports) {
-        return TrailConditionService.conditions(9L, List.of(reports), NOW);
+        return network(reports).get(9L);
     }
 
     @Test
@@ -283,6 +308,26 @@ class TrailConditionServiceTest {
     }
 
     @Test
+    @DisplayName("closures with and without a location confirm each other, on every trail that shows them, "
+            + "and both need two CLEAR reports")
+    void locatedAndUnlocatedClosuresConfirmEachOther() {
+        Counted located = by(7, closure(1, 6, 0));
+        Counted unlocated = by(8, closure(2, 5, null));
+        Counted firstClear = by(9, clear(3, 4));
+
+        Map<Long, TrailConditions> oneSaysOpen = network(located, unlocated, firstClear);
+        assertThat(oneSaysOpen.get(9L).closureReporters()).isEqualTo(2);
+        assertThat(oneSaysOpen.get(9L).openReporters()).isEqualTo(1);
+        // Trail 11 shows only the located closure, confirmed on trail 9 where it was made.
+        assertThat(oneSaysOpen.get(11L).current()).extracting(ReportResponse::id).containsExactly(1L);
+        assertThat(oneSaysOpen.get(11L).closed()).isTrue();
+
+        Map<Long, TrailConditions> open = network(located, unlocated, firstClear, by(10, clear(4, 3)));
+        assertThat(open.get(9L).closed()).isFalse();
+        assertThat(open.get(11L).current()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a CLEAR ends the reports made on its own trail before it, wherever they show")
     void clearEndsOnlyItsOwnTrailsReports() {
         Counted sharedClosure = by(7, on(11, closure(1, 5, 0)));
@@ -296,8 +341,8 @@ class TrailConditionServiceTest {
         Counted clearThere = by(10, on(11, clear(4, 2)));
         TrailConditions afterBoth = on9(sharedClosure, mud, clearHere, clearThere);
         assertThat(afterBoth.current()).extracting(ReportResponse::id).containsExactly(3L);
-        // The other trail's CLEAR is about that trail, so it is not listed here.
-        assertThat(afterBoth.recent()).extracting(ReportResponse::id).containsExactly(3L, 2L, 1L);
+        // The other trail's CLEAR is about that trail, so neither it nor the closure it ended is listed here.
+        assertThat(afterBoth.recent()).extracting(ReportResponse::id).containsExactly(3L, 2L);
     }
 
     @Test
@@ -321,6 +366,58 @@ class TrailConditionServiceTest {
 
         // A closure nobody else confirmed is ended by one CLEAR.
         assertThat(on9(first, by(9, clear(3, 4))).current()).extracting(ReportResponse::id).containsExactly(3L);
+    }
+
+    @Test
+    @DisplayName("a confirmed closure on a shared path stays on every trail after one CLEAR on the trail it was "
+            + "made on, and two end it everywhere")
+    void sharedConfirmedClosureNeedsTwoClearsOnItsTrail() {
+        Counted first = by(7, on(11, closure(1, 6, 0)));
+        Counted second = by(8, on(11, closure(2, 5, 10)));
+
+        Map<Long, TrailConditions> oneSaysOpen = network(first, second, by(9, on(11, clear(3, 4))));
+        assertThat(oneSaysOpen.get(11L).closed()).isTrue();
+        assertThat(oneSaysOpen.get(9L).closed()).isTrue();
+        assertThat(oneSaysOpen.get(9L).openReporters()).isEqualTo(1);
+
+        Map<Long, TrailConditions> open = network(first, second, by(9, on(11, clear(3, 4))),
+                by(10, on(11, clear(4, 3))));
+        assertThat(open.get(11L).closed()).isFalse();
+        assertThat(open.get(9L).closed()).isFalse();
+        assertThat(open.get(9L).current()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("closures made on two trails at one shared spot confirm each other, and one trail's CLEAR "
+            + "reports end only its own")
+    void closuresOnTwoTrailsAtOneSpot() {
+        // Trails 9, 11 and 12 all pass the spot, so each one's closures apply to the others.
+        Counted eco = by(7, on(11, closure(1, 6, 0)));
+        Counted mill = by(8, on(12, closure(2, 5, 10)));
+        Map<Long, List<Counted>> applying = new LinkedHashMap<>();
+        for (long trail : List.of(9L, 11L, 12L)) {
+            applying.put(trail, new ArrayList<>(List.of(eco, mill)));
+        }
+        applying.get(12L).add(by(9, on(12, clear(3, 4))));
+
+        Map<Long, TrailConditions> oneSaysOpen = TrailConditionService.conditions(applying, NOW);
+        assertThat(oneSaysOpen.values()).allSatisfy(trail -> assertThat(trail.closed()).isTrue());
+
+        applying.get(12L).add(by(10, on(12, clear(4, 3))));
+        Map<Long, TrailConditions> millCleared = TrailConditionService.conditions(applying, NOW);
+        assertThat(millCleared.values()).allSatisfy(trail -> assertThat(trail.closed()).isFalse());
+        assertThat(millCleared.get(9L).current()).extracting(ReportResponse::id).containsExactly(1L);
+    }
+
+    @Test
+    @DisplayName("a CLEAR from an account under a day old ends only its own user's reports")
+    void newAccountClearEndsOnlyItsOwnReports() {
+        Counted mud = by(7, report(1, ConditionType.MUD, Severity.LOW, 6, null));
+        Counted tree = byNewAccount(8, report(2, ConditionType.FALLEN_TREE, Severity.HIGH, 5, 0));
+        Counted closure = by(9, closure(3, 4, 40));
+
+        TrailConditions afterClear = on9(mud, tree, closure, byNewAccount(8, clear(4, 3)));
+        assertThat(afterClear.current()).extracting(ReportResponse::id).containsExactly(3L, 1L);
     }
 
     @Test
