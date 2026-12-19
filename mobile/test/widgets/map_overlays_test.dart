@@ -6,6 +6,8 @@ import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/trail_site.dart';
 import 'package:trailtrack/widgets/map_overlays.dart';
 
+import '../helpers/large_text.dart';
+
 Trail _route(int id, String name, double km) => Trail(
   id: id,
   name: 'Oughaval Woods - $name',
@@ -152,6 +154,16 @@ void main() {
     await _pump(tester, const RouteLegend(problems: true, closures: true));
 
     expect(find.text('Reported closed by 2+ walkers'), findsOneWidget);
+    expect(find.text('Problem reported, by how bad'), findsOneWidget);
+  });
+
+  testWidgets('legend text wraps at twice the normal text size', (
+    tester,
+  ) async {
+    useLargeText(tester, scale: 2);
+    await _pump(tester, const RouteLegend(problems: true, closures: true));
+
+    expect(tester.takeException(), isNull);
     expect(find.text('Problem reported, by how bad'), findsOneWidget);
   });
 

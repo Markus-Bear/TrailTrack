@@ -172,6 +172,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Location added'), findsOneWidget);
 
+    // Change opens the map close up on the chosen spot.
+    await tester.ensureVisible(find.text('Change'));
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    final reopened = tester.widget<FlutterMap>(find.byType(FlutterMap)).options;
+    expect(reopened.initialCameraFit, isNull);
+    expect(reopened.initialCenter.latitude, closeTo(53.1225, 0.002));
+    await tester.tap(find.text('Use this spot'));
+    await tester.pumpAndSettle();
+
     await tester.tap(_submit);
     await tester.pumpAndSettle();
     final sent = api.sent.single['location'] as LatLng;

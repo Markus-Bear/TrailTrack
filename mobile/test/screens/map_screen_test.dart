@@ -482,7 +482,7 @@ void main() {
     tester,
   ) async {
     final location = FakeLocationService(
-      const LocationFound(glenbarrowCarPark),
+      const LocationFound(glenbarrowCarPark, accuracyMetres: 20),
     );
     await _pumpMap(tester, _FakeTrailApi(const []), location: location);
     await tester.pump();
@@ -493,10 +493,40 @@ void main() {
     await tester.pump();
 
     expect(location.calls, 1);
-    final dot = tester.widget<CircleLayer>(
-      find.byWidgetPredicate((w) => w is CircleLayer),
+    final circles = tester
+        .widget<CircleLayer>(find.byWidgetPredicate((w) => w is CircleLayer))
+        .circles;
+    expect(circles.map((c) => c.point), everyElement(glenbarrowCarPark));
+    expect(circles.first.radius, 20);
+    expect(circles.first.useRadiusInMeter, isTrue);
+  });
+
+  testWidgets('an old last known position is not drawn as where the walker '
+      'is now', (tester) async {
+    final location = FakeLocationService(
+      LocationFound(
+        glenbarrowCarPark,
+        lastKnownAt: DateTime.now().subtract(const Duration(minutes: 30)),
+      ),
     );
-    expect(dot.circles.single.point, glenbarrowCarPark);
+    await _pumpMap(tester, _FakeTrailApi(const []), location: location);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Show my location'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('Could not find where you are now'), findsOne);
+    expect(find.byWidgetPredicate((w) => w is CircleLayer), findsNothing);
+
+    location.result = LocationFound(
+      glenbarrowCarPark,
+      lastKnownAt: DateTime.now().subtract(const Duration(seconds: 30)),
+    );
+    await tester.tap(find.byTooltip('Show my location'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byWidgetPredicate((w) => w is CircleLayer), findsOneWidget);
   });
 
   testWidgets('without a position the location button says why', (
@@ -678,10 +708,11 @@ void main() {
     expect(find.text('Closure'), findsOneWidget);
   });
 
-  testWidgets('returning to the map shows conditions reported in the meantime, '
-      'keeping the selection', (tester) async {
+  testWidgets('returning to the map shows conditions and pins reported in the '
+      'meantime, keeping the selection', (tester) async {
     const line = [LatLng(53.0, -7.4), LatLng(53.2, -7.4)];
-    final api = _FakeTrailApi([_trail(1, line)]);
+    final reports = <int, List<ConditionReport>>{1: []};
+    final api = _FakeTrailApi([_trail(1, line)], reports: reports);
     final shown = ValueNotifier(0);
     addTearDown(shown.dispose);
     await _pumpMap(tester, api, shown: shown);
@@ -690,6 +721,7 @@ void main() {
     await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
     await tester.pumpAndSettle();
     expect(find.text('No current conditions'), findsOneWidget);
+    expect(_reportPins, findsNothing);
 
     api.trails = [
       _trail(
@@ -698,10 +730,12 @@ void main() {
         worst: _current(ConditionType.mud, severity: Severity.low),
       ),
     ];
+    reports[1] = [_located(41, 1, const LatLng(53.15, -7.4))];
     shown.value++;
     await tester.pumpAndSettle();
 
     expect(find.text('Trail 1'), findsOneWidget);
     expect(find.text('Mud, low'), findsOneWidget);
+    expect(_reportPins, findsOneWidget);
   });
 }
