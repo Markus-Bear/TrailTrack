@@ -90,7 +90,12 @@ public class ReportService {
         report.setTrail(trail);
         report.setUser(user);
         report.setConditionType(request.conditionType());
-        report.setSeverity(request.conditionType() == ConditionType.CLEAR ? null : request.severity());
+        // A closure always stops walkers, so it is never asked how bad it is.
+        report.setSeverity(switch (request.conditionType()) {
+            case CLEAR -> null;
+            case CLOSURE -> Severity.HIGH;
+            default -> request.severity();
+        });
         report.setNote(request.note() == null || request.note().isBlank() ? null : request.note().trim());
         report.setStatus(ReportStatus.OPEN);
         report.setReportedAt(Instant.now());
