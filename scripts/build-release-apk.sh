@@ -37,18 +37,28 @@ if [[ -z "${TRAILTRACK_KEYSTORE_PASSWORD:-}" ]]; then
 fi
 export TRAILTRACK_KEYSTORE TRAILTRACK_KEYSTORE_PASSWORD
 
-cd "$(dirname "$0")/../mobile"
-flutter build apk --release --split-per-abi --dart-define=API_BASE_URL="$API_BASE_URL"
-
-# Confirms each APK is signed with the upload key, not the debug key.
-# The Android Studio default on macOS, Linux and Windows, unless ANDROID_HOME is set.
+# apksigner checks the signatures after the build. It is found first, so the
+# script stops before the long build when it is missing. The Android Studio
+# default SDK on macOS, Linux and Windows is used unless ANDROID_HOME is set.
 case "$(uname -s)" in
     Darwin) SDK_DEFAULT="$HOME/Library/Android/sdk" ;;
     MINGW* | MSYS* | CYGWIN*) SDK_DEFAULT="${LOCALAPPDATA:-}/Android/Sdk" ;;
     *) SDK_DEFAULT="$HOME/Android/Sdk" ;;
 esac
 SDK="${ANDROID_HOME:-$SDK_DEFAULT}"
-APKSIGNER="$(ls -d "$SDK"/build-tools/*/apksigner "$SDK"/build-tools/*/apksigner.bat 2> /dev/null | sort -V | tail -n 1)"
+shopt -s nullglob
+SIGNERS=("$SDK"/build-tools/*/apksigner "$SDK"/build-tools/*/apksigner.bat)
+shopt -u nullglob
+if [[ ${#SIGNERS[@]} -eq 0 ]]; then
+    echo "No apksigner in $SDK/build-tools; set ANDROID_HOME to the Android SDK." >&2
+    exit 1
+fi
+APKSIGNER="$(printf '%s\n' "${SIGNERS[@]}" | sort -V | tail -n 1)"
+
+cd "$(dirname "$0")/../mobile"
+flutter build apk --release --split-per-abi --dart-define=API_BASE_URL="$API_BASE_URL"
+
+# Confirms each APK is signed with the upload key, not the debug key.
 EXPECTED="$(keytool -list -v -keystore "$TRAILTRACK_KEYSTORE" -storepass:env TRAILTRACK_KEYSTORE_PASSWORD -alias upload \
     | awk '/SHA256:/ {print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
 for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
