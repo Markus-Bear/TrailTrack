@@ -25,19 +25,18 @@ with a demo video, screenshots, the roadmap and each release's poster.
 
 ## Status
 
-Iterations 1 and 2 of 4 are complete.
-[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1) is
-released. v0.2 will be released in January 2027.
+[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1) is the latest
+release. The features below are on `main` for testing ahead of v0.2 in January 2027.
 
-**v0.2 (Iteration 2), done:**
+**v0.2 (Iteration 2), in testing:**
 
 - Shared path network: routes that share a stretch of path share its located
   reports. Matched against OpenStreetMap with 99.5% precision and 98.8% recall
   ([evaluation](evaluation/network-matching/RESULTS.md)).
 - Community walks: create, browse and RSVP.
 - Reports that say how bad and where, shown as pins on the trail.
-- Current conditions on the map. Routes reported closed by two different
-  walkers are drawn dashed.
+- Current conditions on the map. A dashed route means two walkers with accounts
+  at least a day old reported a closure at the same spot.
 - Reports that expire after 3-30 days, depending on the condition.
 - Search by difficulty.
 - Hosted backend over HTTPS and a signed app.
@@ -57,6 +56,13 @@ released. v0.2 will be released in January 2027.
   suggested at the Iteration 1 interview.
 - v1.0 (Iteration 4): testing and polish.
 
+## Privacy
+
+Reports show the hazard location if you add one. Your name is hidden.
+Anyone can see a walk organiser’s name. Anyone with an account can see
+the meeting point. Only the organiser and people going can see who is going.
+Use a public meeting point and keep personal details out of the description.
+
 ## Documentation
 
 | Document | What it covers |
@@ -67,6 +73,10 @@ released. v0.2 will be released in January 2027.
 | [API reference](docs/api.md) | Endpoints, login tokens and rate limits |
 | [How it works](docs/how-it-works.md) | Sites, the shared path network and the database schema |
 | [Design](docs/design/README.md) | Use case, domain model, sequence and screen navigation diagrams, plus low-fidelity wireframes |
+
+The [Windows build](.github/workflows/windows.yml) checks the backend and
+Android app when a pull request changes the build setup, when a version is
+tagged or when the workflow is run by hand.
 
 ## Tech stack
 

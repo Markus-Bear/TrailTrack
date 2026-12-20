@@ -14,15 +14,19 @@ Git Bash.
 
 A release goes out in this order:
 
-1. Back up the hosted database and check the backup.
-2. [Deploy the backend](#deploy-the-backend).
-3. Import the trails again, if the import changed.
-4. Run the [smoke test](development.md#run-the-smoke-test) against the hosted address.
-5. Count the tests again and update them in `docs/releases/v0.x.md`.
-6. Tag the version on `main`.
-7. Run `./scripts/package-release.sh` for the tag ([Package a release](#package-a-release)).
-8. Create the GitHub release. Attach the screencast and the site video
-   (`*-screencast-site.mp4`) after the packaged files.
+1. Run the backend and app tests and the local smoke test. Update the counts
+   in `docs/releases/v0.x.md` and check the version in both builds.
+2. Tag the tested version on `main`.
+3. [Deploy the backend](#deploy-the-backend) from the tag. Check the backup
+   before pushing and import the trails again if the import changed.
+4. Check the hosted version against the tag and run the
+   [smoke test](development.md#run-the-smoke-test) against the hosted address.
+5. Run `./scripts/package-release.sh` for the tag ([Package a release](#package-a-release)).
+   It empties `build/release`, so add the screencast afterwards.
+6. Create the GitHub release. Attach the packaged files, the screencast and
+   the site video (`*-screencast-site.mp4`).
+7. Update the README and website with the release status, download, poster
+   and video. Check the links after the website has been published.
 
 ## Set up the server (once)
 
@@ -58,30 +62,43 @@ migrations, which enable PostGIS and create the tables.
    Carry on only when the newest backup in the list is marked `Completed`.
    To go back to it, use `heroku pg:backups:restore`.
 
-2. Commit the changes, then push the `backend/` folder to Heroku:
+2. Deploy the backend from the latest merged version. For a release, set
+   `source_ref` to the release tag instead of `origin/main`.
 
    ```bash
-   git subtree push --prefix backend heroku main
+   git fetch origin main --tags
+   source_ref=origin/main
+   commit=$(git subtree split --prefix backend "$source_ref") &&
+     git push heroku "${commit}:refs/heads/main"
    ```
 
    Heroku builds the jar and restarts the app. It does not run the tests,
    which need a local database. Follow the logs with
    `heroku logs --tail -a trailtrack-api`.
 
-3. Check the server with the [smoke test](development.md#run-the-smoke-test).
-
-4. If the deploy changes the trail import,
+3. If the deploy changes the trail import,
    [import the trails](getting-started.md#import-the-trail-data) again using
    the hosted address. The import updates the stored trails and keeps their
    reports and walks.
 
+4. Check the server with the [smoke test](development.md#run-the-smoke-test).
+
 ## Create the administrator and import the trails
 
-Set the administrator account and wait for the restart. Then remove the
-password; the account keeps working:
+Use the account's existing password if it is already registered. Enter it
+at the prompt so it stays out of the shell history.
 
 ```bash
-heroku config:set ADMIN_EMAIL='<email>' ADMIN_PASSWORD='<password>' -a trailtrack-api >/dev/null
+read -r -s -p 'Administrator password: ' ADMIN_PASSWORD
+echo
+heroku config:set ADMIN_EMAIL='<email>' ADMIN_PASSWORD="$ADMIN_PASSWORD" -a trailtrack-api >/dev/null
+unset ADMIN_PASSWORD
+```
+
+Wait for the restart and check that the administrator can log in. Then
+remove the password from the server configuration.
+
+```bash
 heroku config:unset ADMIN_PASSWORD -a trailtrack-api
 ```
 
