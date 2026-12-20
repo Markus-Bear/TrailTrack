@@ -34,6 +34,32 @@ class InMemorySessionStore implements SessionStore {
   Future<void> clear() async => saved = null;
 }
 
+class FailingSessionStore extends InMemorySessionStore {
+  FailingSessionStore([super.saved]);
+
+  bool failRead = false;
+  bool failWrite = false;
+  bool failClear = false;
+
+  @override
+  Future<AuthSession?> load() async {
+    if (failRead) throw Exception('Read failed');
+    return super.load();
+  }
+
+  @override
+  Future<void> save(AuthSession session) async {
+    await super.save(session);
+    if (failWrite) throw Exception('Write failed');
+  }
+
+  @override
+  Future<void> clear() async {
+    if (failClear) throw Exception('Delete failed');
+    await super.clear();
+  }
+}
+
 /// Answers login and registration with [result], or throws [error].
 class FakeAuthApi extends AuthApi {
   FakeAuthApi({this.error});
