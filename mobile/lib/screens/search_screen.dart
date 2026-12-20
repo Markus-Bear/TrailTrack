@@ -93,7 +93,7 @@ class _SearchView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(picking ? 'Choose a trail' : 'Search trails')),
       body: RefreshIndicator(
-        onRefresh: model.search,
+        onRefresh: model.refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(

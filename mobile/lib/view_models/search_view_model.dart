@@ -85,6 +85,9 @@ class SearchViewModel extends ChangeNotifier {
     _typing = Timer(typingDelay, search);
   }
 
+  /// Pulling down requests a fresh position. Editing filters reuses it.
+  Future<void> refresh() => _nearMe ? setNearMe(true) : search();
+
   /// Turns "Near me" on or off. Turning it on finds the phone's position,
   /// asking for permission the first time; if that fails, the search stays
   /// by name and [locationMessage] says why.
@@ -97,17 +100,26 @@ class SearchViewModel extends ChangeNotifier {
       await search();
       return;
     }
+    final request = ++_latestRequest;
+    _position = null;
     _nearMe = true;
     _loading = true;
     _notify();
-    final result = await _location.currentPosition();
-    if (_disposed) return;
+    LocationResult result;
+    try {
+      result = await _location.currentPosition(allowLastKnown: false);
+    } on Exception {
+      result = const LocationUnavailable('Could not find your location.');
+    }
+    if (_disposed || request != _latestRequest) return;
     switch (result) {
       case LocationFound(:final position):
         _position = position;
       case LocationUnavailable(:final reason, :final settingsNeeded):
         _nearMe = false;
         _position = null;
+        _results = const [];
+        _resultsAreNearby = false;
         _locationMessage = '$reason Searching by name only.';
         _locationSettingsNeeded = settingsNeeded;
     }
