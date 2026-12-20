@@ -65,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
             location: widget.location,
             onSearch: () => _show(_searchTab),
             shown: _mapShown,
+            active: _tab == _mapTab,
           ),
           SearchScreen(api: _api, location: widget.location, autofocus: false),
           if (_walksOpened)

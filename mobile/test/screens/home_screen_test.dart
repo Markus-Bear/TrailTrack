@@ -19,7 +19,17 @@ class _CountingTrailApi extends TrailApi {
   @override
   Future<List<Trail>> fetchTrails() async {
     mapLoads++;
-    return const [];
+    return [
+      Trail(
+        id: 1,
+        name: 'Loop',
+        difficulty: Difficulty.easy,
+        lengthKm: 1,
+        lines: const [
+          [LatLng(53, -7), LatLng(53.1, -7)],
+        ],
+      ),
+    ];
   }
 
   @override
@@ -77,21 +87,36 @@ void main() {
     expect(store.saved, isNull);
   });
 
-  testWidgets('the tabs switch screens without reloading the map', (
-    tester,
-  ) async {
-    final api = await _open(tester);
-    expect(find.byTooltip('Show my location'), findsOneWidget);
+  testWidgets(
+    'resume refreshes only the visible map and returning refreshes it',
+    (tester) async {
+      final api = await _open(tester);
+      expect(find.byTooltip('Show my location'), findsOneWidget);
 
-    await tester.tap(_tab('Search'));
-    await tester.pumpAndSettle();
-    expect(find.text('Glenbarrow - Waterfall Loop'), findsOneWidget);
+      Future<void> resume() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+      }
 
-    await tester.tap(_tab('Map'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Show my location'), findsOneWidget);
-    expect(api.mapLoads, 1);
-  });
+      await resume();
+      expect(api.mapLoads, 2);
+      await tester.tap(_tab('Search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Glenbarrow - Waterfall Loop'), findsOneWidget);
+
+      await resume();
+      expect(api.mapLoads, 2);
+      await tester.tap(_tab('Map'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Show my location'), findsOneWidget);
+      expect(api.mapLoads, 3);
+    },
+  );
 
   testWidgets('walks are loaded when the Walks tab is first opened', (
     tester,

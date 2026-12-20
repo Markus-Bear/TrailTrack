@@ -40,11 +40,19 @@ class _FakeTrailApi extends TrailApi {
   final detailRequests = <int>[];
 
   @override
-  Future<List<Trail>> fetchTrails() async => trails;
+  Future<List<Trail>> fetchTrails() async {
+    if (offline) throw const TrailApiException('offline');
+    return pending?.future ?? trails;
+  }
+
+  bool offline = false;
+  Completer<List<Trail>>? pending;
+  final delays = <int, Completer<void>>{};
 
   @override
   Future<TrailDetail> fetchTrailDetail(int id) async {
     detailRequests.add(id);
+    await delays[id]?.future;
     return TrailDetail(
       id: id,
       name: 'Trail $id',
@@ -415,9 +423,24 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(_reportPins, findsNWidgets(2));
 
+      api.delays[2] = Completer();
       await tester.tap(find.text('Eco Walk'));
       await tester.pump();
+      expect(_reportPins, findsNothing);
+      api.delays[2]!.complete();
+      await tester.pumpAndSettle();
       expect(_reportPins, findsOneWidget);
+
+      api.delays[1] = Completer();
+      await tester.tap(find.text('Waterfall Loop'));
+      await tester.pump();
+      expect(_reportPins, findsNothing);
+      await tester.tap(find.text('Eco Walk'));
+      await tester.pumpAndSettle();
+      api.delays[1]!.complete();
+      await tester.pumpAndSettle();
+      expect(_reportPins, findsOneWidget);
+      expect(find.text('Eco Walk'), findsWidgets);
     },
   );
 
@@ -543,6 +566,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_reportPins, findsNothing);
+
+    api.delays[1] = Completer();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+    expect(api.detailRequests, [1, 1]);
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    api.delays[1]!.complete();
+    await tester.pumpAndSettle();
+    expect(_reportPins, findsNothing);
+  });
+
+  testWidgets('returning from detail refreshes the selected pins just once', (
+    tester,
+  ) async {
+    final api = _FakeTrailApi([
+      _trail(1, const [LatLng(53, -7.4), LatLng(53.2, -7.4)]),
+    ]);
+    await _pumpMap(tester, api);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View details'));
+    await tester.pumpAndSettle();
+    expect(api.detailRequests, [1, 1]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(api.detailRequests, [1, 1, 1]);
   });
 
   testWidgets(
@@ -820,6 +872,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reported closed'), findsOneWidget);
     expect(find.text('Closure'), findsOneWidget);
+  });
+
+  testWidgets(
+    'failed refresh keeps the selection and last success until retry',
+    (tester) async {
+      const line = [LatLng(53, -7.4), LatLng(53.2, -7.4)];
+      final api = _FakeTrailApi([_trail(1, line, closed: true)]);
+      final shown = ValueNotifier(0);
+      addTearDown(shown.dispose);
+      var now = DateTime(2026, 12, 19, 9, 21);
+      await _pumpMap(tester, api, shown: shown, now: () => now);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+      await tester.pumpAndSettle();
+      expect(find.text('Trail 1'), findsOneWidget);
+      api.offline = true;
+      now = now.add(const Duration(days: 1));
+      shown.value++;
+      await tester.pumpAndSettle();
+      final warning = find.textContaining('Last updated 19/12/2026 9:21');
+      expect(warning, findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.byType(RouteLegend)).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(ErrorBanner)).dy),
+      );
+      expect(find.text('Trail 1'), findsOneWidget);
+      expect(_drawnPolylines(tester).first.pattern.segments, isNotNull);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(warning, findsOneWidget);
+      api.offline = false;
+      api.trails = [_trail(1, line)];
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+      expect(find.text('Trail 1'), findsOneWidget);
+      expect(api.detailRequests, [1, 1]);
+    },
+  );
+
+  testWidgets('a late refresh cannot overwrite newer conditions', (
+    tester,
+  ) async {
+    const line = [LatLng(53, -7.4), LatLng(53.2, -7.4)];
+    final api = _FakeTrailApi([_trail(1, line)]);
+    final shown = ValueNotifier(0);
+    addTearDown(shown.dispose);
+    await _pumpMap(tester, api, shown: shown);
+    await tester.pumpAndSettle();
+    final slow = Completer<List<Trail>>();
+    api.pending = slow;
+    shown.value++;
+    api.pending = null;
+    shown.value++;
+    await tester.pumpAndSettle();
+    slow.complete([]);
+    await tester.pumpAndSettle();
+    expect(_drawnPolylines(tester), isNotEmpty);
   });
 
   testWidgets('returning to the map shows conditions and pins reported in the '
