@@ -354,26 +354,35 @@ class _ReportFormState extends State<_ReportForm> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (model.missing.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'Still needed: ${_listed(model.missing)}',
-                      textAlign: TextAlign.center,
-                      style: text.bodyMedium,
-                    ),
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (model.missing.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Still needed: ${_listed(model.missing)}',
+                            textAlign: TextAlign.center,
+                            style: text.bodyMedium,
+                          ),
+                        ),
+                      if (model.error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            model.error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                if (model.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      model.error!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
+                ),
                 if (model.sessionExpired)
                   TextButton(onPressed: _logIn, child: const Text('Log in')),
                 FilledButton(

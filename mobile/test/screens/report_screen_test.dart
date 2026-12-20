@@ -795,4 +795,56 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'changed requirements share a single live region and typing does not repeat them',
+    (tester) async {
+      await _open(tester, FakeReportApi());
+      final missing = find.textContaining('Still needed');
+      final before = tester.getSemantics(missing);
+      expect(before, isSemantics(isLiveRegion: true));
+      final initial = before.label;
+      await _tap(tester, 'Mud');
+      final updated = tester.getSemantics(missing);
+      expect(updated.id, before.id);
+      expect(updated.label, isNot(initial));
+      expect(updated.label, contains('how bad it is'));
+      final wording = updated.label;
+      await tester.scrollUntilVisible(
+        find.byType(TextField),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byType(TextField), 'Footbridge');
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(missing),
+        isSemantics(isLiveRegion: true, label: wording),
+      );
+    },
+  );
+
+  testWidgets('the failure is a live message and retry stays available', (
+    tester,
+  ) async {
+    const message = 'No connection, try again.';
+    final api = FakeReportApi(errors: [const ApiException(message)])
+      ..hold = Completer();
+    final results = await _open(tester, api);
+    await _tap(tester, 'Clear');
+    await tester.tap(_submit);
+    await tester.pump();
+    expect(find.text(message), findsNothing);
+    api.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(message), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text(message)),
+      isSemantics(isLiveRegion: true, label: message),
+    );
+    expect(_canSubmit(tester), isTrue);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(results.single?.id, 50);
+  });
 }
