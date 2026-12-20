@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -124,6 +128,46 @@ bool _canSubmit(WidgetTester tester) =>
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
 
 void main() {
+  testWidgets('a broken creation reply keeps the report and its reference', (
+    tester,
+  ) async {
+    final sent = <Object?>[];
+    final api = ReportApi(
+      client: MockClient((request) async {
+        sent.add(jsonDecode(request.body));
+        if (sent.length == 1) return http.Response('{}', 201);
+        return http.Response(
+          jsonEncode({
+            'id': 42,
+            'conditionType': 'MUD',
+            'severity': 'MODERATE',
+            'note': 'Footbridge',
+            'reportedAt': '2026-12-20T12:00:00Z',
+          }),
+          200,
+        );
+      }),
+    );
+    final results = await _open(tester, api);
+    await _fillIn(tester);
+    await tester.enterText(find.byType(TextField), 'Footbridge');
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may already have been saved'), findsOneWidget);
+    expect(_canSubmit(tester), isTrue);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('This report may exist already'), findsOneWidget);
+    await _tap(tester, 'Stay');
+    expect(find.text('Footbridge'), findsOneWidget);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(2));
+    expect(sent.first, sent.last);
+    expect(results.single?.id, 42);
+  });
+
   testWidgets(
     'a pending report locks the note, choices and pin until failure',
     (tester) async {

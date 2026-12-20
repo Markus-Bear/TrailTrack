@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:trailtrack/services/walk_api.dart';
 import 'package:trailtrack/models/new_walk.dart';
 import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
@@ -28,6 +33,42 @@ void main() {
     await auth.restore();
     model = CreateWalkViewModel(api: api, auth: auth);
   });
+
+  test(
+    'an unreadable creation response preserves the original walk reference',
+    () async {
+      final sent = <Map<String, dynamic>>[];
+      final service = WalkApi(
+        client: MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          sent.add(body);
+          if (sent.length == 1) return http.Response('', 201);
+          return http.Response(
+            jsonEncode({
+              ...body,
+              'id': 43,
+              'going': 1,
+              'interested': 0,
+              'trailName': 'Loop',
+              'organiserName': 'Hiker',
+            }),
+            200,
+          );
+        }),
+      );
+      final form = CreateWalkViewModel(api: service, auth: auth);
+      expect(await form.create(walk), isNull);
+      expect(form.busy, isFalse);
+      expect(form.loginNeeded, isFalse);
+      expect(form.mayExist, isTrue);
+      expect(form.error, contains('may already have been created'));
+      expect((await form.create(walk))?.id, 43);
+      expect(form.error, isNull);
+      expect(sent, hasLength(2));
+      expect(sent.first['clientRef'], isNotEmpty);
+      expect(sent.last, sent.first);
+    },
+  );
 
   test('a walk sent again after a lost reply keeps its reference', () async {
     api.refusal = const ApiException('unreachable');

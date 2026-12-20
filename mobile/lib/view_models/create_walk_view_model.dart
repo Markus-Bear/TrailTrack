@@ -72,14 +72,18 @@ class CreateWalkViewModel extends ChangeNotifier {
         (token) => _api.create(walk, _clientRef, token),
       );
     } on ApiException catch (e) {
-      _mayExist = _mayExist || e.noConnection || e.statusCode! >= 500;
+      _mayExist = _mayExist || e.writeUncertain;
       _loginNeeded = e.loginNeeded;
       _fieldErrors = e.fieldErrors;
-      _error = e.noConnection
-          ? 'Could not reach the server, so the walk may or may not have been '
-                'created. It is safe to send it again: that will not make a '
-                'second one.'
-          : e.message;
+      _error = switch (e) {
+        ApiException(unreadableSuccess: true) =>
+          'Your walk may already have been created. You can safely try again.',
+        ApiException(noConnection: true) =>
+          'Could not reach the server, so the walk may or may not have been '
+              'created. It is safe to send it again: that will not make a '
+              'second one.',
+        _ => e.message,
+      };
       return null;
     } finally {
       _busy = false;

@@ -56,6 +56,7 @@ class ReportApi {
     } on ApiException catch (e) {
       throw ApiException(
         switch (e) {
+          ApiException(unreadableSuccess: true) => 'Your report may already have been saved. Try sending it again without changing it.',
           ApiException(noConnection: true) => 'No connection, try again.',
           ApiException(loginNeeded: true) => e.message,
           // Too many reports: the message says how long to wait.

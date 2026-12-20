@@ -260,7 +260,7 @@ class ReportViewModel extends ChangeNotifier {
         );
         return null;
       }
-      _mayExist = _mayExist || e.noConnection || e.statusCode! >= 500;
+      _mayExist = _mayExist || e.writeUncertain;
       _error = e.message;
       _sessionExpired = e.loginNeeded;
       return null;

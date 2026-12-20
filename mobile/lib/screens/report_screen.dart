@@ -135,7 +135,7 @@ class _ReportFormState extends State<_ReportForm> {
             context,
             title: 'This report may exist already',
             message:
-                'The server did not answer, so the report may have been sent. '
+                'We could not confirm whether your report was saved. '
                 'If you leave, look at the trail page before you report it '
                 'again.',
             no: 'Stay',
