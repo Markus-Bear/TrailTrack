@@ -283,7 +283,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   decoration: const InputDecoration(
                     labelText: 'Meeting point',
                     hintText: 'e.g. Glenbarrow car park',
-                    helperText: 'Only shown to people who are logged in',
+                    helperText: 'Shown to anyone with an account',
                     helperMaxLines: 2,
                   ),
                   forceErrorText: errors['meetingPoint'],

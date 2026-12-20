@@ -86,6 +86,7 @@ void main() {
     expect(find.text('Log in to organise a walk'), findsOneWidget);
     await _tap(tester, find.widgetWithText(FilledButton, 'Log in'));
     await _logIn(tester);
+    expect(find.text('Shown to anyone with an account'), findsOneWidget);
 
     await _fillIn(tester);
     await tester.enterText(_field('Meeting point'), 'The car park');
