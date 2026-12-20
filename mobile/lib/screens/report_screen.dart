@@ -180,27 +180,41 @@ class _ReportFormState extends State<_ReportForm> {
           children: [
             Text('What did you find?', style: text.titleSmall),
             const SizedBox(height: 8),
-            GridView(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                // Leaves room for a label on two lines, also with large text.
-                mainAxisExtent:
-                    41 + 47 * MediaQuery.textScalerOf(context).scale(14) / 14,
-              ),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (final type in ConditionType.values)
-                  _ConditionTile(
-                    type: type,
-                    selected: model.conditionType == type,
-                    onTap: model.busy
-                        ? null
-                        : () => model.selectCondition(type),
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final scaled = MediaQuery.textScalerOf(context).scale(14);
+                final columns = constraints.maxWidth >= scaled * 16 ? 3 : 2;
+                const types = ConditionType.values;
+                return Column(
+                  spacing: 8,
+                  children: [
+                    for (var start = 0; start < types.length; start += columns)
+                      IntrinsicHeight(
+                        child: Row(
+                          spacing: 8,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final type in types.skip(start).take(columns))
+                              Expanded(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: 41 + 47 * scaled / 14,
+                                  ),
+                                  child: _ConditionTile(
+                                    type: type,
+                                    selected: model.conditionType == type,
+                                    onTap: model.busy
+                                        ? null
+                                        : () => model.selectCondition(type),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             if (model.conditionType == ConditionType.clear) ...[
               const SizedBox(height: 16),

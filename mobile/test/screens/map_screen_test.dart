@@ -993,4 +993,39 @@ void main() {
     expect(find.text('Mud, low'), findsOneWidget);
     expect(_reportPins, findsOneWidget);
   });
+
+  testWidgets('the legend and retry stay accessible at double text size', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final shown = ValueNotifier(0);
+    addTearDown(shown.dispose);
+    final api = _FakeTrailApi([
+      _trail(
+        1,
+        const [LatLng(53, -7.4), LatLng(53.2, -7.4)],
+        closed: true,
+        worst: _current(ConditionType.closure),
+      ),
+    ]);
+    await _pumpMap(tester, api, shown: shown);
+    await tester.pumpAndSettle();
+    api.offline = true;
+    shown.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('Retry').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Map legend'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reported closed by 2+ walkers'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    api.offline = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ErrorBanner), findsNothing);
+  });
 }

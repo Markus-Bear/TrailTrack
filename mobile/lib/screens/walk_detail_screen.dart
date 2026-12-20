@@ -416,27 +416,39 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final button = action == null
+        ? null
+        : TextButton(onPressed: onAction, child: Text(action!));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          IconCircle(icon),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: text.bodyMedium),
-                Text(
-                  value,
-                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stack =
+              constraints.maxWidth <
+              MediaQuery.textScalerOf(context).scale(16) * 16;
+          return Row(
+            children: [
+              IconCircle(icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: text.bodyMedium),
+                    Text(
+                      value,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (stack && button != null) button,
+                  ],
                 ),
-              ],
-            ),
-          ),
-          if (action != null)
-            TextButton(onPressed: onAction, child: Text(action!)),
-        ],
+              ),
+              if (!stack && button != null) button,
+            ],
+          );
+        },
       ),
     );
   }

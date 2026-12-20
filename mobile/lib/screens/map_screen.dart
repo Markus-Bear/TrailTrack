@@ -376,6 +376,11 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final legend = RouteLegend(
+      problems: _trails.any((t) => t.worstProblem != null),
+      closures: _trails.any((t) => t.closed),
+    );
+    final compact = MediaQuery.textScalerOf(context).scale(12) > 18;
     return Scaffold(
       body: Stack(
         children: [
@@ -507,13 +512,23 @@ class _MapScreenState extends State<MapScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_trails.isNotEmpty)
+                if (_trails.isNotEmpty && compact)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: IconButton.filledTonal(
+                      tooltip: 'Map legend',
+                      icon: const Icon(Icons.legend_toggle),
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        showDragHandle: true,
+                        builder: (_) => SingleChildScrollView(child: legend),
+                      ),
+                    ),
+                  )
+                else if (_trails.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(right: 56),
-                    child: RouteLegend(
-                      problems: _trails.any((t) => t.worstProblem != null),
-                      closures: _trails.any((t) => t.closed),
-                    ),
+                    child: legend,
                   )
                 else
                   // Leave space for Search when there is no legend.
