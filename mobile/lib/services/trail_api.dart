@@ -33,8 +33,7 @@ class TrailApi {
   /// @throws TrailApiException if the backend cannot be reached or responds
   ///         with an error
   Future<List<Trail>> fetchTrails() async {
-    final trails = await _get('/api/trails');
-    return Trail.listFromFeatureCollection(trails as Map<String, dynamic>);
+    return _get('/api/trails', readObject(Trail.listFromFeatureCollection));
   }
 
   /// The route of one trail, from the same data as the map. The trails are
@@ -64,8 +63,7 @@ class TrailApi {
   /// @throws TrailApiException if the backend cannot be reached, responds
   ///         with an error, or has no such trail (then [TrailApiException.notFound])
   Future<TrailDetail> fetchTrailDetail(int id) async {
-    final detail = await _get('/api/trails/$id');
-    return TrailDetail.fromJson(detail as Map<String, dynamic>);
+    return _get('/api/trails/$id', readObject(TrailDetail.fromJson));
   }
 
   /// Searches trails by name, by difficulty and, with a position, by distance.
@@ -84,7 +82,7 @@ class TrailApi {
     LatLng? near,
     double? radiusKm,
   }) async {
-    final results = await _get('/api/trails/search', {
+    return _get('/api/trails/search', readList(TrailSearchResult.fromJson), {
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       if (difficulties.isNotEmpty)
         'difficulty': difficulties.map((d) => d.label).join(','),
@@ -94,15 +92,15 @@ class TrailApi {
         if (radiusKm != null) 'radiusKm': '$radiusKm',
       },
     });
-    return [
-      for (final r in results as List)
-        TrailSearchResult.fromJson(r as Map<String, dynamic>),
-    ];
   }
 
-  Future<Object?> _get(String path, [Map<String, String>? query]) async {
+  Future<T> _get<T>(
+    String path,
+    T Function(Object?) parse, [
+    Map<String, String>? query,
+  ]) async {
     try {
-      return await _api.send('GET', path, query: query);
+      return await _api.sendParsed('GET', path, parse: parse, query: query);
     } on ApiException catch (e) {
       throw TrailApiException(e.message, notFound: e.statusCode == 404);
     }

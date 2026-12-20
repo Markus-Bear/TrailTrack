@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
@@ -141,6 +143,35 @@ Future<void> _pumpMap(
 );
 
 void main() {
+  testWidgets(
+    'a malformed refresh leaves the previous route available for retry',
+    (tester) async {
+      const valid =
+          '{"features":[{"id":1,"properties":{"name":"Loop"},"geometry":{"type":"LineString","coordinates":[[-7,53],[-7,54]]}}]}';
+      final replies = [valid, '{"features":[null]}', valid];
+      final api = TrailApi(
+        client: MockClient(
+          (_) async => http.Response(replies.removeAt(0), 200),
+        ),
+      );
+      final shown = ValueNotifier(0);
+      addTearDown(shown.dispose);
+      await _pumpMap(tester, api, shown: shown);
+      await tester.pumpAndSettle();
+      shown.value++;
+      await tester.pumpAndSettle();
+      expect(_drawnPolylines(tester), isNotEmpty);
+      expect(
+        find.textContaining('Could not update conditions'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ErrorBanner), findsNothing);
+      expect(replies, isEmpty);
+    },
+  );
+
   final circles = find.byWidgetPredicate((w) => w is CircleLayer);
   final locate = find.byTooltip('Show my location');
 

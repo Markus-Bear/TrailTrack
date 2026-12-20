@@ -25,19 +25,18 @@ class WalkApi {
     bool thisWeek = false,
     LatLng? near,
     double? radiusKm,
-  }) async => _list(
-    await _api.send(
-      'GET',
-      '/api/walks',
-      query: {
-        if (thisWeek) 'thisWeek': 'true',
-        if (near != null) ...{
-          'lat': near.latitude.toStringAsFixed(3),
-          'lon': near.longitude.toStringAsFixed(3),
-          if (radiusKm != null) 'radiusKm': '$radiusKm',
-        },
+  }) => _api.sendParsed(
+    'GET',
+    '/api/walks',
+    query: {
+      if (thisWeek) 'thisWeek': 'true',
+      if (near != null) ...{
+        'lat': near.latitude.toStringAsFixed(3),
+        'lon': near.longitude.toStringAsFixed(3),
+        if (radiusKm != null) 'radiusKm': '$radiusKm',
       },
-    ),
+    },
+    parse: readList(WalkSummary.fromJson),
   );
 
   /// The walks the user is going to, interested in or organising, including
@@ -45,15 +44,23 @@ class WalkApi {
   ///
   /// @param token the user's login token
   /// @return the walks, those still to come first
-  Future<List<WalkSummary>> fetchMine(String token) async =>
-      _list(await _api.send('GET', '/api/walks/mine', token: token));
+  Future<List<WalkSummary>> fetchMine(String token) => _api.sendParsed(
+    'GET',
+    '/api/walks/mine',
+    token: token,
+    parse: readList(WalkSummary.fromJson),
+  );
 
   /// @param id the walk's id
   /// @param token the user's login token, or null for a guest, who is not
   ///        told the meeting point
   /// @return the walk
-  Future<WalkDetail> fetchWalk(int id, {String? token}) async =>
-      _detail(await _api.send('GET', '/api/walks/$id', token: token));
+  Future<WalkDetail> fetchWalk(int id, {String? token}) => _api.sendParsed(
+    'GET',
+    '/api/walks/$id',
+    token: token,
+    parse: readObject(WalkDetail.fromJson),
+  );
 
   /// Creates a walk with the user as its organiser. Sending the same
   /// [clientRef] again returns the walk already stored, as it was sent first.
@@ -62,18 +69,14 @@ class WalkApi {
   /// @param clientRef a UUID made once per walk
   /// @param token the user's login token
   /// @return the stored walk
-  Future<WalkDetail> create(
-    NewWalk walk,
-    String clientRef,
-    String token,
-  ) async => _detail(
-    await _api.send(
-      'POST',
-      '/api/walks',
-      token: token,
-      body: walk.toJson(clientRef),
-    ),
-  );
+  Future<WalkDetail> create(NewWalk walk, String clientRef, String token) =>
+      _api.sendParsed(
+        'POST',
+        '/api/walks',
+        token: token,
+        body: walk.toJson(clientRef),
+        parse: readObject(WalkDetail.fromJson),
+      );
 
   /// Says whether the user is going or interested, replacing any earlier
   /// answer. Sending the same answer twice does no harm.
@@ -82,14 +85,13 @@ class WalkApi {
   /// @param status the answer
   /// @param token the user's login token
   /// @return the updated walk
-  Future<WalkDetail> respond(int id, RsvpStatus status, String token) async =>
-      _detail(
-        await _api.send(
-          'PUT',
-          '/api/walks/$id/rsvp',
-          token: token,
-          body: {'status': status.apiName},
-        ),
+  Future<WalkDetail> respond(int id, RsvpStatus status, String token) =>
+      _api.sendParsed(
+        'PUT',
+        '/api/walks/$id/rsvp',
+        token: token,
+        body: {'status': status.apiName},
+        parse: readObject(WalkDetail.fromJson),
       );
 
   /// Takes back the user's answer. The organiser cannot leave.
@@ -97,16 +99,24 @@ class WalkApi {
   /// @param id the walk's id
   /// @param token the user's login token
   /// @return the updated walk
-  Future<WalkDetail> leave(int id, String token) async =>
-      _detail(await _api.send('DELETE', '/api/walks/$id/rsvp', token: token));
+  Future<WalkDetail> leave(int id, String token) => _api.sendParsed(
+    'DELETE',
+    '/api/walks/$id/rsvp',
+    token: token,
+    parse: readObject(WalkDetail.fromJson),
+  );
 
   /// Cancels the walk, which only its organiser can do.
   ///
   /// @param id the walk's id
   /// @param token the user's login token
   /// @return the cancelled walk
-  Future<WalkDetail> cancel(int id, String token) async =>
-      _detail(await _api.send('POST', '/api/walks/$id/cancel', token: token));
+  Future<WalkDetail> cancel(int id, String token) => _api.sendParsed(
+    'POST',
+    '/api/walks/$id/cancel',
+    token: token,
+    parse: readObject(WalkDetail.fromJson),
+  );
 
   /// Who is coming, which only the organiser and people going can see.
   ///
@@ -114,22 +124,11 @@ class WalkApi {
   /// @param token the user's login token
   /// @return the people going, then the people interested
   Future<List<Attendee>> fetchAttendees(int id, String token) async {
-    final people = await _api.send(
+    return _api.sendParsed(
       'GET',
       '/api/walks/$id/attendees',
       token: token,
+      parse: readList(Attendee.fromJson),
     );
-    return [
-      for (final person in people as List)
-        Attendee.fromJson(person as Map<String, dynamic>),
-    ];
   }
-
-  static WalkDetail _detail(Object? walk) =>
-      WalkDetail.fromJson(walk as Map<String, dynamic>);
-
-  static List<WalkSummary> _list(Object? walks) => [
-    for (final walk in walks as List)
-      WalkSummary.fromJson(walk as Map<String, dynamic>),
-  ];
 }
