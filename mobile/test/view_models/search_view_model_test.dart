@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/view_models/search_view_model.dart';
@@ -17,6 +18,86 @@ SearchViewModel _model(FakeSearchTrailApi api, [LocationService? location]) =>
     );
 
 void main() {
+  test(
+    'refresh gets a fresh position while filters reuse the last fix',
+    () async {
+      final api = FakeSearchTrailApi();
+      final location = FakeLocationService(
+        const LocationFound(glenbarrowCarPark),
+      );
+      final model = _model(api, location);
+      await model.refresh();
+      expect(location.calls, 0);
+      await model.setNearMe(true);
+      const next = LatLng(53.13, -7.46);
+      location.result = const LocationFound(next);
+      await model.setDifficulty(Difficulty.easy, true);
+      model.setQuery('glen');
+      await Future<void>.delayed(Duration.zero);
+      expect(location.calls, 1);
+      expect(api.searches.last.near, glenbarrowCarPark);
+      await model.refresh();
+      expect(location.calls, 2);
+      expect(location.allowedLastKnown, isFalse);
+      expect(api.searches.last.near, next);
+      expect(api.searches.last.query, 'glen');
+    },
+  );
+
+  for (final settings in [true, false]) {
+    test(
+      'refresh falls back to name search when location fails with settingsNeeded=$settings',
+      () async {
+        final api = FakeSearchTrailApi();
+        final location = FakeLocationService(
+          const LocationFound(glenbarrowCarPark),
+        );
+        final model = _model(api, location);
+        await model.setNearMe(true);
+        location.result = LocationUnavailable(
+          'No fix.',
+          settingsNeeded: settings,
+        );
+        await model.refresh();
+        expect(model.nearMe, isFalse);
+        expect(model.locationSettingsNeeded, settings);
+        expect(model.locationMessage, contains('No fix.'));
+        expect(model.resultsAreNearby, isFalse);
+        expect(api.searches.last.near, isNull);
+      },
+    );
+  }
+
+  test(
+    'a late position cannot override another refresh or turning Near me off',
+    () async {
+      final api = FakeSearchTrailApi();
+      final location = FakeLocationService(
+        const LocationFound(glenbarrowCarPark),
+      );
+      final model = _model(api, location);
+      await model.setNearMe(true);
+      final waiting = Completer<void>();
+      location.hold = waiting;
+      final older = model.refresh();
+      location.hold = null;
+      await model.refresh();
+      location.result = const LocationUnavailable('Late failure');
+      waiting.complete();
+      await older;
+      expect(model.nearMe, isTrue);
+      expect(api.searches, hasLength(2));
+      location.hold = Completer<void>();
+      final last = model.refresh();
+      await model.setNearMe(false);
+      location.hold!.complete();
+      await last;
+      expect(model.locationMessage, isNull);
+      expect(api.searches, hasLength(3));
+      expect(api.searches.last.near, isNull);
+    },
+  );
+
   test('the first search lists trails by name, without a position', () async {
     final api = FakeSearchTrailApi();
     final model = _model(api);
