@@ -124,6 +124,76 @@ bool _canSubmit(WidgetTester tester) =>
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
 
 void main() {
+  testWidgets(
+    'a pending report locks the note, choices and pin until failure',
+    (tester) async {
+      final api = FakeReportApi(errors: [const ApiException('No connection')])
+        ..hold = Completer();
+      final results = await _open(
+        tester,
+        api,
+        location: FakeLocationService(const LocationFound(glenbarrowCarPark)),
+      );
+      await _fillIn(tester, wholeTrail: false);
+      await _useMyLocation(tester);
+      final note = find.byType(TextField);
+      await tester.enterText(note, 'Wet ground');
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      await tester.tap(_submit);
+      await tester.pump();
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      expect(tester.widget<TextField>(note).enabled, isFalse);
+      for (final label in ['Change', 'Remove']) {
+        expect(
+          tester
+              .widget<TextButton>(find.widgetWithText(TextButton, label))
+              .onPressed,
+          isNull,
+        );
+      }
+      for (final label in ['Clear', 'High', 'Change', 'Remove']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pump();
+        await tester.tap(find.text(label), warnIfMissed: false);
+        await tester.pump();
+      }
+      expect(find.text('Location added'), findsOneWidget);
+      expect(api.sent, hasLength(1));
+      expect(results, isEmpty);
+      api.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Wet ground'), findsOneWidget);
+      expect(tester.widget<TextField>(note).enabled, isTrue);
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(api.sent.last, api.sent.first);
+      expect(api.sent, hasLength(2));
+      expect(results.single?.id, 50);
+    },
+  );
+
+  testWidgets('a delayed success closes only the report form', (tester) async {
+    final api = FakeReportApi()..hold = Completer();
+    final results = await _open(tester, api);
+    await _fillIn(tester);
+    await tester.tap(_submit);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Change'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Change'), warnIfMissed: false);
+    await tester.pump();
+    expect(find.text('Pick on the map'), findsNothing);
+    api.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(results.single?.id, 50);
+    expect(api.sent, hasLength(1));
+  });
+
   testWidgets('Remove takes the location off, and where it is has to be '
       'answered again', (tester) async {
     final api = FakeReportApi();

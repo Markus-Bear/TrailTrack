@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trailtrack/models/app_user.dart';
@@ -78,6 +80,59 @@ Future<void> _logIn(WidgetTester tester) async {
 }
 
 void main() {
+  for (final fails in [false, true]) {
+    testWidgets(
+      'walk fields stay locked until delayed ${fails ? "failure" : "success"}',
+      (tester) async {
+        final api = FakeWalkApi();
+        await _open(tester, api, session: testSession());
+        await _fillIn(tester);
+        await tester.enterText(_field('Title'), 'Morning loop');
+        await tester.pumpAndSettle();
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+        api.hold = Completer();
+        if (fails) api.refusal = const ApiException('No connection');
+        final submit = find.widgetWithText(FilledButton, 'Create walk');
+        await tester.tap(submit);
+        await tester.pump();
+        expect(tester.testTextInput.hasAnyClients, isFalse);
+        final fields = tester.widgetList<TextFormField>(
+          find.byType(TextFormField),
+        );
+        expect(fields, hasLength(7));
+        expect(fields.every((field) => !field.enabled), isTrue);
+        for (final label in ['Trail', 'Date', 'Irish time']) {
+          await tester.tap(_field(label), warnIfMissed: false);
+          await tester.pump();
+        }
+        expect(find.text('Choose a trail'), findsNothing);
+        expect(find.byType(DatePickerDialog), findsNothing);
+        expect(find.text('Start time (Irish time)'), findsNothing);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(api.created.single.title, 'Morning loop');
+        expect(find.text('Morning loop'), findsOneWidget);
+        api.hold!.complete();
+        await tester.pumpAndSettle();
+        if (fails) {
+          expect(find.text('Morning loop'), findsOneWidget);
+          expect(
+            tester
+                .widgetList<TextFormField>(find.byType(TextFormField))
+                .every((field) => field.enabled),
+            isTrue,
+          );
+          api.refusal = null;
+          await _submit(tester);
+          expect(api.clientRefs, hasLength(2));
+          expect(api.clientRefs.first, api.clientRefs.last);
+        }
+        expect(find.text('Walk created'), findsOneWidget);
+        expect(find.text('When (Irish time)'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('a guest logs in, fills in the form and sees the new walk', (
     tester,
   ) async {

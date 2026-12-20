@@ -135,10 +135,15 @@ class FakeWalkApi extends WalkApi {
 
   /// Answers with the walk as sent, changed by [detail].
   @override
-  Future<WalkDetail> create(NewWalk walk, String clientRef, String token) {
+  Future<WalkDetail> create(
+    NewWalk walk,
+    String clientRef,
+    String token,
+  ) async {
     created.add(walk);
     clientRefs.add(clientRef);
     calls.add('create $token');
+    await hold?.future;
     if (refusal != null) return Future.error(refusal!);
     return Future.value(
       testWalkDetail({

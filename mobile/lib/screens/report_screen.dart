@@ -78,6 +78,7 @@ class _ReportFormState extends State<_ReportForm> {
   }
 
   Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
     final report = await context.read<ReportViewModel>().submit();
     if (report != null && mounted) Navigator.of(context).pop(report);
   }
@@ -195,7 +196,9 @@ class _ReportFormState extends State<_ReportForm> {
                   _ConditionTile(
                     type: type,
                     selected: model.conditionType == type,
-                    onTap: () => model.selectCondition(type),
+                    onTap: model.busy
+                        ? null
+                        : () => model.selectCondition(type),
                   ),
               ],
             ),
@@ -213,7 +216,7 @@ class _ReportFormState extends State<_ReportForm> {
               const SizedBox(height: 8),
               _SeverityButtons(
                 chosen: model.severity,
-                onChosen: model.selectSeverity,
+                onChosen: model.busy ? null : model.selectSeverity,
               ),
               if (model.severity != null) ...[
                 const SizedBox(height: 8),
@@ -234,7 +237,7 @@ class _ReportFormState extends State<_ReportForm> {
                   icon: Icons.location_on,
                   title: 'Location added',
                   details: 'Shown as a pin on the nearest point of the trail',
-                  onChange: _pickOnMap,
+                  onChange: model.busy ? null : _pickOnMap,
                   onRemove: model.clearLocation,
                 )
               else if (model.wholeTrail)
@@ -242,7 +245,7 @@ class _ReportFormState extends State<_ReportForm> {
                   icon: Icons.route,
                   title: 'Whole trail or not sure',
                   details: 'Shown without a pin',
-                  onChange: model.clearLocation,
+                  onChange: model.busy ? null : model.clearLocation,
                 )
               else ...[
                 // Makes both buttons the same height.
@@ -254,12 +257,16 @@ class _ReportFormState extends State<_ReportForm> {
                       _LocationButton(
                         icon: Icons.my_location,
                         label: 'Use my location',
-                        onPressed: model.locating ? null : _useMyLocation,
+                        onPressed: model.busy || model.locating
+                            ? null
+                            : _useMyLocation,
                       ),
                       _LocationButton(
                         icon: Icons.map_outlined,
                         label: 'Pick on the map',
-                        onPressed: model.locating ? null : _pickOnMap,
+                        onPressed: model.busy || model.locating
+                            ? null
+                            : _pickOnMap,
                       ),
                     ],
                   ),
@@ -270,7 +277,9 @@ class _ReportFormState extends State<_ReportForm> {
                     _LocationButton(
                       icon: Icons.route,
                       label: 'Whole trail or not sure',
-                      onPressed: model.locating ? null : model.chooseWholeTrail,
+                      onPressed: model.busy || model.locating
+                          ? null
+                          : model.chooseWholeTrail,
                     ),
                   ],
                 ),
@@ -293,7 +302,7 @@ class _ReportFormState extends State<_ReportForm> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
-                      onPressed: model.openLocationSettings,
+                      onPressed: model.busy ? null : model.openLocationSettings,
                       child: const Text('Open settings'),
                     ),
                   ),
@@ -302,6 +311,7 @@ class _ReportFormState extends State<_ReportForm> {
             const SizedBox(height: 16),
             TextField(
               controller: _note,
+              enabled: !model.busy,
               onChanged: model.setNote,
               maxLength: 500,
               maxLines: 3,
@@ -393,13 +403,14 @@ class _ConditionTile extends StatelessWidget {
 
   final ConditionType type;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colours = Theme.of(context).colorScheme;
     return Semantics(
       selected: selected,
+      enabled: onTap != null,
       button: true,
       child: Material(
         color: selected
@@ -445,7 +456,7 @@ class _SeverityButtons extends StatelessWidget {
   const _SeverityButtons({required this.chosen, required this.onChosen});
 
   final Severity? chosen;
-  final ValueChanged<Severity> onChosen;
+  final ValueChanged<Severity>? onChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -489,7 +500,9 @@ class _SeverityButtons extends StatelessWidget {
       ],
       emptySelectionAllowed: chosen == null,
       selected: {?chosen},
-      onSelectionChanged: (choice) => onChosen(choice.first),
+      onSelectionChanged: onChosen == null
+          ? null
+          : (choice) => onChosen!(choice.first),
     );
   }
 }
@@ -535,7 +548,7 @@ class _LocationAnswer extends StatelessWidget {
   final IconData icon;
   final String title;
   final String details;
-  final VoidCallback onChange;
+  final VoidCallback? onChange;
   final VoidCallback? onRemove;
 
   @override
@@ -579,7 +592,7 @@ class _LocationAnswer extends StatelessWidget {
                 if (onRemove != null)
                   Expanded(
                     child: TextButton(
-                      onPressed: onRemove,
+                      onPressed: onChange == null ? null : onRemove,
                       child: const Text('Remove'),
                     ),
                   ),

@@ -132,6 +132,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     final walk = NewWalk(
       trailId: _trail!.id,
       title: _title.text,
@@ -231,11 +232,12 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   controller: _trailName,
                   label: 'Trail',
                   icon: Icons.chevron_right,
-                  onTap: _pickTrail,
+                  onTap: model.busy ? null : _pickTrail,
                   missing: 'Choose a trail',
                   serverError: errors['trailId'],
                 ),
                 TextFormField(
+                  enabled: !model.busy,
                   controller: _title,
                   maxLength: 100,
                   textCapitalization: TextCapitalization.sentences,
@@ -255,7 +257,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                         controller: _dateText,
                         label: 'Date',
                         icon: Icons.calendar_today,
-                        onTap: _pickDate,
+                        onTap: model.busy ? null : _pickDate,
                         missing: 'Choose a date',
                         serverError: errors['scheduledAt'],
                       ),
@@ -266,7 +268,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                         controller: _timeText,
                         label: 'Irish time',
                         icon: Icons.schedule,
-                        onTap: _pickTime,
+                        onTap: model.busy ? null : _pickTime,
                         missing: 'Choose a time',
                         problem: () =>
                             _scheduledAt?.isAfter(DateTime.now()) == false
@@ -277,6 +279,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   ],
                 ),
                 TextFormField(
+                  enabled: !model.busy,
                   controller: _meetingPoint,
                   maxLength: 200,
                   textCapitalization: TextCapitalization.sentences,
@@ -292,6 +295,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                       : null,
                 ),
                 TextFormField(
+                  enabled: !model.busy,
                   controller: _description,
                   maxLength: 1000,
                   minLines: 3,
@@ -307,6 +311,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
                   forceErrorText: errors['description'],
                 ),
                 TextFormField(
+                  enabled: !model.busy,
                   controller: _limit,
                   keyboardType: TextInputType.number,
                   inputFormatters: [
@@ -368,7 +373,7 @@ class _PickerField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// Shown when nothing is chosen.
   final String missing;
@@ -383,6 +388,7 @@ class _PickerField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      enabled: onTap != null,
       readOnly: true,
       onTap: onTap,
       // Checked as soon as something is chosen, so "missing" goes away.
