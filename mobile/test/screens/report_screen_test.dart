@@ -721,4 +721,34 @@ void main() {
       isNull,
     );
   });
+
+  for (final width in [320, 360, 412]) {
+    testWidgets(
+      'a report can be sent at double text size on a $width pixel screen',
+      (tester) async {
+        final api = FakeReportApi();
+        await _open(tester, api);
+        tester.view.physicalSize = Size(width * 3.0, 2400);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        for (final label in [
+          'Forestry work',
+          'Moderate',
+          'Whole trail or not sure',
+        ]) {
+          await tester.scrollUntilVisible(
+            find.text(label),
+            180,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await _tap(tester, label);
+        }
+        expect(_canSubmit(tester), isTrue);
+        await tester.tap(_submit);
+        await tester.pumpAndSettle();
+        expect(api.sent.single['conditionType'], ConditionType.forestryWork);
+      },
+    );
+  }
 }

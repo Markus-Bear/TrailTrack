@@ -255,4 +255,24 @@ void main() {
     );
     await expectAboveNavigationButtons(tester, find.text('Walker 30'));
   });
+
+  testWidgets(
+    'the trail action fits beside long walk details at large text sizes',
+    (tester) async {
+      await _open(tester, FakeWalkApi());
+      tester.view.physicalSize = const Size(960, 3600);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(find.text('View trail'), findsOneWidget);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('View trail'), 200);
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextButton, 'View trail').hitTestable(),
+        findsOneWidget,
+      );
+    },
+  );
 }
