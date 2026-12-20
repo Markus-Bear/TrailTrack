@@ -76,6 +76,7 @@ public class TrailConditionService {
     private static final class Open {
 
         private final Counted counted;
+        private int reporters;
         private final Set<Long> openedBy = new HashSet<>();
 
         private Open(Counted counted) {
@@ -159,33 +160,44 @@ public class TrailConditionService {
                 .filter(o -> o.counted.report().conditionType().isCurrent(o.counted.report().reportedAt(), now))
                 .toList();
         // Each closure counts its reporters on the trail it was made on.
-        Map<Long, Integer> spotReporters = new HashMap<>();
-        for (Open o : current) {
-            if (o.counted.is(ConditionType.CLOSURE)) {
-                long origin = o.counted.report().trailId();
-                spotReporters.put(o.counted.report().id(),
-                        spotReporters(o.counted, closures(current, applying.get(origin), now), origin));
+        Map<Long, List<Counted>> closuresByTrail = new HashMap<>();
+        for (Open item : current) {
+            if (item.counted.is(ConditionType.CLOSURE)) {
+                long origin = item.counted.report().trailId();
+                List<Counted> nearby = closuresByTrail.computeIfAbsent(origin,
+                        id -> closures(current, applying.get(id), now));
+                item.reporters = spotReporters(item.counted, nearby, origin);
             }
         }
 
         Map<Long, TrailConditions> conditions = new HashMap<>();
         applying.forEach((trailId, reports) -> conditions.put(trailId,
-                conditionsOf(trailId, reports, open.keySet(), current, spotReporters, now)));
+                conditionsOf(trailId, reports, open.keySet(), current, now)));
         return conditions;
     }
 
     /** One trail's conditions. Another trail's report is listed only while open, as its CLEAR is not. */
     private static TrailConditions conditionsOf(long trailId, Collection<Counted> reports, Set<Long> openIds,
-                                                List<Open> open, Map<Long, Integer> spotReporters, Instant now) {
+                                                List<Open> open, Instant now) {
         Set<Long> ids = reports.stream().map(r -> r.report().id()).collect(Collectors.toSet());
-        List<Open> current = open.stream().filter(o -> ids.contains(o.counted.report().id())).toList();
-        int closureReporters = current.stream()
-                .mapToInt(o -> spotReporters.getOrDefault(o.counted.report().id(), 0))
-                .max().orElse(0);
-        int openReporters = current.stream()
-                .filter(o -> spotReporters.getOrDefault(o.counted.report().id(), 0)
-                        >= TrailConditions.REPORTERS_TO_CLOSE)
-                .mapToInt(o -> o.openedBy.size())
+        // Choose the best supported spot before a newer report nearby can hide it.
+        List<Open> current = open.stream()
+                .filter(item -> ids.contains(item.counted.report().id()))
+                .sorted(Comparator.comparingInt((Open item) -> item.reporters)
+                        .thenComparing(item -> item.counted.is(ConditionType.CLOSURE)
+                                ? item.counted.report().severity() : null, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(item -> item.counted.report().reportedAt())
+                        .thenComparing(item -> item.counted.report().id()).reversed())
+                .toList();
+        Open closure = current.stream().filter(item -> item.counted.is(ConditionType.CLOSURE))
+                .findFirst().orElse(null);
+        int closureReporters = closure == null ? 0 : closure.reporters;
+        // A CLEAR may belong to another route at the displayed spot. Each route
+        // still needs its own two CLEAR reports, so never add their counts together.
+        int openReporters = closureReporters < TrailConditions.REPORTERS_TO_CLOSE ? 0 : current.stream()
+                .filter(item -> item.reporters >= TrailConditions.REPORTERS_TO_CLOSE)
+                .filter(item -> sameSpot(closure.counted, item.counted, trailId))
+                .mapToInt(item -> item.openedBy.size())
                 .max().orElse(0);
 
         List<ReportResponse> shownNewestFirst = reports.stream()
@@ -196,7 +208,6 @@ public class TrailConditionService {
         List<ReportResponse> worstFirst = new ArrayList<>();
         current.stream()
                 .map(o -> o.counted.report())
-                .sorted(Comparator.comparing(ReportResponse::reportedAt).reversed())
                 .forEach(report -> {
                     if (worstFirst.stream().noneMatch(newer -> replaces(newer, report))) {
                         worstFirst.add(report);
@@ -210,11 +221,11 @@ public class TrailConditionService {
                 worstFirst.add(newest);
             }
         }
+        // Keep closures in support order and sort other conditions by severity.
         worstFirst.sort(Comparator
                 .comparing((ReportResponse report) -> report.conditionType() == ConditionType.CLOSURE)
-                .thenComparing(report -> spotReporters.getOrDefault(report.id(), 0))
-                .thenComparing(ReportResponse::severity, Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing(ReportResponse::reportedAt)
+                .thenComparing(report -> report.conditionType() == ConditionType.CLOSURE ? null : report.severity(),
+                        Comparator.nullsFirst(Comparator.naturalOrder()))
                 .reversed());
 
         return new TrailConditions(List.copyOf(worstFirst), shownNewestFirst.stream()
@@ -262,6 +273,10 @@ public class TrailConditionService {
      * @return the number of different trusted users
      */
     static int spotReporters(Counted closure, List<Counted> closures, long trailId) {
+        // A new account must not supply the centre of a group of trusted reports.
+        if (!closure.trusted()) {
+            return 0;
+        }
         return (int) closures.stream()
                 .filter(Counted::trusted)
                 .filter(other -> sameSpot(closure, other, trailId))
