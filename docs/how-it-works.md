@@ -38,6 +38,11 @@ once, and only accounts that were a day old when they reported count, so new
 accounts cannot close a trail. A trail counts as closed while it shows a
 confirmed closure, its own or one on a path it shares.
 
+Only a report from an account at least a day old can be the centre of a
+group. For example, two reports 180 m apart stay separate if a new account
+reports halfway between them. The trail page shows the report with the
+most support first and counts clear reports for that same closure.
+
 Until then a closure shows as a condition that is not confirmed. Whether a
 report is confirmed or ended is decided on the trail it was made on, and every
 trail that shows it agrees. A clear report ends only the reports made on its

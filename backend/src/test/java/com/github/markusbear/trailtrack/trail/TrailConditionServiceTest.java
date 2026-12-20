@@ -298,6 +298,54 @@ class TrailConditionServiceTest {
     }
 
     @Test
+    @DisplayName("a new account cannot link two separate closures on a trail or a shared path")
+    void newAccountCannotLinkSpots() {
+        Counted first = by(7, closure(1, 6, 0));
+        Counted second = by(8, closure(2, 5, 180));
+        Counted middle = byNewAccount(9, closure(3, 4, 90));
+
+        assertThat(network(first, second, middle).values()).allSatisfy(trail -> {
+            assertThat(trail.closureReporters()).isEqualTo(1);
+            assertThat(trail.current()).extracting(ReportResponse::id).containsExactly(2L, 1L);
+        });
+        assertThat(on9(first, second, middle, by(10, clear(4, 3))).current())
+                .extracting(ReportResponse::id).containsExactly(4L);
+    }
+
+    @Test
+    @DisplayName("a new account without a location cannot confirm distant reports from shared paths")
+    void unlocatedNewAccountCannotConfirm() {
+        Counted first = by(7, on(11, closure(1, 6, 0)));
+        Counted second = by(8, on(12, closure(2, 5, 180)));
+
+        assertThat(on9(first, second, byNewAccount(9, closure(3, 4, null))).closed()).isFalse();
+        assertThat(on9(first, second, by(9, closure(3, 4, null))).closed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("the closure shown is the one with all three reporters within 100 m")
+    void keepsBestSupportedSpot() {
+        Counted middle = by(8, closure(2, 5, 90));
+        TrailConditions trail = on9(by(7, closure(1, 6, 0)), middle, by(9, closure(3, 4, 180)));
+
+        assertThat(trail.closureReporters()).isEqualTo(3);
+        assertThat(trail.current()).containsExactly(middle.report());
+        assertThat(trail.recent()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("a clear for a separate closure does not count towards reopening the one shown")
+    void keepsReopeningEvidenceWithItsSpot() {
+        TrailConditions trail = on9(by(7, closure(1, 7, 0)), by(8, closure(2, 6, 10)),
+                by(9, clear(3, 5)), by(10, closure(4, 4, 500)), by(11, closure(5, 3, 510)),
+                by(12, closure(6, 2, 520)));
+
+        assertThat(trail.current()).extracting(ReportResponse::id).containsExactly(6L, 2L);
+        assertThat(trail.closureReporters()).isEqualTo(3);
+        assertThat(trail.openReporters()).isZero();
+    }
+
+    @Test
     @DisplayName("a closure without a location counts with every closure on its own trail")
     void unlocatedClosureCountsEverywhereOnItsTrail() {
         Counted shared = by(7, on(11, closure(1, 5, 0)));
