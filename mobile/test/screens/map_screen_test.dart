@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,16 +122,128 @@ Future<void> _pumpMap(
   AuthViewModel? auth,
   LocationService? location,
   Listenable? shown,
+  DateTime Function() now = DateTime.now,
 }) => tester.pumpWidget(
   withAuth(
     MaterialApp(
-      home: MapScreen(api: api, location: location, shown: shown),
+      home: MapScreen(api: api, location: location, shown: shown, now: now),
     ),
     auth: auth,
   ),
 );
 
 void main() {
+  final circles = find.byWidgetPredicate((w) => w is CircleLayer);
+  final locate = find.byTooltip('Show my location');
+
+  testWidgets('a cached fix expires after only its remaining lifetime', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 20);
+    final location = FakeLocationService(
+      LocationFound(
+        glenbarrowCarPark,
+        fixedAt: now.subtract(const Duration(seconds: 90)),
+        accuracyMetres: 10,
+      ),
+    );
+    await _pumpMap(
+      tester,
+      _FakeTrailApi([]),
+      location: location,
+      now: () => now,
+    );
+    await tester.pump();
+    await tester.tap(locate);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 29));
+    expect(circles, findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(circles, findsNothing);
+  });
+
+  testWidgets('a replacement fix gets its own two minutes', (tester) async {
+    final location = FakeLocationService(
+      const LocationFound(glenbarrowCarPark),
+    );
+    await _pumpMap(tester, _FakeTrailApi([]), location: location);
+    await tester.pump();
+    await tester.tap(locate);
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 1));
+    await tester.tap(locate);
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 1));
+    expect(circles, findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(circles, findsNothing);
+  });
+
+  testWidgets('resume checks elapsed time even before the timer fires', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 12, 20);
+    final location = FakeLocationService(
+      const LocationFound(glenbarrowCarPark),
+    );
+    await _pumpMap(
+      tester,
+      _FakeTrailApi([]),
+      location: location,
+      now: () => now,
+    );
+    await tester.pump();
+    await tester.tap(locate);
+    await tester.pumpAndSettle();
+    expect(circles, findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    now = now.add(const Duration(minutes: 3));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(circles, findsNothing);
+  });
+
+  testWidgets('a failed relocation clears the point and allows retry', (
+    tester,
+  ) async {
+    final location = FakeLocationService(
+      const LocationFound(glenbarrowCarPark),
+    );
+    await _pumpMap(tester, _FakeTrailApi([]), location: location);
+    await tester.pump();
+    await tester.tap(locate);
+    await tester.pumpAndSettle();
+    expect(circles, findsOneWidget);
+    location.hold = Completer();
+    await tester.tap(locate);
+    location.hold!.completeError(Exception('location unavailable'));
+    await tester.pumpAndSettle();
+    expect(circles, findsNothing);
+    expect(find.text('Could not find your location.'), findsOneWidget);
+    location.hold = null;
+    await tester.tap(locate);
+    await tester.pumpAndSettle();
+    expect(circles, findsOneWidget);
+    location.result = const LocationUnavailable('Location off');
+    await tester.tap(locate);
+    await tester.pumpAndSettle();
+    expect(circles, findsNothing);
+  });
+
+  testWidgets('closing the map while locating discards the result', (
+    tester,
+  ) async {
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer();
+    await _pumpMap(tester, _FakeTrailApi([]), location: location);
+    await tester.pump();
+    await tester.tap(locate);
+    await tester.pumpWidget(const SizedBox());
+    location.hold!.complete();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'shows an error with Retry when trails fail to load, and retries',
     (tester) async {
@@ -506,7 +620,7 @@ void main() {
     final location = FakeLocationService(
       LocationFound(
         glenbarrowCarPark,
-        lastKnownAt: DateTime.now().subtract(const Duration(minutes: 30)),
+        fixedAt: DateTime.now().subtract(const Duration(minutes: 30)),
       ),
     );
     await _pumpMap(tester, _FakeTrailApi(const []), location: location);
@@ -521,7 +635,7 @@ void main() {
 
     location.result = LocationFound(
       glenbarrowCarPark,
-      lastKnownAt: DateTime.now().subtract(const Duration(seconds: 30)),
+      fixedAt: DateTime.now().subtract(const Duration(seconds: 30)),
     );
     await tester.tap(find.byTooltip('Show my location'));
     await tester.pump();

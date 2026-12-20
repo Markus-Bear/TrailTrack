@@ -11,16 +11,15 @@ sealed class LocationResult {
 
 /// The phone's position was found.
 class LocationFound extends LocationResult {
-  const LocationFound(this.position, {this.accuracyMetres, this.lastKnownAt});
+  const LocationFound(this.position, {this.accuracyMetres, this.fixedAt});
 
   final LatLng position;
 
   /// How far out the position may be, in metres, if known.
   final double? accuracyMetres;
 
-  /// When the phone found this position, if it is the last one it knew
-  /// rather than a current one; null for a current position.
-  final DateTime? lastKnownAt;
+  /// When the phone measured this position, if known.
+  final DateTime? fixedAt;
 }
 
 /// The position could not be found, e.g. location is off or permission was
@@ -54,6 +53,24 @@ abstract interface class LocationService {
   /// Opens this app's page in the phone's settings, where location can be
   /// allowed.
   Future<void> openSettings();
+}
+
+extension LocationRequest on LocationService {
+  /// Converts platform failures during permission checks or readings into
+  /// the same result as an unavailable fix.
+  Future<LocationResult> tryPosition({
+    bool allowLastKnown = true,
+    bool precise = false,
+  }) async {
+    try {
+      return await currentPosition(
+        allowLastKnown: allowLastKnown,
+        precise: precise,
+      );
+    } on Exception {
+      return const LocationUnavailable('Could not find your location.');
+    }
+  }
 }
 
 /// [LocationService] backed by the phone's location services.
@@ -138,6 +155,7 @@ class DeviceLocationService implements LocationService {
       return LocationFound(
         LatLng(best.latitude, best.longitude),
         accuracyMetres: best.accuracy,
+        fixedAt: best.timestamp,
       );
     }
     try {
@@ -151,6 +169,7 @@ class DeviceLocationService implements LocationService {
       return LocationFound(
         LatLng(position.latitude, position.longitude),
         accuracyMetres: position.accuracy,
+        fixedAt: position.timestamp,
       );
     } on Exception {
       // No fresh fix in time, e.g. under tree cover.
@@ -163,7 +182,7 @@ class DeviceLocationService implements LocationService {
         return LocationFound(
           LatLng(last.latitude, last.longitude),
           accuracyMetres: last.accuracy,
-          lastKnownAt: last.timestamp,
+          fixedAt: last.timestamp,
         );
       }
       return const LocationUnavailable('Could not find your location.');

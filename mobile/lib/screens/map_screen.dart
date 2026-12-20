@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -30,8 +32,10 @@ class MapScreen extends StatefulWidget {
     this.location,
     this.onSearch,
     this.shown,
+    this.now = DateTime.now,
   });
 
+  final DateTime Function() now;
   final TrailApi? api;
   final LocationService? location;
 
@@ -83,7 +87,11 @@ class _MapScreenState extends State<MapScreen> {
   LatLng? _myPosition;
   double? _myAccuracyMetres;
 
-  /// The oldest last known position "Show my location" draws.
+  Timer? _expiry;
+  DateTime? _expiresAt;
+  late final AppLifecycleListener _lifecycle;
+
+  /// The oldest position "Show my location" draws.
   static const _maxLastKnownAge = Duration(minutes: 2);
   bool _locating = false;
   String? _error;
@@ -101,6 +109,7 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _resume);
     widget.shown?.addListener(_refreshTrails);
     _loadTrails();
   }
@@ -108,6 +117,8 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     widget.shown?.removeListener(_refreshTrails);
+    _expiry?.cancel();
+    _lifecycle.dispose();
     _hitNotifier.dispose();
     super.dispose();
   }
@@ -274,17 +285,37 @@ class _MapScreenState extends State<MapScreen> {
       );
   }
 
+  void _resume() {
+    final expires = _expiresAt;
+    if (expires != null && !widget.now().isBefore(expires)) _clearPosition();
+  }
+
+  void _clearPosition() {
+    _expiry?.cancel();
+    setState(() {
+      _expiresAt = null;
+      _myPosition = null;
+      _myAccuracyMetres = null;
+    });
+  }
+
   /// Shows the phone's position on the map, with how far out it may be, and
   /// centres on it, asking for location permission the first time. A last
   /// known position older than [_maxLastKnownAge] is refused, as it would be
   /// drawn as where the walker is now.
   Future<void> _showMyLocation() async {
     setState(() => _locating = true);
-    var result = await _location.currentPosition();
+    LocationResult result;
+    try {
+      result = await _location.tryPosition();
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
     if (!mounted) return;
-    setState(() => _locating = false);
-    if (result case LocationFound(:final lastKnownAt?)
-        when DateTime.now().difference(lastKnownAt) > _maxLastKnownAge) {
+    final now = widget.now();
+    final fixedAt = result is LocationFound ? result.fixedAt : null;
+    final expires = (fixedAt ?? now).add(_maxLastKnownAge);
+    if (!expires.isAfter(now)) {
       result = const LocationUnavailable(
         'Could not find where you are now. Try again somewhere more open.',
       );
@@ -292,12 +323,16 @@ class _MapScreenState extends State<MapScreen> {
     switch (result) {
       case LocationFound(:final position, :final accuracyMetres):
         setState(() {
+          _expiry?.cancel();
+          _expiresAt = expires;
+          _expiry = Timer(expires.difference(now), _clearPosition);
           _myPosition = position;
           _myAccuracyMetres = accuracyMetres;
         });
         final zoom = _mapController.camera.zoom;
         _mapController.move(position, zoom < 13 ? 13 : zoom);
       case LocationUnavailable(:final reason, :final settingsNeeded):
+        _clearPosition();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(reason),

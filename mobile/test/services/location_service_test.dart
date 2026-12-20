@@ -180,7 +180,7 @@ void main() {
     final result = await const DeviceLocationService().currentPosition();
 
     expect((result as LocationFound).position, const LatLng(53.1, -7.4));
-    expect(result.lastKnownAt, DateTime(2026));
+    expect(result.fixedAt, DateTime(2026));
     expect(result.accuracyMetres, 10);
   });
 
