@@ -131,7 +131,7 @@ class WalksViewModel extends ChangeNotifier {
 
   Future<LatLng?> _findPosition() async {
     final request = _latestRequest;
-    switch (await _location.currentPosition()) {
+    switch (await _location.tryPosition()) {
       case LocationFound(:final position):
         return position;
       case LocationUnavailable(:final reason):

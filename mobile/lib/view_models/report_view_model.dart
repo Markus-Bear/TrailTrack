@@ -104,20 +104,23 @@ class ReportViewModel extends ChangeNotifier {
     _locationError = null;
     _settingsNeeded = false;
     _notify();
-    final result = await _locationService.currentPosition(
-      allowLastKnown: false,
-      precise: true,
-    );
-    _locating = false;
-    switch (result) {
-      case LocationFound():
-        _notify();
-        return needsLocation && !_disposed ? result : null;
-      case LocationUnavailable(:final reason, :final settingsNeeded):
-        _locationError = _withAdvice(reason);
-        _settingsNeeded = settingsNeeded;
-        _notify();
-        return null;
+    try {
+      final result = await _locationService.tryPosition(
+        allowLastKnown: false,
+        precise: true,
+      );
+      if (_disposed || !needsLocation) return null;
+      switch (result) {
+        case LocationFound():
+          return result;
+        case LocationUnavailable(:final reason, :final settingsNeeded):
+          _locationError = _withAdvice(reason);
+          _settingsNeeded = settingsNeeded;
+          return null;
+      }
+    } finally {
+      _locating = false;
+      _notify();
     }
   }
 

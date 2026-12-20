@@ -105,12 +105,7 @@ class SearchViewModel extends ChangeNotifier {
     _nearMe = true;
     _loading = true;
     _notify();
-    LocationResult result;
-    try {
-      result = await _location.currentPosition(allowLastKnown: false);
-    } on Exception {
-      result = const LocationUnavailable('Could not find your location.');
-    }
+    final result = await _location.tryPosition(allowLastKnown: false);
     if (_disposed || request != _latestRequest) return;
     switch (result) {
       case LocationFound(:final position):

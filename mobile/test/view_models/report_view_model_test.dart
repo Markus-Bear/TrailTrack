@@ -29,6 +29,30 @@ void _fillIn(ReportViewModel model, {ConditionType type = ConditionType.mud}) =>
       ..chooseWholeTrail();
 
 void main() {
+  test('a location exception restores manual choices and retry', () async {
+    final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
+      ..hold = Completer();
+    final model = ReportViewModel(
+      api: FakeReportApi(),
+      auth: await _loggedIn(),
+      trailId: 9,
+      location: location,
+    )..selectCondition(ConditionType.closure);
+    final request = model.useMyLocation();
+    expect(model.waitingForLocation, isTrue);
+    location.hold!.completeError(Exception('permission check failed'));
+    expect(await request, isNull);
+    expect(model.waitingForLocation, isFalse);
+    expect(model.locationError, contains('Pick the place on the map'));
+    model.chooseWholeTrail();
+    expect(model.canSubmit, isTrue);
+    model.clearLocation();
+    location.hold = null;
+    expect((await model.useMyLocation())?.position, glenbarrowCarPark);
+    expect(location.allowedLastKnown, isFalse);
+    expect(location.askedPrecise, isTrue);
+  });
+
   test('nothing is chosen for the user, and a report waits for each '
       'answer', () async {
     final api = FakeReportApi();
