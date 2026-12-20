@@ -190,7 +190,7 @@ class _CreateWalkFormState extends State<_CreateWalkForm> {
             context,
             title: 'This walk may exist already',
             message:
-                'The server did not answer, so the walk may have been created. '
+                'We could not confirm whether your walk was created. '
                 'If you leave, look under "Mine" on the Walks tab before you '
                 'create it again.',
             no: 'Stay',

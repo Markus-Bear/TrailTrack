@@ -245,6 +245,28 @@ void main() {
     expect(find.text('Walk created'), findsNothing);
   });
 
+  testWidgets('a successful status without a walk keeps the exit warning', (
+    tester,
+  ) async {
+    final api = FakeWalkApi()
+      ..refusal = const ApiException('Unreadable', statusCode: 200);
+    await _open(tester, api, session: testSession());
+    await _fillIn(tester);
+    await _submit(tester);
+    expect(
+      find.textContaining('may already have been created'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.byType(BackButton));
+    expect(find.text('This walk may exist already'), findsOneWidget);
+    await _tap(tester, find.text('Stay'));
+    expect(find.text('Sunday loop'), findsOneWidget);
+    api.refusal = null;
+    await _submit(tester);
+    expect(api.clientRefs.toSet(), hasLength(1));
+    expect(find.text('Walk created'), findsOneWidget);
+  });
+
   testWidgets('leaving after a lost reply warns and reloads the list', (
     tester,
   ) async {

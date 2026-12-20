@@ -25,6 +25,14 @@ class ApiException implements Exception {
   /// Whether the backend could not be reached.
   bool get noConnection => statusCode == null;
 
+  /// A successful status with no usable answer is not a rejection.
+  bool get unreadableSuccess =>
+      statusCode != null && statusCode! >= 200 && statusCode! < 300;
+
+  /// A write can reach storage before the connection or the response fails.
+  bool get writeUncertain =>
+      noConnection || unreadableSuccess || statusCode! >= 500;
+
   /// Whether the request needs a login, or the login token sent with it is no
   /// longer valid.
   bool get loginNeeded => statusCode == 401;
