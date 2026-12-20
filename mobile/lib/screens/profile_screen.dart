@@ -23,6 +23,15 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
+          if (auth.sessionWarning case final warning?) ...[
+            Text(warning, style: text.bodyLarge),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: auth.busy ? null : auth.retryStorage,
+              child: const Text('Retry'),
+            ),
+            const SizedBox(height: 24),
+          ],
           if (user == null) ...[
             Text('You are browsing as a guest', style: text.titleMedium),
             const SizedBox(height: 8),
@@ -66,7 +75,9 @@ class ProfileScreen extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () async {
                 await auth.logout();
-                onLoggedOut?.call();
+                if (context.mounted && auth.sessionWarning == null) {
+                  onLoggedOut?.call();
+                }
               },
               icon: const Icon(Icons.logout),
               label: const Text('Log out'),

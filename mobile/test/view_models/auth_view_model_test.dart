@@ -8,6 +8,51 @@ import 'package:trailtrack/view_models/auth_view_model.dart';
 import '../helpers/fake_auth.dart';
 
 void main() {
+  test('a failed read starts as a guest and can be retried', () async {
+    final store = FailingSessionStore(testSession())..failRead = true;
+    final auth = AuthViewModel(api: FakeAuthApi(), store: store);
+    await auth.restore();
+    expect(auth.isLoggedIn, isFalse);
+    expect(auth.sessionWarning, contains('Could not read'));
+    store.failRead = false;
+    await auth.retryStorage();
+    expect(auth.isLoggedIn, isTrue);
+    expect(auth.sessionWarning, isNull);
+  });
+
+  test(
+    'a failed write removes a partial login and allows another attempt',
+    () async {
+      final store = FailingSessionStore()..failWrite = true;
+      final auth = AuthViewModel(api: FakeAuthApi(), store: store);
+      expect(await auth.login(email: 'a', password: 'pw'), isFalse);
+      expect(auth.error, contains('Could not save'));
+      expect(auth.isLoggedIn, isFalse);
+      expect(store.saved, isNull);
+      store.failWrite = false;
+      expect(await auth.login(email: 'a', password: 'pw'), isTrue);
+    },
+  );
+
+  test('a failed logout hides the account until deletion is retried', () async {
+    final store = FailingSessionStore(testSession())..failClear = true;
+    final auth = AuthViewModel(api: FakeAuthApi(), store: store);
+    await auth.restore();
+    await auth.logout();
+    expect(auth.accessToken, isNull);
+    expect(auth.user, isNull);
+    expect(auth.sessionWarning, contains('Log out incomplete'));
+    expect(store.saved, isNotNull);
+    await auth.restore();
+    expect(auth.isLoggedIn, isFalse);
+    store.failClear = false;
+    await auth.retryStorage();
+    expect(auth.sessionWarning, isNull);
+    final restarted = AuthViewModel(api: FakeAuthApi(), store: store);
+    await restarted.restore();
+    expect(restarted.isLoggedIn, isFalse);
+  });
+
   test('logging in signs the user in and saves the session', () async {
     final store = InMemorySessionStore();
     final auth = AuthViewModel(api: FakeAuthApi(), store: store);

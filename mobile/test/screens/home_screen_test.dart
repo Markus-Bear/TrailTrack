@@ -57,6 +57,26 @@ Finder _tab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
 void main() {
+  testWidgets('a failed logout stays on Profile with a retry button', (
+    tester,
+  ) async {
+    final store = FailingSessionStore(testSession())..failClear = true;
+    final auth = AuthViewModel(api: FakeAuthApi(), store: store);
+    await auth.restore();
+    await _open(tester, auth: auth);
+    await tester.tap(_tab('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Markus'), findsNothing);
+    expect(find.textContaining('Log out incomplete'), findsOneWidget);
+    store.failClear = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Log out incomplete'), findsNothing);
+    expect(store.saved, isNull);
+  });
+
   testWidgets('the tabs switch screens without reloading the map', (
     tester,
   ) async {
