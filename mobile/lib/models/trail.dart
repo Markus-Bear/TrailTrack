@@ -134,22 +134,28 @@ class Trail {
       ),
       siteId: properties['siteId'] as String?,
       siteName: properties['siteName'] as String?,
-      trailhead: _parsePosition(properties['trailhead'] as List?),
+      trailhead: properties['trailhead'] == null
+          ? null
+          : _point(properties['trailhead'] as List),
       worstCondition: switch (properties['worstCondition']) {
         final Map<String, dynamic> worst => ConditionReport.fromJson(worst),
-        _ => null,
+        null => null,
+        _ => throw const FormatException('Invalid condition'),
       },
       moreConditions: (properties['moreConditions'] as num?)?.toInt() ?? 0,
       closed: properties['closed'] as bool? ?? false,
     );
   }
 
-  static LatLng? _parsePosition(List? position) => position == null
-      ? null
-      : LatLng(
-          (position[1] as num).toDouble(),
-          (position[0] as num).toDouble(),
-        );
+  static LatLng _point(List position) {
+    if (position.length < 2) throw const FormatException('Incomplete position');
+    final lon = (position[0] as num).toDouble();
+    final lat = (position[1] as num).toDouble();
+    if (!lat.isFinite || !lon.isFinite || lat.abs() > 90 || lon.abs() > 180) {
+      throw const FormatException('Invalid position');
+    }
+    return LatLng(lat, lon);
+  }
 
   /// Parses every feature in a GeoJSON FeatureCollection.
   ///
@@ -165,6 +171,7 @@ class Trail {
 
   static List<List<LatLng>> _parseLines(Map<String, dynamic> geometry) {
     final coordinates = geometry['coordinates'] as List;
+    if (coordinates.isEmpty) throw const FormatException('Empty geometry');
     switch (geometry['type']) {
       case 'LineString':
         return [_parseLine(coordinates)];
@@ -179,12 +186,7 @@ class Trail {
 
   // GeoJSON positions are [longitude, latitude], the reverse of LatLng.
   static List<LatLng> _parseLine(List positions) {
-    return positions.map((p) {
-      final position = p as List;
-      return LatLng(
-        (position[1] as num).toDouble(),
-        (position[0] as num).toDouble(),
-      );
-    }).toList();
+    if (positions.isEmpty) throw const FormatException('Empty line');
+    return [for (final p in positions) _point(p as List)];
   }
 }

@@ -35,9 +35,10 @@ class ReportApi {
     LatLng? location,
   }) async {
     try {
-      final report = await _api.send(
+      return await _api.sendParsed(
         'POST',
         '/api/trails/$trailId/reports',
+        parse: readObject(ConditionReport.fromJson),
         token: token,
         body: {
           'conditionType': conditionType.apiName,
@@ -52,7 +53,6 @@ class ReportApi {
             },
         },
       );
-      return ConditionReport.fromJson(report as Map<String, dynamic>);
     } on ApiException catch (e) {
       throw ApiException(
         switch (e) {

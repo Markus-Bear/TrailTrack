@@ -33,6 +33,20 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode): $message';
 }
 
+typedef JsonObject = Map<String, dynamic>;
+
+/// Rejects missing or non-object JSON before parsing the model.
+T Function(Object?) readObject<T>(T Function(JsonObject) parse) => (value) {
+  if (value is! JsonObject) throw const FormatException('Expected an object');
+  return parse(value);
+};
+
+/// Checks every element before returning any results.
+List<T> Function(Object?) readList<T>(T Function(JsonObject) parse) => (value) {
+  if (value is! List) throw const FormatException('Expected a list');
+  return value.map(readObject(parse)).toList();
+};
+
 /// Sends JSON requests to the backend and turns every failure into an
 /// [ApiException].
 class ApiClient {
@@ -64,6 +78,26 @@ class ApiClient {
     String? token,
     Object? body,
   }) async {
+    return sendParsed(
+      method,
+      path,
+      query: query,
+      token: token,
+      body: body,
+      parse: (value) => value,
+    );
+  }
+
+  /// Decodes a successful response while the HTTP status is still available.
+  /// Only endpoints that accept an empty body should accept null in [parse].
+  Future<T> sendParsed<T>(
+    String method,
+    String path, {
+    required T Function(Object?) parse,
+    Map<String, String>? query,
+    String? token,
+    Object? body,
+  }) async {
     final url = Uri.parse('$baseUrl$path');
     final request = http.Request(
       method,
@@ -91,11 +125,19 @@ class ApiClient {
     if (response.statusCode < 200 || response.statusCode > 299) {
       throw _errorFrom(response, sentToken: token != null);
     }
-    if (response.body.isEmpty) return null;
+    final unreadable = ApiException(
+      'Could not read the server response. Please try again.',
+      statusCode: response.statusCode,
+    );
     try {
-      return jsonDecode(response.body);
+      return parse(
+        response.bodyBytes.isEmpty ? null : jsonDecode(response.body),
+      );
     } on FormatException {
-      throw ApiException(_unknownError, statusCode: response.statusCode);
+      throw unreadable;
+    } on TypeError {
+      // Model constructors cast required fields after the outer shape is checked.
+      throw unreadable;
     }
   }
 

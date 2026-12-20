@@ -57,8 +57,12 @@ class AuthApi {
 
   Future<AuthSession> _post(String path, Map<String, String> body) async {
     try {
-      final session = await _api.send('POST', path, body: body);
-      return AuthSession.fromJson(session as Map<String, dynamic>);
+      return await _api.sendParsed(
+        'POST',
+        path,
+        body: body,
+        parse: readObject(AuthSession.fromJson),
+      );
     } on ApiException catch (e) {
       throw AuthApiException(
         e.message,
