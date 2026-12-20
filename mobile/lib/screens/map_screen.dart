@@ -32,6 +32,7 @@ class MapScreen extends StatefulWidget {
     this.location,
     this.onSearch,
     this.shown,
+    this.active = true,
     this.now = DateTime.now,
   });
 
@@ -42,6 +43,9 @@ class MapScreen extends StatefulWidget {
   /// Notifies when the map is shown again, e.g. on returning to its tab, so
   /// that conditions reported in the meantime appear.
   final Listenable? shown;
+
+  /// Whether the map tab is visible.
+  final bool active;
 
   /// Opens search, e.g. by switching to the Search tab. Without it the
   /// search button opens the search screen on top of the map.
@@ -95,13 +99,12 @@ class _MapScreenState extends State<MapScreen> {
   static const _maxLastKnownAge = Duration(minutes: 2);
   bool _locating = false;
   String? _error;
+  DateTime? _updatedAt;
+  bool _refreshFailed = false;
+  int _refreshRequest = 0;
 
   /// Current located reports of the selected route or site, shown as pins.
   List<ConditionReport> _pins = const [];
-
-  /// Located reports already fetched, by trail id, so switching between
-  /// routes does not fetch them again.
-  final Map<int, List<ConditionReport>> _pinsByTrail = {};
 
   /// Counts pin requests, so an answer for an earlier selection is ignored.
   int _pinRequest = 0;
@@ -125,6 +128,8 @@ class _MapScreenState extends State<MapScreen> {
 
   void _setTrails(List<Trail> trails) {
     final sites = TrailSite.group(trails);
+    _updatedAt = widget.now();
+    _refreshFailed = false;
     _trails = trails;
     _sites = sites;
     _siteById = {for (final s in sites) s.id: s};
@@ -156,13 +161,13 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   /// Fetches the trails again for their current conditions, keeping the
-  /// selection and the view. A failure changes nothing: the map still works
-  /// with the conditions it has.
+  /// selection and the view. Only the latest refresh can change the map.
   Future<void> _refreshTrails() async {
-    if (_loading || _trails.isEmpty) return;
+    if (_loading || _updatedAt == null) return;
+    final request = ++_refreshRequest;
     try {
       final trails = await _api.fetchTrails();
-      if (!mounted) return;
+      if (!mounted || request != _refreshRequest) return;
       final byId = {for (final t in trails) t.id: t};
       setState(() {
         _setTrails(trails);
@@ -172,11 +177,20 @@ class _MapScreenState extends State<MapScreen> {
             : _siteById[_selectedSite?.id];
       });
       // Reports made elsewhere, e.g. from a search result, get their pins.
-      _pinsByTrail.clear();
       await _loadPins();
     } on TrailApiException {
-      // Keeps the conditions already shown.
+      if (!mounted || request != _refreshRequest) return;
+      setState(() => _refreshFailed = true);
     }
+  }
+
+  String _refreshMessage() {
+    final updated = _updatedAt!;
+    final date = DateUtils.isSameDay(updated, widget.now())
+        ? ''
+        : '${updated.day}/${updated.month}/${updated.year} ';
+    final time = TimeOfDay.fromDateTime(updated).format(context);
+    return 'Could not update conditions. Last updated $date$time.';
   }
 
   List<LatLng> _allPoints() => [
@@ -200,9 +214,8 @@ class _MapScreenState extends State<MapScreen> {
   TrailSite _siteOf(Trail trail) => _siteById[trail.siteId]!;
 
   void _selectSite(TrailSite site) {
-    // Choosing again fetches the pins again, so new reports appear.
-    _pinsByTrail.clear();
     setState(() {
+      _pins = const [];
       _selectedSite = site;
       _selectedTrail = site.hasSeveralRoutes ? null : site.routes.single;
     });
@@ -211,8 +224,8 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _selectTrail(Trail trail) {
-    _pinsByTrail.clear();
     setState(() {
+      _pins = const [];
       _selectedSite = _siteOf(trail);
       _selectedTrail = trail;
     });
@@ -257,10 +270,8 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<List<ConditionReport>> _locatedReports(Trail trail) async {
-    final cached = _pinsByTrail[trail.id];
-    if (cached != null) return cached;
     final detail = await _api.fetchTrailDetail(trail.id);
-    return _pinsByTrail[trail.id] = [
+    return [
       for (final report in detail.currentConditions)
         if (report.pin != null) report,
     ];
@@ -286,6 +297,9 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _resume() {
+    if (widget.active && ModalRoute.of(context)?.isCurrent == true) {
+      _refreshTrails();
+    }
     final expires = _expiresAt;
     if (expires != null && !widget.now().isBefore(expires)) _clearPosition();
   }
@@ -488,14 +502,32 @@ class _MapScreenState extends State<MapScreen> {
               const AttributionBar(),
             ],
           ),
-          if (_trails.isNotEmpty)
-            Align(
-              alignment: Alignment.topLeft,
-              child: RouteLegend(
-                problems: _trails.any((t) => t.worstProblem != null),
-                closures: _trails.any((t) => t.closed),
-              ),
+          SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_trails.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 56),
+                    child: RouteLegend(
+                      problems: _trails.any((t) => t.worstProblem != null),
+                      closures: _trails.any((t) => t.closed),
+                    ),
+                  )
+                else
+                  // Leave space for Search when there is no legend.
+                  const SizedBox(height: 56),
+                if (_error != null || _refreshFailed)
+                  Center(
+                    child: ErrorBanner(
+                      message: _error ?? _refreshMessage(),
+                      onRetry: _refreshFailed ? _refreshTrails : _loadTrails,
+                    ),
+                  ),
+              ],
             ),
+          ),
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
@@ -535,17 +567,6 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_error != null)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                // Starts below the search button so the two never overlap.
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 56),
-                  child: ErrorBanner(message: _error!, onRetry: _loadTrails),
-                ),
-              ),
-            ),
           if (_selectedSite != null)
             Align(
               alignment: Alignment.bottomCenter,
@@ -564,9 +585,7 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   );
                   // A report may have been added on the detail page.
-                  _pinsByTrail.clear();
-                  if (mounted) _loadPins();
-                  _refreshTrails();
+                  if (mounted) _refreshTrails();
                 },
               ),
             ),
