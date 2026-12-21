@@ -176,7 +176,6 @@ class _ReportFormState extends State<_ReportForm> {
           ),
         ),
         body: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
             Text('What did you find?', style: text.titleSmall),
@@ -328,7 +327,6 @@ class _ReportFormState extends State<_ReportForm> {
               controller: _note,
               enabled: !model.busy,
               onChanged: model.setNote,
-              onTapOutside: (_) => FocusScope.of(context).unfocus(),
               textInputAction: TextInputAction.done,
               // Keep the character counter above the keyboard at large sizes.
               scrollPadding: const EdgeInsets.all(20).copyWith(

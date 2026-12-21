@@ -17,6 +17,7 @@ import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/theme/app_theme.dart';
+import 'package:trailtrack/widgets/keyboard_dismissal.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
@@ -47,6 +48,7 @@ Future<List<ConditionReport?>> _open(
     withAuth(
       MaterialApp(
         theme: AppTheme.light,
+        builder: (_, child) => KeyboardDismissal(child: child!),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(

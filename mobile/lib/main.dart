@@ -7,6 +7,7 @@ import 'services/auth_api.dart';
 import 'services/session_store.dart';
 import 'theme/app_theme.dart';
 import 'view_models/auth_view_model.dart';
+import 'widgets/keyboard_dismissal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,7 @@ class TrailTrackApp extends StatelessWidget {
         locale: locale,
         supportedLocales: const [locale],
         localizationsDelegates: localizationsDelegates,
+        builder: (_, child) => KeyboardDismissal(child: child!),
         home: const HomeScreen(),
       ),
     );
