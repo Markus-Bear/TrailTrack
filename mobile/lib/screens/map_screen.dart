@@ -405,6 +405,9 @@ class _MapScreenState extends State<MapScreen> {
               cameraConstraint: CameraConstraint.containCenter(
                 bounds: irelandBounds,
               ),
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              ),
               onMapReady: () {
                 _mapReady = true;
                 _fitTo(_allPoints());
@@ -420,6 +423,7 @@ class _MapScreenState extends State<MapScreen> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.github.markusbear.trailtrack',
               ),
+              const IrelandOnlyLayer(),
               GestureDetector(
                 onTap: _onRouteTapped,
                 child: PolylineLayer<Trail>(

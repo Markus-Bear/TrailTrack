@@ -85,6 +85,7 @@ class TrailMiniMap extends StatelessWidget {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.github.markusbear.trailtrack',
         ),
+        const IrelandOnlyLayer(),
         PolylineLayer(
           polylines: [
             for (final line in route)
