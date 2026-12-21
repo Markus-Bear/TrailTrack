@@ -104,7 +104,7 @@ class LocatedReportIntegrationTest {
     private ReportResponse report(long reporterId, long trailId, ConditionType type, Severity severity,
                                   ReportLocation location) {
         return reportService.submit(trailId, reporterId,
-                new SubmitReportRequest(type, severity, null, UUID.randomUUID(), location)).report();
+                new SubmitReportRequest(type, severity, null, UUID.randomUUID(), location, null)).report();
     }
 
     private TrailFeatureCollection.Properties onMap(long trailId) {
@@ -272,6 +272,19 @@ class LocatedReportIntegrationTest {
 
         assertThat(trailDetailService.getTrailDetail(sharing).currentConditions())
                 .extracting(ReportResponse::id).containsExactly(newer.id());
+    }
+
+    @Test
+    @DisplayName("a problem seen before a CLEAR report but sent after it stays ended on every route sharing the path")
+    void lateReportDoesNotUndoNewerClear() {
+        report(main, ConditionType.CLEAR, null, null);
+        Instant beforeClear = Instant.now().minus(Duration.ofHours(2));
+
+        reportService.submit(main, userId, new SubmitReportRequest(ConditionType.FALLEN_TREE, Severity.HIGH, null,
+                UUID.randomUUID(), at(500, 0), beforeClear));
+
+        assertThat(worstOnMap(main).conditionType()).isEqualTo(ConditionType.CLEAR);
+        assertThat(worstOnMap(sharing)).isNull();
     }
 
     @Test

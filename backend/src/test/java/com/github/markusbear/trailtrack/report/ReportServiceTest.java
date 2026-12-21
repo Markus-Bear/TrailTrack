@@ -2,6 +2,7 @@ package com.github.markusbear.trailtrack.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -16,7 +17,9 @@ import com.github.markusbear.trailtrack.trail.TrailNotFoundException;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.github.markusbear.trailtrack.user.User;
 import com.github.markusbear.trailtrack.user.UserRepository;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,7 +82,7 @@ class ReportServiceTest {
     @DisplayName("stores a new report as OPEN against the trail and the user")
     void storesNewReport() {
         ReportService.SubmitResult result = service.submit(12L, 5L,
-                new SubmitReportRequest(ConditionType.MUD, Severity.HIGH, "  Deep mud by the bridge ", CLIENT_REF, null));
+                new SubmitReportRequest(ConditionType.MUD, Severity.HIGH, "  Deep mud by the bridge ", CLIENT_REF, null, null));
 
         assertThat(result.created()).isTrue();
         assertThat(result.report().trailId()).isEqualTo(12L);
@@ -102,7 +105,7 @@ class ReportServiceTest {
     @DisplayName("a report without a location is stored without one, and nothing is snapped")
     void reportWithoutLocation() {
         ReportService.SubmitResult result = service.submit(12L, 5L,
-                new SubmitReportRequest(ConditionType.MUD, Severity.HIGH, null, CLIENT_REF, null));
+                new SubmitReportRequest(ConditionType.MUD, Severity.HIGH, null, CLIENT_REF, null, null));
 
         assertThat(result.report().location()).isNull();
         verify(trailRepository, never()).snapToTrail(anyLong(), anyDouble(), anyDouble());
@@ -114,7 +117,7 @@ class ReportServiceTest {
         when(trailRepository.snapToTrail(12L, -7.4502, 53.1227)).thenReturn(Optional.of(new Snapped(53.1226, -7.4501, 12.0)));
 
         ReportService.SubmitResult result = service.submit(12L, 5L, new SubmitReportRequest(
-                ConditionType.FALLEN_TREE, Severity.HIGH, null, CLIENT_REF, new ReportLocation(53.1227, -7.4502)));
+                ConditionType.FALLEN_TREE, Severity.HIGH, null, CLIENT_REF, new ReportLocation(53.1227, -7.4502), null));
 
         assertThat(result.report().location()).isEqualTo(new ReportLocation(53.1226, -7.4501));
         ArgumentCaptor<ConditionReport> saved = ArgumentCaptor.forClass(ConditionReport.class);
@@ -131,7 +134,7 @@ class ReportServiceTest {
                 .thenReturn(Optional.of(new Snapped(53.1, -7.4, 100.0)));
 
         ReportService.SubmitResult result = service.submit(12L, 5L, new SubmitReportRequest(
-                ConditionType.MUD, Severity.LOW, null, CLIENT_REF, new ReportLocation(53.1, -7.4)));
+                ConditionType.MUD, Severity.LOW, null, CLIENT_REF, new ReportLocation(53.1, -7.4), null));
 
         assertThat(result.report().location()).isNotNull();
     }
@@ -143,7 +146,7 @@ class ReportServiceTest {
                 .thenReturn(Optional.of(new Snapped(53.1, -7.4, 100.5)));
 
         assertThatThrownBy(() -> service.submit(12L, 5L, new SubmitReportRequest(
-                ConditionType.MUD, Severity.LOW, null, CLIENT_REF, new ReportLocation(53.2, -7.4))))
+                ConditionType.MUD, Severity.LOW, null, CLIENT_REF, new ReportLocation(53.2, -7.4), null)))
                 .isInstanceOfSatisfying(ErrorResponseException.class, e -> {
                     assertThat(e.getStatusCode().value()).isEqualTo(400);
                     assertThat(e.getBody().getProperties()).containsEntry("errors",
@@ -157,7 +160,7 @@ class ReportServiceTest {
     void otherNeedsNote() {
         for (String note : new String[] {null, "  "}) {
             assertThatThrownBy(() -> service.submit(12L, 5L,
-                    new SubmitReportRequest(ConditionType.OTHER, Severity.LOW, note, CLIENT_REF, null)))
+                    new SubmitReportRequest(ConditionType.OTHER, Severity.LOW, note, CLIENT_REF, null, null)))
                     .isInstanceOfSatisfying(ErrorResponseException.class, e -> assertThat(e.getBody().getProperties())
                             .containsEntry("errors", Map.of("note", "Say what the problem is in the note")));
         }
@@ -168,9 +171,9 @@ class ReportServiceTest {
     @DisplayName("a CLEAR report is stored without a severity and a CLOSURE always as HIGH")
     void clearHasNoSeverityAndClosureIsHigh() {
         ReportService.SubmitResult clear = service.submit(12L, 5L,
-                new SubmitReportRequest(ConditionType.CLEAR, Severity.HIGH, null, CLIENT_REF, null));
+                new SubmitReportRequest(ConditionType.CLEAR, Severity.HIGH, null, CLIENT_REF, null, null));
         ReportService.SubmitResult closure = service.submit(12L, 5L,
-                new SubmitReportRequest(ConditionType.CLOSURE, Severity.LOW, null, UUID.randomUUID(), null));
+                new SubmitReportRequest(ConditionType.CLOSURE, Severity.LOW, null, UUID.randomUUID(), null, null));
 
         assertThat(clear.report().severity()).isNull();
         assertThat(closure.report().severity()).isEqualTo(Severity.HIGH);
@@ -180,10 +183,40 @@ class ReportServiceTest {
     @DisplayName("a CLEAR report is stored without a location, even one far from the trail")
     void clearReportHasNoLocation() {
         ReportService.SubmitResult result = service.submit(12L, 5L, new SubmitReportRequest(
-                ConditionType.CLEAR, null, null, CLIENT_REF, new ReportLocation(52.0, -9.0)));
+                ConditionType.CLEAR, null, null, CLIENT_REF, new ReportLocation(52.0, -9.0), null));
 
         assertThat(result.report().location()).isNull();
         verify(trailRepository, never()).snapToTrail(anyLong(), anyDouble(), anyDouble());
+    }
+
+    private SubmitReportRequest madeAt(Instant reportedAt) {
+        return new SubmitReportRequest(ConditionType.MUD, Severity.LOW, null, CLIENT_REF, null, reportedAt);
+    }
+
+    @Test
+    @DisplayName("a report sent later keeps the time it was made")
+    void lateReportKeepsItsTime() {
+        Instant yesterday = Instant.now().minus(Duration.ofDays(1));
+
+        assertThat(service.submit(12L, 5L, madeAt(yesterday)).report().reportedAt()).isEqualTo(yesterday);
+    }
+
+    @Test
+    @DisplayName("a report without a time, or from a phone whose clock is ahead, counts from when it arrives")
+    void missingOrFutureTimeIsNow() {
+        for (Instant time : new Instant[] {null, Instant.now().plus(Duration.ofHours(3))}) {
+            assertThat(service.submit(12L, 5L, madeAt(time)).report().reportedAt())
+                    .isCloseTo(Instant.now(), within(5, ChronoUnit.SECONDS));
+        }
+    }
+
+    @Test
+    @DisplayName("a report made more than 30 days ago is rejected with 400 and nothing is stored")
+    void tooOldIsRejected() {
+        assertThatThrownBy(() -> service.submit(12L, 5L, madeAt(Instant.now().minus(Duration.ofDays(31)))))
+                .isInstanceOfSatisfying(ErrorResponseException.class, e -> assertThat(e.getBody().getProperties())
+                        .containsEntry("errors", Map.of("reportedAt", "The report is more than 30 days old")));
+        verify(reportRepository, never()).save(any());
     }
 
     @Test
@@ -192,7 +225,7 @@ class ReportServiceTest {
         when(reportRepository.findByClientRef(CLIENT_REF)).thenReturn(Optional.of(stored(hiker)));
 
         ReportService.SubmitResult result = service.submit(12L, 5L,
-                new SubmitReportRequest(ConditionType.MUD, Severity.MODERATE, null, CLIENT_REF, null));
+                new SubmitReportRequest(ConditionType.MUD, Severity.MODERATE, null, CLIENT_REF, null, null));
 
         assertThat(result.created()).isFalse();
         assertThat(result.report().id()).isEqualTo(99L);
@@ -207,7 +240,7 @@ class ReportServiceTest {
         when(reportRepository.findByClientRef(CLIENT_REF)).thenReturn(Optional.of(stored(someoneElse)));
 
         assertThatThrownBy(() -> service.submit(12L, 5L,
-                new SubmitReportRequest(ConditionType.MUD, Severity.MODERATE, null, CLIENT_REF, null)))
+                new SubmitReportRequest(ConditionType.MUD, Severity.MODERATE, null, CLIENT_REF, null, null)))
                 .isInstanceOfSatisfying(ErrorResponseException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
     }
@@ -218,7 +251,7 @@ class ReportServiceTest {
         when(trailRepository.findById(404L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.submit(404L, 5L,
-                new SubmitReportRequest(ConditionType.MUD, Severity.MODERATE, null, CLIENT_REF, null)))
+                new SubmitReportRequest(ConditionType.MUD, Severity.MODERATE, null, CLIENT_REF, null, null)))
                 .isInstanceOf(TrailNotFoundException.class);
         verify(reportRepository, never()).save(any());
     }

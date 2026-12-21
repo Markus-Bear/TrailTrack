@@ -11,7 +11,7 @@ import java.time.Instant;
  * @param severity how bad it is: null for CLEAR, always HIGH for CLOSURE
  * @param note optional extra detail
  * @param status OPEN for new reports
- * @param reportedAt when it was received
+ * @param reportedAt when the hiker made it
  * @param trailName the name of the trail it is about
  * @param location where on the trail the problem is, or null
  */
