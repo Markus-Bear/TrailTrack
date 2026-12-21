@@ -120,8 +120,42 @@ on a physical phone:
 flutter run --dart-define=API_BASE_URL=http://<your-computer-ip>:8080
 ```
 
-To build an app that works on any phone against the hosted backend, see
+To build a signed Android APK against the hosted backend, see
 [Build the release app](deployment.md#build-the-release-app).
+
+### Test on an iPhone
+
+On a Mac, follow the [Flutter iOS setup guide](https://docs.flutter.dev/platform-integration/ios/setup).
+Run `flutter pub get` in `mobile`. For a simulator on the same Mac as the
+backend, start the simulator and replace `SIMULATOR_ID` with its ID from
+`flutter devices`. Run this from `mobile`.
+
+```bash
+BYPASS_PERMISSION_LOCATION_ALWAYS=1 flutter run -d SIMULATOR_ID --dart-define=API_BASE_URL=http://127.0.0.1:8080
+```
+
+For a physical phone, sign in to Xcode with your Apple Account. Connect and
+unlock the phone, trust the Mac and enable Developer Mode. Use automatic
+signing with your team. To keep the team local, create the ignored file
+`mobile/ios/Flutter/Signing.xcconfig` with `DEVELOPMENT_TEAM = YOUR_TEAM_ID`,
+replacing the placeholder with your team ID. Keep signing details out of Git.
+
+From the repository root, replace the example URL with the same hosted
+HTTPS address as Android and `IPHONE_ID` with the full phone ID. The
+script requires `jq`.
+
+```bash
+flutter devices
+scripts/run-ios-device.sh https://example.herokuapp.com IPHONE_ID
+```
+
+The script installs a release build. Disconnect the phone and open the
+app from the Home Screen. Check that the map loads over mobile data.
+Allow location while using the app and turn on Precise Location for pins.
+Both phones share the same accounts, reports and walks on that backend.
+With a [Personal Team](https://developer.apple.com/support/compare-memberships/),
+provisioning profiles expire after seven days. Install again before the trip
+if needed.
 
 ## Run the tests
 

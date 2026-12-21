@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -7,32 +8,34 @@ import 'package:trailtrack/services/location_service.dart';
 
 /// A phone that cannot find its position now, but knows an older one.
 class _PhoneUnderTrees extends GeolocatorPlatform {
+  LocationSettings? requested;
+  bool? forcedAndroidManager;
+  LocationPermission permission = LocationPermission.whileInUse;
+
   @override
   Future<bool> isLocationServiceEnabled() async => true;
 
   @override
-  Future<LocationPermission> checkPermission() async =>
-      LocationPermission.whileInUse;
+  Future<LocationPermission> checkPermission() async => permission;
 
   @override
-  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) =>
-      throw TimeoutException('no position');
+  Future<LocationPermission> requestPermission() async => permission;
+
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
+    requested = locationSettings;
+    throw TimeoutException('no position');
+  }
 
   @override
   Future<Position?> getLastKnownPosition({
     bool forceLocationManager = false,
-  }) async => Position(
-    latitude: 53.1,
-    longitude: -7.4,
-    timestamp: DateTime(2026),
-    accuracy: 10,
-    altitude: 0,
-    altitudeAccuracy: 0,
-    heading: 0,
-    headingAccuracy: 0,
-    speed: 0,
-    speedAccuracy: 0,
-  );
+  }) async {
+    forcedAndroidManager = forceLocationManager;
+    return _reading(53.1, 10, at: DateTime(2026));
+  }
 }
 
 /// A phone that only allows its approximate location.
@@ -54,11 +57,13 @@ class _PhoneGivingReadings extends _PhoneUnderTrees {
       LocationAccuracyStatus.precise;
 
   @override
-  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
-      Stream.fromIterable([
-        for (final (i, accuracy) in accuracies.indexed)
-          _reading(53.1 + i / 1000, accuracy),
-      ]);
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    requested = locationSettings;
+    return Stream.fromIterable([
+      for (final (i, accuracy) in accuracies.indexed)
+        _reading(53.1 + i / 1000, accuracy),
+    ]);
+  }
 }
 
 Position _reading(double latitude, double accuracy, {DateTime? at}) => Position(
@@ -75,7 +80,77 @@ Position _reading(double latitude, double accuracy, {DateTime? at}) => Position(
 );
 
 void main() {
-  setUp(() => GeolocatorPlatform.instance = _PhoneUnderTrees());
+  setUp(() {
+    final original = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _PhoneUnderTrees();
+    addTearDown(() => GeolocatorPlatform.instance = original);
+  });
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    group(platform.name, () {
+      const service = DeviceLocationService();
+      setUp(() {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      });
+
+      for (final precise in [false, true]) {
+        test(
+          precise
+              ? 'requests a fresh report pin'
+              : 'limits a map request to 15 seconds',
+          () async {
+            final phone = _PhoneGivingReadings([6]);
+            GeolocatorPlatform.instance = phone;
+            final fix = await service.currentPosition(precise: precise);
+            expect(fix, isA<LocationFound>());
+            final settings = phone.requested!;
+            expect(
+              settings.accuracy,
+              precise ? LocationAccuracy.best : LocationAccuracy.medium,
+            );
+            expect(
+              settings.timeLimit,
+              precise ? null : const Duration(seconds: 15),
+            );
+            if (platform == TargetPlatform.iOS) {
+              expect(
+                (settings as AppleSettings).allowBackgroundLocationUpdates,
+                isFalse,
+              );
+            } else {
+              final android = settings as AndroidSettings;
+              expect(android.forceLocationManager, isTrue);
+              if (precise) {
+                expect(android.intervalDuration, const Duration(seconds: 1));
+              }
+            }
+            expect(
+              phone.forcedAndroidManager,
+              precise ? null : platform == TargetPlatform.android,
+            );
+          },
+        );
+      }
+
+      for (final permission in [
+        LocationPermission.denied,
+        LocationPermission.deniedForever,
+      ]) {
+        test('${permission.name} skips the reading and cached fix', () async {
+          final phone = _PhoneUnderTrees()..permission = permission;
+          GeolocatorPlatform.instance = phone;
+          final result = await service.currentPosition();
+          expect(
+            (result as LocationUnavailable).settingsNeeded,
+            permission == LocationPermission.deniedForever,
+          );
+          expect(phone.requested, isNull);
+          expect(phone.forcedAndroidManager, isNull);
+        });
+      }
+    });
+  }
 
   test('a precise position is the most accurate of the readings, and one '
       'more than 30 m out is refused', () async {

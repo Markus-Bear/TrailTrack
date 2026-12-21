@@ -60,9 +60,6 @@ class ErrorBanner extends StatelessWidget {
 class SitePin extends StatelessWidget {
   const SitePin({super.key, required this.site, required this.onTap});
 
-  /// The pin's width and height.
-  static const double size = 28;
-
   final TrailSite site;
   final VoidCallback onTap;
 
@@ -85,11 +82,17 @@ class SitePin extends StatelessWidget {
                 ],
               ),
               alignment: Alignment.center,
-              child: Text(
-                '${site.routes.length}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+              // Keep multi-digit counts inside the circle at large text sizes.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${site.routes.length}',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    height: 1.1,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),

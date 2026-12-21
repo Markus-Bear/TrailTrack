@@ -7,7 +7,6 @@ import '../services/trail_api.dart';
 import '../view_models/search_view_model.dart';
 import '../widgets/condition_style.dart';
 import '../widgets/icon_circle.dart';
-import '../widgets/message_card.dart';
 import 'trail_detail_screen.dart';
 
 /// Search trails by name and difficulty, or near the phone's position with "Near me".
@@ -182,18 +181,25 @@ class _SearchView extends StatelessWidget {
             else if (model.error != null)
               _Message(message: model.error!, onRetry: model.search)
             else if (model.results.isEmpty)
-              MessageCard(
-                icon: Icons.search_off,
-                title: 'No trails found.',
-                advice: switch ((model.nearMe, model.canWidenDifficulties)) {
-                  (true, true) =>
-                    'Try a wider radius or choose more difficulties.',
-                  (true, false) => 'Try a wider radius.',
-                  (false, true) => 'Try more difficulties.',
-                  (false, false) when model.query.trim().isNotEmpty =>
-                    'Try a shorter name.',
-                  (false, false) => null,
-                },
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const IconCircle(Icons.search_off),
+                  title: Text('No trails found.', style: text.titleMedium),
+                  subtitle: switch ((
+                    model.nearMe,
+                    model.canWidenDifficulties,
+                  )) {
+                    (true, true) => const Text(
+                      'Try a wider radius or choose more difficulties.',
+                    ),
+                    (true, false) => const Text('Try a wider radius.'),
+                    (false, true) => const Text('Try more difficulties.'),
+                    (false, false) when model.query.trim().isNotEmpty =>
+                      const Text('Try a shorter name.'),
+                    (false, false) => null,
+                  },
+                ),
               )
             else ...[
               Text(

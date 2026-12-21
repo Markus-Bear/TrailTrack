@@ -176,6 +176,7 @@ class _ReportFormState extends State<_ReportForm> {
           ),
         ),
         body: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
             Text('What did you find?', style: text.titleSmall),
@@ -198,7 +199,7 @@ class _ReportFormState extends State<_ReportForm> {
                               Expanded(
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(
-                                    minHeight: 41 + 47 * scaled / 14,
+                                    minHeight: 25 + 47 * scaled / 14,
                                   ),
                                   child: _ConditionTile(
                                     type: type,
@@ -238,7 +239,7 @@ class _ReportFormState extends State<_ReportForm> {
               ],
             ],
             if (model.needsLocation) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
               Text('Where is it?', style: text.titleSmall),
               Text(
                 'A pin also warns people on other routes that use the same '
@@ -322,11 +323,13 @@ class _ReportFormState extends State<_ReportForm> {
                   ),
               ],
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             TextField(
               controller: _note,
               enabled: !model.busy,
               onChanged: model.setNote,
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              textInputAction: TextInputAction.done,
               maxLength: 500,
               maxLines: 3,
               minLines: 1,
@@ -340,7 +343,7 @@ class _ReportFormState extends State<_ReportForm> {
                   ConditionType.other => 'For example, a broken stile',
                   ConditionType.clear =>
                     'For example, the flooding has gone down',
-                  _ => 'For example, deep mud by the footbridge',
+                  _ => 'Mud by the gate',
                 },
               ),
             ),

@@ -7,7 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Trailtrack</string>
+	<string>TrailTrack</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>TrailTrack uses your location to show nearby trails and walks, centre the map and help you place a report pin.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

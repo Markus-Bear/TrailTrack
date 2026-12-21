@@ -128,6 +128,43 @@ bool _canSubmit(WidgetTester tester) =>
 Finder get _submit => find.widgetWithText(FilledButton, 'Submit report');
 
 void main() {
+  testWidgets('the note keyboard closes without losing the report', (
+    tester,
+  ) async {
+    final api = FakeReportApi();
+    await _open(tester, api);
+    await _tap(tester, 'Clear');
+    final note = find.byType(TextField);
+    for (final dismiss in [
+      () => tester.tap(find.text('Report condition')),
+      () => tester.drag(find.text('Clear'), const Offset(0, -80)),
+      () => tester.testTextInput.receiveAction(TextInputAction.done),
+    ]) {
+      await tester.enterText(note, 'Dry path');
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await dismiss();
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(find.text('Dry path'), findsOneWidget);
+      expect(_submit.hitTestable(), findsOneWidget);
+      expect(api.sent, isEmpty);
+    }
+  });
+
+  testWidgets('the initial note field fits above the fixed footer', (
+    tester,
+  ) async {
+    await _open(tester, FakeReportApi());
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.padding = const FakeViewPadding(top: 141, bottom: 102);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    final bottom = tester.getBottomLeft(find.byType(TextField)).dy;
+    final footer = tester.getTopLeft(find.textContaining('Still needed')).dy;
+    expect(bottom, lessThanOrEqualTo(footer));
+  });
+
   testWidgets('a broken creation reply keeps the report and its reference', (
     tester,
   ) async {
@@ -690,7 +727,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining("in your phone's settings."), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Open settings'));
+    await tester.scrollUntilVisible(
+      find.text('Open settings'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Open settings'));
     await tester.pump();
     expect(location.settingsOpened, 1);

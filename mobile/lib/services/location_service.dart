@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -96,6 +97,28 @@ class DeviceLocationService implements LocationService {
   @override
   Future<void> openSettings() => Geolocator.openAppSettings();
 
+  static LocationSettings _settings({required bool precise}) {
+    final accuracy = precise ? LocationAccuracy.best : LocationAccuracy.medium;
+    // The precise stream has its own deadline so it can return its best fix.
+    final limit = precise ? null : const Duration(seconds: 15);
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => AppleSettings(
+        accuracy: accuracy,
+        timeLimit: limit,
+        allowBackgroundLocationUpdates: false,
+      ),
+      // Use Android's location manager to avoid the Google Play services
+      // prompt to share sensor and wireless data.
+      TargetPlatform.android => AndroidSettings(
+        accuracy: accuracy,
+        timeLimit: limit,
+        forceLocationManager: true,
+        intervalDuration: precise ? const Duration(seconds: 1) : null,
+      ),
+      _ => LocationSettings(accuracy: accuracy, timeLimit: limit),
+    };
+  }
+
   @override
   Future<LocationResult> currentPosition({
     bool allowLastKnown = true,
@@ -130,14 +153,8 @@ class DeviceLocationService implements LocationService {
     if (precise) {
       final asked = DateTime.now();
       final best = await bestReading(
-        // Android's own location manager, rather than Google Play services,
-        // which asks users to share sensor and wireless data with Google.
         Geolocator.getPositionStream(
-          locationSettings: AndroidSettings(
-            accuracy: LocationAccuracy.best,
-            forceLocationManager: true,
-            intervalDuration: const Duration(seconds: 1),
-          ),
+          locationSettings: _settings(precise: true),
         ),
         within: readingTime,
         goodEnoughMetres: goodEnoughMetres,
@@ -160,11 +177,7 @@ class DeviceLocationService implements LocationService {
     }
     try {
       final position = await Geolocator.getCurrentPosition(
-        locationSettings: AndroidSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: const Duration(seconds: 15),
-          forceLocationManager: true,
-        ),
+        locationSettings: _settings(precise: false),
       );
       return LocationFound(
         LatLng(position.latitude, position.longitude),
@@ -175,7 +188,8 @@ class DeviceLocationService implements LocationService {
       // No fresh fix in time, e.g. under tree cover.
       final last = allowLastKnown
           ? await Geolocator.getLastKnownPosition(
-              forceAndroidLocationManager: true,
+              forceAndroidLocationManager:
+                  defaultTargetPlatform == TargetPlatform.android,
             )
           : null;
       if (last != null) {

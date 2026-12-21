@@ -16,8 +16,7 @@ abstract interface class SessionStore {
   Future<void> clear();
 }
 
-/// Stores the session in the phone's encrypted storage (the Android
-/// Keystore), so the login token is never kept in plain text.
+/// Keeps the session in encrypted storage on Android and the Keychain on iOS.
 class SecureSessionStore implements SessionStore {
   SecureSessionStore([FlutterSecureStorage? storage])
     : _storage = storage ?? const FlutterSecureStorage();

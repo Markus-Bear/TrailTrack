@@ -4,9 +4,14 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
+  func testLocationIsOnlyRequestedWhileUsingTheApp() throws {
+    let info = try XCTUnwrap(Bundle.main.infoDictionary)
+    let reason = try XCTUnwrap(info["NSLocationWhenInUseUsageDescription"] as? String)
+    XCTAssertFalse(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    XCTAssertNil(info["NSLocationAlwaysUsageDescription"])
+    XCTAssertNil(info["NSLocationAlwaysAndWhenInUseUsageDescription"])
+    let modes = info["UIBackgroundModes"] as? [String] ?? []
+    XCTAssertFalse(modes.contains("location"))
   }
 
 }

@@ -37,6 +37,20 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets('nearby search shows no matches above the keyboard', (
+    tester,
+  ) async {
+    await _open(tester, FakeSearchTrailApi(const []));
+    await tester.tap(find.text('Near me'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Waterfall/');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 990);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    final message = find.text('No trails found.');
+    expect(tester.getBottomLeft(message).dy, lessThan(800 - 330));
+  });
+
   testWidgets('lists trails A to Z with their worst condition', (tester) async {
     await _open(
       tester,

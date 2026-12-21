@@ -41,6 +41,21 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets('Create walk stays below the scrollable list', (tester) async {
+    final walks = List.generate(5, (i) => testWalk(i + 1, 'Walk $i'));
+    await _open(tester, FakeWalkApi(upcoming: walks));
+    final list = find.byType(ListView);
+    final action = find.text('Create walk');
+    expect(
+      tester.getBottomLeft(list).dy,
+      lessThan(tester.getTopLeft(action).dy),
+    );
+    await tester.fling(list, const Offset(0, -1500), 3000);
+    await tester.pumpAndSettle();
+    expect(find.text('Walk 4').hitTestable(), findsOneWidget);
+    expect(action.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a guest can browse walks with their trail, time and places', (
     tester,
   ) async {
