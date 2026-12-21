@@ -17,6 +17,7 @@ class SearchScreen extends StatelessWidget {
     this.location,
     this.autofocus = true,
     this.picking = false,
+    this.backToTop,
   });
 
   final TrailApi? api;
@@ -28,6 +29,9 @@ class SearchScreen extends StatelessWidget {
   /// Whether tapping a trail closes the screen with it, rather than opening
   /// its page.
   final bool picking;
+
+  /// Notifies when the list should scroll back to its top.
+  final Listenable? backToTop;
 
   /// Opens the screen to choose a trail.
   ///
@@ -54,20 +58,89 @@ class SearchScreen extends StatelessWidget {
         api: api ?? TrailApi(),
         location: location ?? const DeviceLocationService(),
       )..search(),
-      child: _SearchView(api: api, autofocus: autofocus, picking: picking),
+      child: _SearchView(
+        api: api,
+        autofocus: autofocus,
+        picking: picking,
+        backToTop: backToTop,
+      ),
     );
   }
 }
 
-class _SearchView extends StatelessWidget {
-  const _SearchView({this.api, required this.autofocus, required this.picking});
+class _SearchView extends StatefulWidget {
+  const _SearchView({
+    this.api,
+    required this.autofocus,
+    required this.picking,
+    this.backToTop,
+  });
 
   final TrailApi? api;
   final bool autofocus;
   final bool picking;
+  final Listenable? backToTop;
+
+  @override
+  State<_SearchView> createState() => _SearchViewState();
+}
+
+class _SearchViewState extends State<_SearchView> {
+  /// How far down the list the "Back to top" button appears.
+  static const _farDown = 400.0;
+
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  bool _scrolledDown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+    widget.backToTop?.addListener(_toTop);
+  }
+
+  @override
+  void didUpdateWidget(_SearchView old) {
+    super.didUpdateWidget(old);
+    if (old.backToTop != widget.backToTop) {
+      old.backToTop?.removeListener(_toTop);
+      widget.backToTop?.addListener(_toTop);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.backToTop?.removeListener(_toTop);
+    _scroll.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final down = _scroll.offset > _farDown;
+    if (down != _scrolledDown) setState(() => _scrolledDown = down);
+  }
+
+  void _toTop() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// Empties the search box and searches at once, without the typing delay.
+  void _clear() {
+    _text.clear();
+    context.read<SearchViewModel>()
+      ..setQuery('')
+      ..search();
+  }
 
   Future<void> _choose(BuildContext context, TrailSearchResult result) async {
-    if (picking) {
+    if (widget.picking) {
       Navigator.of(context).pop(result);
       return;
     }
@@ -77,7 +150,7 @@ class _SearchView extends StatelessWidget {
         builder: (_) => TrailDetailScreen(
           trailId: result.id,
           trailName: result.name,
-          api: api,
+          api: widget.api,
         ),
       ),
     );
@@ -92,27 +165,50 @@ class _SearchView extends StatelessWidget {
     // Near me adds a row of radius filters above the search results.
     final gap = SizedBox(height: model.nearMe ? 8 : 12);
     return Scaffold(
-      appBar: AppBar(title: Text(picking ? 'Choose a trail' : 'Search trails')),
+      appBar: AppBar(
+        title: Text(widget.picking ? 'Choose a trail' : 'Search trails'),
+      ),
+      floatingActionButton: _scrolledDown
+          ? FloatingActionButton.small(
+              heroTag: null,
+              tooltip: 'Back to top',
+              onPressed: _toTop,
+              child: const Icon(Icons.arrow_upward),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: model.refresh,
         child: ListView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             16,
             16,
             16,
-            // Keeps the end of the list above the phone's navigation buttons.
-            16 + MediaQuery.paddingOf(context).bottom,
+            // Keeps the end of the list above the phone's navigation buttons
+            // and the "Back to top" button.
+            72 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            TextField(
-              autofocus: autofocus,
-              textInputAction: TextInputAction.search,
-              onChanged: model.setQuery,
-              onSubmitted: (_) => model.search(),
-              decoration: const InputDecoration(
-                hintText: 'Search by name',
-                prefixIcon: Icon(Icons.search),
+            ValueListenableBuilder(
+              valueListenable: _text,
+              builder: (_, value, _) => TextField(
+                controller: _text,
+                autofocus: widget.autofocus,
+                textInputAction: TextInputAction.search,
+                onChanged: model.setQuery,
+                onSubmitted: (_) => model.search(),
+                decoration: InputDecoration(
+                  hintText: 'Search by name',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: value.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close),
+                          onPressed: _clear,
+                        ),
+                ),
               ),
             ),
             gap,
