@@ -4,12 +4,17 @@ Set up TrailTrack on your own computer: the database, the backend, the trail dat
 It builds on Windows, macOS and Linux. Commands are given for a Bash or Zsh terminal (macOS and
 Linux) and for PowerShell (Windows) where they differ.
 
+The map is empty until the trails are imported and only an administrator can
+import them. For a working demo, follow every step in order:
+[set up the administrator](#create-an-administrator) before starting the backend,
+then [import the trails](#import-the-trail-data) before running the app.
+
 ## Prerequisites
 
 - Java 21, for example [Eclipse Temurin](https://adoptium.net/)
 - PostgreSQL 16 or later with the PostGIS extension
 - The [Flutter SDK](https://docs.flutter.dev/get-started/install), plus Android Studio for the
-  Android SDK and an emulator
+  Android SDK and an emulator. The pull request checks use Flutter 3.47.6
 - Git. On Windows, [Git for Windows](https://gitforwindows.org/) also gives you Git Bash, which
   runs the [scripts](development.md)
 
@@ -61,7 +66,7 @@ These last until the terminal closes. To keep them, add the exports to your
 shell profile (for example `~/.zshrc`) or, on Windows, save each one with
 `setx`, for example `setx DB_USERNAME trailtrack`, and open a new terminal.
 
-## Create an administrator (optional)
+## Create an administrator
 
 Registering only creates ordinary accounts. To get an administrator, set
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` the same way before starting the backend.
@@ -104,6 +109,14 @@ In PowerShell, type `curl.exe`, as `curl` there is a different command.
 The first run returns `{"created":28,"updated":0}`. Running it again updates
 the existing trails instead of creating duplicates. Each import also rebuilds
 the [shared path network](how-it-works.md#shared-path-network).
+
+To check, count the trails the app will receive. It should print 28:
+
+```bash
+curl -s http://localhost:8080/api/trails | grep -o '"type":"Feature"' | wc -l
+```
+
+On Windows, run it in Git Bash.
 
 ## Run the mobile app
 

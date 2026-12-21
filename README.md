@@ -60,8 +60,14 @@ release. The features below are on `main` for testing ahead of v0.2 in January 2
 
 Reports show the hazard location if you add one. Your name is hidden.
 Anyone can see a walk organiser’s name. Anyone with an account can see
-the meeting point. Only the organiser and people going can see who is going.
+the meeting point. Everyone sees how many people are going and interested.
+Only the organiser and people going can see the names in both groups, so if
+you tap Interested the organiser sees your name but you see only the numbers.
 Use a public meeting point and keep personal details out of the description.
+
+Nothing is deleted automatically. A report stops showing after 3-30 days and
+an administrator can hide a report or walk, but the record stays in the
+database and its backups. The same goes for accounts and answers to walks.
 
 ## Documentation
 
@@ -111,8 +117,8 @@ evaluation/             Scripts and results that measure parts of the system
 
 - Trail data: Sport Ireland National Trails Register, published on
   data.gov.ie under the Creative Commons Attribution 4.0 licence (CC BY 4.0).
-- Map tiles: &copy; OpenStreetMap contributors, under the Open Database
-  Licence (ODbL).
+- Map tiles and the shapes in `mobile/assets/map/` traced from them:
+  &copy; OpenStreetMap contributors, under the Open Database Licence (ODbL).
 
 ## Author
 
