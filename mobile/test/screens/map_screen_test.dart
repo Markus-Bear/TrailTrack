@@ -14,6 +14,7 @@ import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 import 'package:trailtrack/widgets/condition_style.dart';
+import 'package:trailtrack/widgets/ireland_limits.dart';
 import 'package:trailtrack/widgets/map_overlays.dart';
 
 import '../helpers/fake_auth.dart';
@@ -696,6 +697,56 @@ void main() {
     expect(circles.map((c) => c.point), everyElement(glenbarrowCarPark));
     expect(circles.first.radius, 20);
     expect(circles.first.useRadiusInMeter, isTrue);
+  });
+
+  testWidgets('a position outside Ireland is explained and not drawn', (
+    tester,
+  ) async {
+    await _pumpMap(
+      tester,
+      _FakeTrailApi(const []),
+      location: FakeLocationService(
+        const LocationFound(LatLng(51.5, -0.12), accuracyMetres: 20),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Show my location'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('You are outside Ireland'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is CircleLayer), findsNothing);
+  });
+
+  testWidgets('the map cannot be moved away from Ireland or zoomed out past '
+      'it', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pumpMap(tester, _FakeTrailApi(const []));
+    await tester.pump();
+    final controller = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+
+    controller.move(const LatLng(40, 20), 1);
+    await tester.pump();
+    expect(controller.camera.zoom, irelandMinZoom);
+    expect(controller.camera.center, const LatLng(51.2, -5.2));
+
+    controller.move(irelandBounds.center, 1);
+    await tester.pump();
+    final shown = controller.camera.visibleBounds;
+    // Malin Head, Mizen Head, the Dingle coast and the Ards coast.
+    for (final edge in const [
+      LatLng(55.45, -7.37),
+      LatLng(51.45, -9.82),
+      LatLng(52.1, -10.66),
+      LatLng(54.5, -5.43),
+    ]) {
+      expect(shown.contains(edge), isTrue, reason: '$edge');
+    }
   });
 
   testWidgets('an old last known position is not drawn as where the walker '

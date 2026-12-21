@@ -9,6 +9,7 @@ import '../models/trail.dart';
 import '../models/trail_site.dart';
 import '../services/location_service.dart';
 import '../services/trail_api.dart';
+import '../widgets/ireland_limits.dart';
 import '../widgets/map_overlays.dart';
 import '../widgets/route_style.dart';
 import 'search_screen.dart';
@@ -316,7 +317,8 @@ class _MapScreenState extends State<MapScreen> {
   /// Shows the phone's position on the map, with how far out it may be, and
   /// centres on it, asking for location permission the first time. A last
   /// known position older than [_maxLastKnownAge] is refused, as it would be
-  /// drawn as where the walker is now.
+  /// drawn as where the walker is now. So is one outside [irelandBounds], which
+  /// the map cannot show.
   Future<void> _showMyLocation() async {
     setState(() => _locating = true);
     LocationResult result;
@@ -332,6 +334,11 @@ class _MapScreenState extends State<MapScreen> {
     if (!expires.isAfter(now)) {
       result = const LocationUnavailable(
         'Could not find where you are now. Try again somewhere more open.',
+      );
+    } else if (result is LocationFound &&
+        !irelandBounds.contains(result.position)) {
+      result = const LocationUnavailable(
+        'You are outside Ireland, so you are not on this map.',
       );
     }
     switch (result) {
@@ -394,6 +401,10 @@ class _MapScreenState extends State<MapScreen> {
             options: MapOptions(
               initialCenter: _laois,
               initialZoom: 9,
+              minZoom: irelandMinZoom,
+              cameraConstraint: CameraConstraint.containCenter(
+                bounds: irelandBounds,
+              ),
               onMapReady: () {
                 _mapReady = true;
                 _fitTo(_allPoints());
