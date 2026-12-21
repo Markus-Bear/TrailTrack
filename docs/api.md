@@ -38,13 +38,13 @@ closed (see [Closures](how-it-works.md#closures)).
 
 | Method | Path | Login | Description |
 |---|---|---|---|
-| GET | `/api/walks` | No | Upcoming scheduled walks, soonest first. Optional filters: `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
+| GET | `/api/walks` | No | Upcoming scheduled walks, soonest first, with the meeting point only when logged in. Optional filters: `thisWeek=true`, `trailId`, or `lat`, `lon` and `radiusKm` (25 by default) for trails starting nearby |
 | GET | `/api/walks/mine` | Yes | Walks the user is going to, interested in or organising. Includes cancelled or removed walks and those from the last 30 days |
 | POST | `/api/walks` | Yes | Organises a walk on a trail, at most a year ahead. The organiser is going. Sending the same `clientRef` again returns the stored walk |
-| GET | `/api/walks/{id}` | No | A walk with how many are going and interested, the meeting point and, if logged in, the caller's own RSVP. Never the attendee list |
+| GET | `/api/walks/{id}` | No | A walk with how many are going and interested. The meeting point and the caller's own RSVP are included only when logged in. Never the attendee list, which has its own endpoint |
 | PUT | `/api/walks/{id}/rsvp` | Yes | Says the user is `GOING` or `INTERESTED`. 409 if the walk is full, cancelled or has started |
 | DELETE | `/api/walks/{id}/rsvp` | Yes | Cancels the user's answer. Organisers cannot leave their own walk |
-| GET | `/api/walks/{id}/attendees` | Yes | Who is going or interested. Only for the organiser and people who are going. 409 if the walk was removed |
+| GET | `/api/walks/{id}/attendees` | Yes | The names of everyone going or interested. Only for the organiser and people who are going: someone who is only interested gets 403. 409 if the walk was removed |
 | POST | `/api/walks/{id}/cancel` | Yes | Cancels the walk. Only for its organiser |
 
 ## Admin

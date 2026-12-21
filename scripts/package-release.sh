@@ -38,6 +38,14 @@ if ! grep -q "^version: $version+" "$root/mobile/pubspec.yaml" \
   exit 1
 fi
 
+# Checked before the last release's files are removed.
+for tool in flutter dart doxygen dot zip; do
+  if ! command -v "$tool" > /dev/null; then
+    echo "$tool is not installed. See docs/development.md and docs/getting-started.md." >&2
+    exit 1
+  fi
+done
+
 rm -rf "$out"
 mkdir -p "$out"
 
