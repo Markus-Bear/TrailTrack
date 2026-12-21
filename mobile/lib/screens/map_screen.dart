@@ -380,7 +380,12 @@ class _MapScreenState extends State<MapScreen> {
       problems: _trails.any((t) => t.worstProblem != null),
       closures: _trails.any((t) => t.closed),
     );
-    final compact = MediaQuery.textScalerOf(context).scale(12) > 18;
+    final scaler = MediaQuery.textScalerOf(context);
+    final compact = scaler.scale(12) > 18;
+    final pinSize = (14 + scaler.scale(14)).clamp(28.0, 36.0);
+    final iconSize = (10 + scaler.scale(14)).clamp(24.0, 36.0);
+    final buttonSize = iconSize + 24;
+    final buttonConstraints = BoxConstraints.tight(Size.square(buttonSize));
     return Scaffold(
       body: Stack(
         children: [
@@ -495,8 +500,8 @@ class _MapScreenState extends State<MapScreen> {
                     for (final site in _pinnedSites)
                       Marker(
                         point: site.location,
-                        width: SitePin.size,
-                        height: SitePin.size,
+                        width: pinSize,
+                        height: pinSize,
                         child: SitePin(
                           site: site,
                           onTap: () => _selectSite(site),
@@ -504,7 +509,6 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                   ],
                 ),
-              const AttributionBar(),
             ],
           ),
           SafeArea(
@@ -517,6 +521,8 @@ class _MapScreenState extends State<MapScreen> {
                     padding: const EdgeInsets.all(12),
                     child: IconButton.filledTonal(
                       tooltip: 'Map legend',
+                      iconSize: iconSize,
+                      constraints: buttonConstraints,
                       icon: const Icon(Icons.legend_toggle),
                       onPressed: () => showModalBottomSheet<void>(
                         context: context,
@@ -532,7 +538,7 @@ class _MapScreenState extends State<MapScreen> {
                   )
                 else
                   // Leave space for Search when there is no legend.
-                  const SizedBox(height: 56),
+                  SizedBox(height: buttonSize + 24),
                 if (_error != null || _refreshFailed)
                   Center(
                     child: ErrorBanner(
@@ -550,6 +556,8 @@ class _MapScreenState extends State<MapScreen> {
                 padding: const EdgeInsets.all(12),
                 child: IconButton.filledTonal(
                   tooltip: 'Search trails',
+                  iconSize: iconSize,
+                  constraints: buttonConstraints,
                   icon: const Icon(Icons.search),
                   onPressed:
                       widget.onSearch ??
@@ -562,25 +570,31 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
-          // Hidden while the selection card fills the bottom of the screen.
-          if (_selectedSite == null)
-            Positioned(
-              right: 16,
-              bottom: 48,
-              child: SafeArea(
-                child: FloatingActionButton.small(
-                  heroTag: null,
-                  tooltip: 'Show my location',
-                  onPressed: _locating ? null : _showMyLocation,
-                  child: _locating
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.my_location),
-                ),
-              ),
+          SafeArea(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (_selectedSite == null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 16, bottom: 8),
+                    child: IconButton.filled(
+                      constraints: buttonConstraints,
+                      iconSize: iconSize,
+                      tooltip: 'Show my location',
+                      onPressed: _locating ? null : _showMyLocation,
+                      icon: _locating
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location),
+                    ),
+                  ),
+                const AttributionBar(),
+              ],
             ),
+          ),
           if (_loading) const Center(child: CircularProgressIndicator()),
           if (_selectedSite != null)
             Align(

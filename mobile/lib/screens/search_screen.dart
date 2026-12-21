@@ -7,7 +7,6 @@ import '../services/trail_api.dart';
 import '../view_models/search_view_model.dart';
 import '../widgets/condition_style.dart';
 import '../widgets/icon_circle.dart';
-import '../widgets/message_card.dart';
 import 'trail_detail_screen.dart';
 
 /// Search trails by name and difficulty, or near the phone's position with "Near me".
@@ -90,6 +89,8 @@ class _SearchView extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = context.watch<SearchViewModel>();
     final text = Theme.of(context).textTheme;
+    // Near me adds a row of radius filters above the search results.
+    final gap = SizedBox(height: model.nearMe ? 8 : 12);
     return Scaffold(
       appBar: AppBar(title: Text(picking ? 'Choose a trail' : 'Search trails')),
       body: RefreshIndicator(
@@ -114,7 +115,7 @@ class _SearchView extends StatelessWidget {
                 prefixIcon: Icon(Icons.search),
               ),
             ),
-            const SizedBox(height: 12),
+            gap,
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -128,7 +129,7 @@ class _SearchView extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            gap,
             Card(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
@@ -143,7 +144,7 @@ class _SearchView extends StatelessWidget {
                 onChanged: model.setNearMe,
               ),
             ),
-            const SizedBox(height: 12),
+            gap,
             if (model.locationMessage != null)
               Text(
                 model.locationMessage!,
@@ -170,7 +171,7 @@ class _SearchView extends StatelessWidget {
                     ),
                 ],
               ),
-            const SizedBox(height: 12),
+            gap,
             // Shown over the previous results while a new search runs.
             if (model.loading && model.results.isNotEmpty)
               const LinearProgressIndicator(),
@@ -182,18 +183,27 @@ class _SearchView extends StatelessWidget {
             else if (model.error != null)
               _Message(message: model.error!, onRetry: model.search)
             else if (model.results.isEmpty)
-              MessageCard(
-                icon: Icons.search_off,
-                title: 'No trails found.',
-                advice: switch ((model.nearMe, model.canWidenDifficulties)) {
-                  (true, true) =>
-                    'Try a wider radius or choose more difficulties.',
-                  (true, false) => 'Try a wider radius.',
-                  (false, true) => 'Try more difficulties.',
-                  (false, false) when model.query.trim().isNotEmpty =>
-                    'Try a shorter name.',
-                  (false, false) => null,
-                },
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: model.nearMe
+                      ? null
+                      : const IconCircle(Icons.search_off),
+                  title: Text('No trails found.', style: text.titleMedium),
+                  subtitle: switch ((
+                    model.nearMe,
+                    model.canWidenDifficulties,
+                  )) {
+                    (true, true) => const Text(
+                      'Try a wider radius or choose more difficulties.',
+                    ),
+                    (true, false) => const Text('Try a wider radius.'),
+                    (false, true) => const Text('Try more difficulties.'),
+                    (false, false) when model.query.trim().isNotEmpty =>
+                      const Text('Try a shorter name.'),
+                    (false, false) => null,
+                  },
+                ),
               )
             else ...[
               Text(
