@@ -1014,6 +1014,18 @@ void main() {
     ]);
     await _pumpMap(tester, api, shown: shown);
     await tester.pumpAndSettle();
+    final pin = tester.getSize(find.byType(SitePin));
+    expect(pin.width, greaterThan(28));
+    expect(pin.width, lessThanOrEqualTo(SitePinArea.size));
+    for (final icon in [Icons.search, Icons.legend_toggle, Icons.my_location]) {
+      expect(tester.getSize(find.byIcon(icon)).width, greaterThan(24));
+    }
+    final location = find.widgetWithIcon(IconButton, Icons.my_location);
+    final credits = find.textContaining('OpenStreetMap contributors');
+    expect(
+      tester.getBottomLeft(location).dy,
+      lessThan(tester.getTopLeft(credits).dy),
+    );
     api.offline = true;
     shown.value++;
     await tester.pumpAndSettle();

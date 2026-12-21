@@ -91,19 +91,23 @@ class _WalksView extends StatelessWidget {
     final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(title: const Text('Community walks')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _create(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Create walk'),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: FilledButton.icon(
+            onPressed: () => _create(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Create walk'),
+          ),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: model.refresh,
         child: ListView(
           // Lets a short list still be pulled down to refresh it.
           physics: const AlwaysScrollableScrollPhysics(),
-          // Room below the last walk, so the button does not cover it.
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          padding: const EdgeInsets.all(16),
           children: [
             Wrap(
               spacing: 8,
@@ -112,6 +116,7 @@ class _WalksView extends StatelessWidget {
                 for (final filter in WalkFilter.values)
                   ChoiceChip(
                     label: Text(filter.label),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 3),
                     // The tick would move the other chips along.
                     showCheckmark: false,
                     selected: model.filter == filter,
