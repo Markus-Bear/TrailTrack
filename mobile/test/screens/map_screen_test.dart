@@ -14,6 +14,7 @@ import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 import 'package:trailtrack/widgets/condition_style.dart';
+import 'package:trailtrack/widgets/ireland_limits.dart';
 import 'package:trailtrack/widgets/map_overlays.dart';
 
 import '../helpers/fake_auth.dart';
@@ -126,6 +127,23 @@ List<Polyline<Trail>> _drawnPolylines(WidgetTester tester) => tester
     )
     .polylines;
 
+/// Whether [point] is inside the shape drawn by [outline].
+bool _isInside(LatLng point, List<LatLng> outline) {
+  var inside = false;
+  for (var i = 0; i < outline.length; i++) {
+    final a = outline[i], b = outline[(i + 1) % outline.length];
+    if ((a.latitude > point.latitude) != (b.latitude > point.latitude) &&
+        point.longitude <
+            (b.longitude - a.longitude) *
+                    (point.latitude - a.latitude) /
+                    (b.latitude - a.latitude) +
+                a.longitude) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 Future<void> _pumpMap(
   WidgetTester tester,
   TrailApi api, {
@@ -143,6 +161,11 @@ Future<void> _pumpMap(
 );
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await IrelandCover.load();
+  });
+
   testWidgets(
     'a malformed refresh leaves the previous route available for retry',
     (tester) async {
@@ -698,6 +721,185 @@ void main() {
     expect(circles.first.useRadiusInMeter, isTrue);
   });
 
+  testWidgets('a position outside Ireland is explained and not drawn', (
+    tester,
+  ) async {
+    await _pumpMap(
+      tester,
+      _FakeTrailApi(const []),
+      location: FakeLocationService(
+        const LocationFound(LatLng(51.5, -0.12), accuracyMetres: 20),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Show my location'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('You are outside Ireland'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is CircleLayer), findsNothing);
+  });
+
+  testWidgets('the map cannot be moved away from Ireland or zoomed out past '
+      'it', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pumpMap(tester, _FakeTrailApi(const []));
+    await tester.pump();
+    final controller = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+
+    controller.move(const LatLng(40, 20), 1);
+    await tester.pump();
+    expect(controller.camera.zoom, irelandMinZoom);
+    expect(controller.camera.center, irelandBounds.southEast);
+
+    controller.move(irelandBounds.center, 1);
+    await tester.pump();
+    final shown = controller.camera.visibleBounds;
+    // Malin Head, Mizen Head, the Dingle coast and the Ards coast.
+    for (final edge in const [
+      LatLng(55.45, -7.37),
+      LatLng(51.45, -9.82),
+      LatLng(52.1, -10.66),
+      LatLng(54.5, -5.43),
+    ]) {
+      expect(shown.contains(edge), isTrue, reason: '$edge');
+    }
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(
+      InteractiveFlag.hasRotate(map.options.interactionOptions.flags),
+      isFalse,
+    );
+  });
+
+  testWidgets('only Ireland and its islands are left uncovered', (
+    tester,
+  ) async {
+    await _pumpMap(tester, _FakeTrailApi(const []));
+    await tester.pump();
+    final layers = tester.widget<FlutterMap>(find.byType(FlutterMap)).children;
+    // Straight above the tiles, below the routes and pins.
+    expect(layers[0], isA<TileLayer>());
+    expect(layers[1], isA<IrelandOnlyLayer>());
+    final cover = tester.widget<PolygonLayer>(
+      find
+          .descendant(
+            of: find.byType(IrelandOnlyLayer),
+            matching: find.byWidgetPredicate((w) => w is PolygonLayer),
+          )
+          .first,
+    );
+    expect(cover.invertedFill?.a, 1);
+    final outline = IrelandCover.loaded!.outline;
+    expect(cover.polygons.single.points, outline);
+
+    for (final MapEntry(key: place, value: point) in const {
+      'Tory Island': LatLng(55.27, -8.25),
+      'Rathlin Island': LatLng(55.29, -6.17),
+      'Mew Island': LatLng(54.7, -5.51),
+      'Burr Point': LatLng(54.48, -5.43),
+      'Tuskar Rock': LatLng(52.2, -6.21),
+      'Fastnet Rock': LatLng(51.39, -9.6),
+      'Great Skellig': LatLng(51.77, -10.54),
+      'Tearaght Island': LatLng(52.08, -10.66),
+      'Inishshark': LatLng(53.61, -10.31),
+    }.entries) {
+      expect(_isInside(point, outline), isTrue, reason: place);
+    }
+    for (final MapEntry(key: place, value: point) in const {
+      'Mull of Kintyre': LatLng(55.31, -5.8),
+      'Mull of Oa': LatLng(55.59, -6.33),
+      'Portpatrick': LatLng(54.84, -5.12),
+      "St David's Head": LatLng(51.9, -5.31),
+      'Isle of Man': LatLng(54.05, -4.83),
+    }.entries) {
+      expect(_isInside(point, outline), isFalse, reason: place);
+    }
+  });
+
+  testWidgets('the borders drawn on Lough Foyle and Carlingford Lough are '
+      'covered at every zoom', (tester) async {
+    await _pumpMap(tester, _FakeTrailApi(const []));
+    await tester.pump();
+    final controller = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+    List<T> layers<T extends Widget>() => tester
+        .widgetList<T>(
+          find.descendant(
+            of: find.byType(IrelandOnlyLayer),
+            matching: find.byWidgetPredicate((w) => w is T),
+          ),
+        )
+        .toList();
+
+    // Zoomed out, a line as wide as the border on the stretched tiles.
+    for (final (zoom, width) in [(8.0, 6.0), (9.0, 6.0), (7.5, 4.24)]) {
+      controller.move(const LatLng(54.6, -6.6), zoom);
+      await tester.pump();
+      final lines = layers<PolylineLayer>().single.polylines;
+      expect(lines, hasLength(zoom == 9 ? 3 : 2), reason: '$zoom');
+      expect(lines.first.strokeWidth, closeTo(width, 0.01), reason: '$zoom');
+    }
+
+    // Zoomed in, the water around the border but not the names along it.
+    controller.move(const LatLng(54.6, -6.6), 12);
+    await tester.pump();
+    expect(layers<PolylineLayer>().single.polylines, isEmpty);
+    bool hidden(LatLng point) => layers<PolygonLayer>().last.polygons.any(
+      (polygon) => _isInside(point, polygon.points),
+    );
+    expect(hidden(const LatLng(55.13, -7.09)), isTrue);
+    expect(hidden(const LatLng(54.06, -6.18)), isTrue);
+    for (final (name, point) in const [
+      ('Greencastle', LatLng(55.203, -6.982)),
+      ('Moville', LatLng(55.188, -7.04)),
+      ('Carlingford', LatLng(54.041, -6.186)),
+      ('Greenore', LatLng(54.031, -6.131)),
+    ]) {
+      expect(hidden(point), isFalse, reason: name);
+    }
+  });
+
+  test('ferry routes to other countries are hidden at every zoom and those to '
+      'Irish islands are kept', () {
+    bool hidden(LatLng point, int zoom) => IrelandCover.loaded!.patches.any(
+      (patch) =>
+          patch.width == null &&
+          patch.minZoom <= zoom &&
+          zoom <= patch.maxZoom &&
+          _isInside(point, patch.points) &&
+          !patch.holes.any((hole) => _isInside(point, hole)),
+    );
+    // A name written on the water between the routes.
+    expect(hidden(const LatLng(53.3435, -6.1948), 13), isFalse);
+    // The tiles draw ferry routes from zoom 8.
+    for (var zoom = 8; zoom <= 19; zoom++) {
+      for (final (route, point) in const [
+        ('Dublin to Holyhead', LatLng(53.3390, -5.9849)),
+        ('Rosslare to Fishguard', LatLng(52.2413, -6.2237)),
+        ('Cork to Roscoff', LatLng(51.7502, -8.2063)),
+        ('Larne to Cairnryan', LatLng(54.8836, -5.7274)),
+        ('Belfast to Cairnryan', LatLng(54.7635, -5.5887)),
+        ('Ballycastle to Campbeltown', LatLng(55.2336, -6.0998)),
+      ]) {
+        expect(hidden(point, zoom), isTrue, reason: '$route at $zoom');
+      }
+      for (final (route, point) in const [
+        ('Ballycastle to Rathlin', LatLng(55.2358, -6.2307)),
+        ('Cobh to Spike Island', LatLng(51.8377, -8.2914)),
+        ('Rossaveal to Inishmore', LatLng(53.2392, -9.574)),
+      ]) {
+        expect(hidden(point, zoom), isFalse, reason: '$route at $zoom');
+      }
+    }
+  });
+
   testWidgets('an old last known position is not drawn as where the walker '
       'is now', (tester) async {
     final location = FakeLocationService(
@@ -1020,6 +1222,12 @@ void main() {
     for (final icon in [Icons.search, Icons.legend_toggle, Icons.my_location]) {
       expect(tester.getSize(find.byIcon(icon)).width, greaterThan(24));
     }
+    final location = find.widgetWithIcon(IconButton, Icons.my_location);
+    final credits = find.textContaining('OpenStreetMap contributors');
+    expect(
+      tester.getBottomLeft(location).dy,
+      lessThan(tester.getTopLeft(credits).dy),
+    );
     api.offline = true;
     shown.value++;
     await tester.pumpAndSettle();

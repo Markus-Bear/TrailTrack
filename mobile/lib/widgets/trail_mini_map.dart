@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'ireland_limits.dart';
 import 'map_overlays.dart';
 
 /// A pin on a [TrailMiniMap].
@@ -68,8 +69,10 @@ class TrailMiniMap extends StatelessWidget {
               )
             : null,
         // About 400 m across on a phone, so a pin can be placed to the metre.
-        initialCenter: focus ?? const LatLng(0, 0),
+        initialCenter: focus ?? irelandBounds.center,
         initialZoom: 17,
+        minZoom: irelandMinZoom,
+        cameraConstraint: CameraConstraint.containCenter(bounds: irelandBounds),
         interactionOptions: InteractionOptions(
           flags: onTap == null
               ? InteractiveFlag.none
@@ -82,6 +85,7 @@ class TrailMiniMap extends StatelessWidget {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.github.markusbear.trailtrack',
         ),
+        const IrelandOnlyLayer(),
         PolylineLayer(
           polylines: [
             for (final line in route)

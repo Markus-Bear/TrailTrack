@@ -38,7 +38,10 @@ class _CountingTrailApi extends TrailApi {
     Set<Difficulty> difficulties = const {},
     LatLng? near,
     double? radiusKm,
-  }) async => [searchResult(9, 'Glenbarrow - Waterfall Loop')];
+  }) async => [
+    searchResult(9, 'Glenbarrow - Waterfall Loop'),
+    for (var i = 10; i < 30; i++) searchResult(i, 'Trail $i'),
+  ];
 }
 
 Future<_CountingTrailApi> _open(
@@ -143,6 +146,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Search by name'), findsOneWidget);
+  });
+
+  testWidgets('tapping the open Search tab again returns to the top, but '
+      'coming back to it does not', (tester) async {
+    await _open(tester);
+    await tester.tap(_tab('Search'));
+    await tester.pumpAndSettle();
+    final box = find.byType(TextField).hitTestable();
+    await tester.drag(find.byType(ListView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(box, findsNothing);
+
+    await tester.tap(_tab('Map'));
+    await tester.pumpAndSettle();
+    await tester.tap(_tab('Search'));
+    await tester.pumpAndSettle();
+    expect(box, findsNothing);
+
+    await tester.tap(_tab('Search'));
+    await tester.pumpAndSettle();
+    expect(box, findsOneWidget);
   });
 
   testWidgets('a guest profile offers to log in or create an account', (

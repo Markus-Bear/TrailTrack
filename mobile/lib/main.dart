@@ -7,6 +7,8 @@ import 'services/auth_api.dart';
 import 'services/session_store.dart';
 import 'theme/app_theme.dart';
 import 'view_models/auth_view_model.dart';
+import 'widgets/ireland_limits.dart';
+import 'widgets/keyboard_dismissal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +16,7 @@ Future<void> main() async {
   // Restored before the first frame, so a logged-in user never briefly
   // sees the guest "Log in" button.
   await auth.restore();
+  await IrelandCover.load();
   runApp(TrailTrackApp(auth: auth));
 }
 
@@ -42,6 +45,7 @@ class TrailTrackApp extends StatelessWidget {
         locale: locale,
         supportedLocales: const [locale],
         localizationsDelegates: localizationsDelegates,
+        builder: (_, child) => KeyboardDismissal(child: child!),
         home: const HomeScreen(),
       ),
     );

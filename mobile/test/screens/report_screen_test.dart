@@ -17,6 +17,7 @@ import 'package:trailtrack/services/location_service.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/theme/app_theme.dart';
+import 'package:trailtrack/widgets/keyboard_dismissal.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
@@ -47,6 +48,7 @@ Future<List<ConditionReport?>> _open(
     withAuth(
       MaterialApp(
         theme: AppTheme.light,
+        builder: (_, child) => KeyboardDismissal(child: child!),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -807,6 +809,27 @@ void main() {
     );
   });
 
+  testWidgets('severity stays selected when text size changes', (tester) async {
+    await _open(tester, FakeReportApi());
+    await _tap(tester, 'Mud');
+    await _tap(tester, 'Moderate');
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final scale in [2.0, 1.0]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Moderate'),
+        scale == 2 ? 180 : -180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final buttons = tester.widget<SegmentedButton<Severity>>(
+        find.byType(SegmentedButton<Severity>),
+      );
+      expect(buttons.selected, {Severity.moderate});
+      expect(buttons.direction, scale == 2 ? Axis.vertical : Axis.horizontal);
+    }
+  });
+
   for (final width in [320, 360, 412]) {
     testWidgets(
       'a report can be sent at double text size on a $width pixel screen',
@@ -827,6 +850,12 @@ void main() {
             180,
             scrollable: find.byType(Scrollable).first,
           );
+          if (label == 'Moderate') {
+            expect(
+              tester.getSize(find.text('Moderate')).height,
+              tester.getSize(find.text('Low')).height,
+            );
+          }
           await _tap(tester, label);
         }
         expect(_canSubmit(tester), isTrue);

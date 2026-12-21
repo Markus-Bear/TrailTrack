@@ -176,7 +176,6 @@ class _ReportFormState extends State<_ReportForm> {
           ),
         ),
         body: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
             Text('What did you find?', style: text.titleSmall),
@@ -328,8 +327,11 @@ class _ReportFormState extends State<_ReportForm> {
               controller: _note,
               enabled: !model.busy,
               onChanged: model.setNote,
-              onTapOutside: (_) => FocusScope.of(context).unfocus(),
               textInputAction: TextInputAction.done,
+              // Keep the character counter above the keyboard at large sizes.
+              scrollPadding: const EdgeInsets.all(20).copyWith(
+                bottom: 20 + MediaQuery.textScalerOf(context).scale(24),
+              ),
               maxLength: 500,
               maxLines: 3,
               minLines: 1,
@@ -485,12 +487,18 @@ class _SeverityButtons extends StatelessWidget {
   final ValueChanged<Severity>? onChosen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildButtons);
+
+  Widget _buildButtons(BuildContext context, BoxConstraints constraints) {
     final theme = Theme.of(context);
     final chosen = this.chosen;
     final colours = chosen == null ? null : ConditionColours.ofSeverity(chosen);
+    // Leave room for "Moderate" without shrinking the user's text.
+    final labelSize = MediaQuery.textScalerOf(context).scale(15);
+    final stack =
+        constraints.maxWidth / Severity.values.length < labelSize * 5 + 8;
     return SegmentedButton<Severity>(
-      expandedInsets: EdgeInsets.zero,
+      direction: stack ? Axis.vertical : Axis.horizontal,
       showSelectedIcon: false,
       style: SegmentedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
@@ -506,7 +514,6 @@ class _SeverityButtons extends StatelessWidget {
         for (final severity in Severity.values)
           ButtonSegment(
             value: severity,
-            // The icon is above the word, which keeps it on one line.
             label: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 3,

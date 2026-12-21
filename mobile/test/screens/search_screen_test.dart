@@ -49,6 +49,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     final message = find.text('No trails found.');
     expect(tester.getBottomLeft(message).dy, lessThan(800 - 330));
+    final advice = find.text('Try a wider radius.');
+    expect(tester.getBottomLeft(advice).dy, lessThan(800 - 330));
   });
 
   testWidgets('lists trails A to Z with their worst condition', (tester) async {
@@ -304,6 +306,49 @@ void main() {
       tester,
       find.text('No current conditions').last,
     );
+  });
+
+  testWidgets('the search box can be cleared, which searches again at once', (
+    tester,
+  ) async {
+    final api = FakeSearchTrailApi();
+    await _open(tester, api);
+    expect(find.byTooltip('Clear search'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'Glen');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(api.searches.last.query, 'Glen');
+    final searches = api.searches.length;
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump();
+    expect(api.searches.length, searches + 1);
+    expect(api.searches.last.query, '');
+    expect(find.text('Glen'), findsNothing);
+    expect(find.byTooltip('Clear search'), findsNothing);
+
+    // The typing delay does not search a second time.
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(api.searches.length, searches + 1);
+  });
+
+  testWidgets('a button returns to the top of a long list', (tester) async {
+    await _open(
+      tester,
+      FakeSearchTrailApi([
+        for (var i = 1; i <= 40; i++) searchResult(i, 'Trail $i'),
+      ]),
+    );
+    expect(find.byTooltip('Back to top'), findsNothing);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField).hitTestable(), findsNothing);
+
+    await tester.tap(find.byTooltip('Back to top'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsNothing);
   });
 
   testWidgets('coming back from a trail page or pulling the list down '
