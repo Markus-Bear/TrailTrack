@@ -210,8 +210,9 @@ void main() {
   testWidgets(
     'a pending report locks the note, choices and pin until failure',
     (tester) async {
-      final api = FakeReportApi(errors: [const ApiException('No connection')])
-        ..hold = Completer();
+      final api = FakeReportApi(
+        errors: [const ApiException('Down', statusCode: 503)],
+      )..hold = Completer();
       final results = await _open(
         tester,
         api,
@@ -443,25 +444,34 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
   });
 
-  testWidgets('with no connection the form stays open and can be sent again', (
-    tester,
-  ) async {
-    final api = FakeReportApi(
-      errors: [const ApiException('No connection, try again.')],
-    );
-    await _open(tester, api);
+  testWidgets(
+    'after a server error the form stays open and can be sent again',
+    (tester) async {
+      final api = FakeReportApi(
+        errors: [
+          const ApiException(
+            'The report could not be sent. Please try again.',
+            statusCode: 503,
+          ),
+        ],
+      );
+      await _open(tester, api);
 
-    await _fillIn(tester);
-    await tester.tap(_submit);
-    await tester.pumpAndSettle();
+      await _fillIn(tester);
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
 
-    expect(find.text('No connection, try again.'), findsOneWidget);
-    expect(find.text('Report condition'), findsOneWidget);
+      expect(
+        find.text('The report could not be sent. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Report condition'), findsOneWidget);
 
-    await tester.tap(_submit);
-    await tester.pumpAndSettle();
-    expect(find.text('Home'), findsOneWidget);
-  });
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+    },
+  );
 
   testWidgets('after an expired login the user logs in again and sends the '
       'report they filled in', (tester) async {
@@ -569,7 +579,14 @@ void main() {
   ) async {
     await _open(
       tester,
-      FakeReportApi(errors: [const ApiException('No connection, try again.')]),
+      FakeReportApi(
+        errors: [
+          const ApiException(
+            'The report could not be sent. Please try again.',
+            statusCode: 503,
+          ),
+        ],
+      ),
     );
     await _fillIn(tester);
     await tester.tap(_submit);
@@ -897,9 +914,10 @@ void main() {
   testWidgets('the failure is a live message and retry stays available', (
     tester,
   ) async {
-    const message = 'No connection, try again.';
-    final api = FakeReportApi(errors: [const ApiException(message)])
-      ..hold = Completer();
+    const message = 'The report could not be sent. Please try again.';
+    final api = FakeReportApi(
+      errors: [const ApiException(message, statusCode: 503)],
+    )..hold = Completer();
     final results = await _open(tester, api);
     await _tap(tester, 'Clear');
     await tester.tap(_submit);
@@ -916,5 +934,20 @@ void main() {
     await tester.tap(_submit);
     await tester.pumpAndSettle();
     expect(results.single?.id, 50);
+  });
+
+  testWidgets('without a connection the form closes and says the report is '
+      'saved', (tester) async {
+    final results = await _open(
+      tester,
+      FakeReportApi(errors: [const ApiException('No connection')]),
+    );
+    await _fillIn(tester);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.textContaining('saved on this phone'), findsOneWidget);
+    expect(results.single, isNull);
   });
 }

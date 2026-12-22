@@ -5,6 +5,9 @@ import 'package:trailtrack/models/auth_session.dart';
 import 'package:trailtrack/services/auth_api.dart';
 import 'package:trailtrack/services/session_store.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
+import 'package:trailtrack/view_models/waiting_reports.dart';
+
+import 'fake_waiting_reports.dart';
 
 /// A session for the test hiker, valid for a week from [issuedAt].
 AuthSession testSession({DateTime? issuedAt}) => AuthSession(
@@ -87,11 +90,19 @@ class FakeAuthApi extends AuthApi {
   }) => _answer('register $displayName $email');
 }
 
-/// Provides [auth], or a guest session, to [child].
-Widget withAuth(Widget child, {AuthViewModel? auth}) =>
-    ChangeNotifierProvider.value(
-      value:
-          auth ??
-          AuthViewModel(api: FakeAuthApi(), store: InMemorySessionStore()),
-      child: child,
-    );
+/// Provides [auth], or a guest session, and [waiting], or no waiting reports,
+/// to [child].
+Widget withAuth(Widget child, {AuthViewModel? auth, WaitingReports? waiting}) {
+  final login =
+      auth ?? AuthViewModel(api: FakeAuthApi(), store: InMemorySessionStore());
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: login),
+      if (waiting != null)
+        ChangeNotifierProvider.value(value: waiting)
+      else
+        ChangeNotifierProvider(create: (_) => waitingReports(login)),
+    ],
+    child: child,
+  );
+}

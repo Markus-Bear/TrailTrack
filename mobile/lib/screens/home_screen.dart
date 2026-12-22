@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../services/location_service.dart';
 import '../services/trail_api.dart';
 import '../services/walk_api.dart';
+import '../view_models/waiting_reports.dart';
 import 'map_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
@@ -41,8 +43,46 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Counts the taps on the Search tab while it is already open.
   final _searchTappedAgain = ValueNotifier(0);
 
+  late final WaitingReports _waiting = context.read<WaitingReports>();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _waiting.onSent = _showSent;
+    _lifecycle = AppLifecycleListener(
+      onResume: _waiting.resume,
+      onPause: _waiting.pause,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _waiting.resume());
+  }
+
+  /// Says what became of the reports that were waiting, and shows the new
+  /// conditions on the map.
+  void _showSent(int sent, int refused) {
+    if (!mounted) return;
+    if (sent > 0) _mapShown.value++;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          [
+            if (sent == 1) 'Your waiting report was sent.',
+            if (sent > 1) 'Your $sent waiting reports were sent.',
+            if (refused > 0)
+              '${refused == 1 ? 'A report was' : '$refused reports were'} not '
+                  'accepted. See Profile for why.',
+          ].join(' '),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _waiting
+      ..onSent = null
+      ..pause();
     _mapShown.dispose();
     _searchTappedAgain.dispose();
     super.dispose();
@@ -94,21 +134,24 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: _show,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
             label: 'Map',
           ),
-          NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-          NavigationDestination(
+          const NavigationDestination(
+            icon: Icon(Icons.search),
+            label: 'Search',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.groups_outlined),
             selectedIcon: Icon(Icons.groups),
             label: 'Walks',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
             label: 'Profile',
           ),
         ],

@@ -4,6 +4,7 @@ import 'package:trailtrack/main.dart';
 import 'package:trailtrack/view_models/auth_view_model.dart';
 
 import '../helpers/fake_auth.dart';
+import '../helpers/fake_waiting_reports.dart';
 
 Future<void> _openApp(WidgetTester tester, {bool loggedIn = false}) async {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -14,7 +15,9 @@ Future<void> _openApp(WidgetTester tester, {bool loggedIn = false}) async {
     store: InMemorySessionStore(loggedIn ? testSession() : null),
   );
   await auth.restore();
-  await tester.pumpWidget(TrailTrackApp(auth: auth));
+  await tester.pumpWidget(
+    TrailTrackApp(auth: auth, waiting: waitingReports(auth)),
+  );
   await tester.pumpAndSettle();
 }
 

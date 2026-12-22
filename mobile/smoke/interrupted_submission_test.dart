@@ -14,6 +14,7 @@ import 'package:trailtrack/view_models/create_walk_view_model.dart';
 import 'package:trailtrack/view_models/report_view_model.dart';
 
 import '../test/helpers/fake_auth.dart' show InMemorySessionStore;
+import '../test/helpers/fake_waiting_reports.dart';
 
 enum _Failure { beforeDelivery, lostReply, unreadableReply }
 
@@ -89,11 +90,16 @@ void main() {
         final client = _Interrupted(failure);
         addTearDown(client.close);
         final note = 'Retry report ${newClientRef()}';
+        final api = ReportApi(client: client);
+        final waiting = waitingReports(auth, api: api);
+        addTearDown(waiting.dispose);
         final form =
             ReportViewModel(
-                api: ReportApi(client: client),
+                api: api,
                 auth: auth,
+                waiting: waiting,
                 trailId: trailId,
+                trailName: 'Smoke test trail',
               )
               ..selectCondition(ConditionType.mud)
               ..selectSeverity(Severity.low)
@@ -106,16 +112,23 @@ void main() {
           )).recentReports)
             if (r.note == note) r.id,
         ];
+        final answered = failure == _Failure.unreadableReply;
         expect(await form.submit(), isNull);
-        expect(form.mayExist, isTrue);
-        expect(form.canSubmit, isTrue);
+        expect(form.mayExist, answered);
+        expect(form.savedForLater, !answered);
+        expect(waiting.mine, hasLength(answered ? 0 : 1));
         expect(
           await matches(),
           failure == _Failure.beforeDelivery ? [] : [client.acceptedId],
         );
-        final saved = (await form.submit())!;
-        client.checkRetry(saved.id);
-        expect(await matches(), [saved.id]);
+        if (answered) {
+          expect(await form.submit(), isNotNull);
+        } else {
+          await waiting.resume();
+          expect(waiting.mine, isEmpty);
+        }
+        final stored = await matches();
+        client.checkRetry(stored.single);
       });
 
       test('one walk after ${failure.name}', () async {

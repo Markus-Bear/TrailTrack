@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/condition_report.dart';
+import '../models/waiting_report.dart';
 import '../services/api_client.dart';
 import '../services/location_service.dart';
 import '../services/report_api.dart';
 import 'auth_view_model.dart';
+import 'waiting_reports.dart';
 
 /// What a report says, to tell whether it was changed between two attempts.
 typedef _Contents = ({
@@ -21,15 +23,19 @@ class ReportViewModel extends ChangeNotifier {
   ReportViewModel({
     required this._api,
     required this._auth,
+    required this._waiting,
     required this.trailId,
+    required this.trailName,
     LocationService? location,
   }) : _locationService = location ?? const DeviceLocationService(),
        _userId = _auth.user?.id;
 
   final ReportApi _api;
   final AuthViewModel _auth;
+  final WaitingReports _waiting;
   final LocationService _locationService;
   final int trailId;
+  final String trailName;
   final int? _userId;
 
   LatLng? _location;
@@ -45,6 +51,7 @@ class ReportViewModel extends ChangeNotifier {
   String? _error;
   bool _sessionExpired = false;
   bool _mayExist = false;
+  bool _savedForLater = false;
   bool _disposed = false;
 
   /// The reference each version of the report was sent with. The same version
@@ -68,6 +75,10 @@ class ReportViewModel extends ChangeNotifier {
   /// Whether an attempt got no clear answer, so the report may have been stored
   /// without the user knowing.
   bool get mayExist => _mayExist;
+
+  /// Whether the report was saved on the phone, to be sent when there is a
+  /// connection.
+  bool get savedForLater => _savedForLater;
 
   /// Whether the user logged in is still the one who opened the form.
   bool get belongsToUser => _auth.user?.id == _userId;
@@ -218,7 +229,8 @@ class ReportViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Sends the report.
+  /// Sends the report. Without a connection it is saved on the phone instead,
+  /// then [savedForLater] is true.
   ///
   /// @return the stored report, or null if it could not be sent or
   ///         [canSubmit] is false
@@ -232,6 +244,7 @@ class ReportViewModel extends ChangeNotifier {
       location: needsLocation ? _location : null,
     );
     final clientRef = _clientRefs.putIfAbsent(contents, newClientRef);
+    final madeAt = DateTime.now();
 
     _busy = true;
     _error = null;
@@ -250,6 +263,23 @@ class ReportViewModel extends ChangeNotifier {
         ),
       );
     } on ApiException catch (e) {
+      final userId = _userId;
+      if (e.noConnection && userId != null) {
+        _savedForLater = await _waiting.add(
+          WaitingReport(
+            clientRef: clientRef,
+            userId: userId,
+            trailId: trailId,
+            trailName: trailName,
+            conditionType: contents.type,
+            severity: contents.severity,
+            note: contents.note,
+            madeAt: madeAt,
+            location: contents.location,
+          ),
+        );
+        if (_savedForLater) return null;
+      }
       final badLocation = e.fieldErrors['location'];
       if (badLocation != null) {
         // The place cannot be used, so the user chooses where it is again.
