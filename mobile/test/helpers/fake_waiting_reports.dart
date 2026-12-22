@@ -1,6 +1,11 @@
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/waiting_report.dart';
+import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/report_queue.dart';
+import 'package:trailtrack/view_models/auth_view_model.dart';
+import 'package:trailtrack/view_models/waiting_reports.dart';
+
+import 'fake_report_api.dart';
 
 /// Keeps waiting reports in memory, failing every call while [broken].
 class InMemoryReportQueue implements ReportQueue {
@@ -32,6 +37,17 @@ class InMemoryReportQueue implements ReportQueue {
     saved.remove(clientRef);
   }
 }
+
+/// The waiting reports of [auth]'s user, kept in memory.
+WaitingReports waitingReports(
+  AuthViewModel auth, {
+  ReportQueue? queue,
+  ReportApi? api,
+}) => WaitingReports(
+  queue: queue ?? InMemoryReportQueue(),
+  api: api ?? FakeReportApi(),
+  auth: auth,
+);
 
 /// A fallen tree the test hiker reported [hoursAgo].
 WaitingReport waitingReport(
