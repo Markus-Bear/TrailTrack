@@ -101,8 +101,23 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// The Profile tab's icon, with how many reports have not been sent.
+  static Widget _profileIcon(IconData icon, int notSent) => Badge.count(
+    count: notSent,
+    isLabelVisible: notSent > 0,
+    child: Icon(
+      icon,
+      semanticLabel: switch (notSent) {
+        0 => null,
+        1 => '1 report not sent',
+        _ => '$notSent reports not sent',
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final notSent = context.select<WaitingReports, int>((w) => w.mine.length);
     return Scaffold(
       body: IndexedStack(
         index: _tab,
@@ -150,8 +165,8 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Walks',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
+            icon: _profileIcon(Icons.person_outline, notSent),
+            selectedIcon: _profileIcon(Icons.person, notSent),
             label: 'Profile',
           ),
         ],

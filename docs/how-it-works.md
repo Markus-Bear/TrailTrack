@@ -50,6 +50,22 @@ own trail, wherever they show. A confirmed closure needs clear reports from two
 different users to end, or expires after 30 days. A clear report from an
 account less than a day old ends only that user's own reports.
 
+## Reports without a signal
+
+A report made without a connection is saved in a database on the phone. While
+the app is open it tries again every minute, when it comes back to the front
+and when the user logs in. Reports are sent one at a time, oldest first, and
+only from the account that made them.
+
+- **No copies:** a report keeps the same `clientRef` for every attempt. If the
+  server stored it but the reply was lost, it answers with the stored report.
+- **Real age:** the report carries the time it was made, so its lifetime
+  starts then and it cannot undo a newer clear report.
+- **Refused reports**, such as one for a trail that is gone, stay in Profile
+  with the reason until the user removes them.
+
+The app needs a connection when it starts, to load the trails.
+
 ## Database schema
 
 [Flyway](https://flywaydb.org/) manages the schema. Each migration file runs
