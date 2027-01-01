@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
@@ -5,6 +7,7 @@ import '../models/trail.dart';
 import '../models/trail_detail.dart';
 import '../models/trail_search_result.dart';
 import 'api_client.dart';
+import 'trail_store.dart';
 
 /// Thrown when trails cannot be loaded from the backend.
 class TrailApiException implements Exception {
@@ -22,24 +25,62 @@ class TrailApiException implements Exception {
 /// Client for the backend's trail endpoints.
 class TrailApi {
   /// @param baseUrl backend base URL, defaults to the app's own
-  TrailApi({http.Client? client, String? baseUrl})
+  /// @param store where to keep the trails for opening the app without a
+  ///        signal, or null not to
+  TrailApi({http.Client? client, String? baseUrl, this._store})
     : _api = ApiClient(client: client, baseUrl: baseUrl);
 
   final ApiClient _api;
+  final TrailStore? _store;
 
-  /// Fetches every trail for display on the map, and keeps their routes for
-  /// [fetchRoute].
+  /// Fetches every trail for display on the map, and keeps them for
+  /// [fetchRoute] and [savedTrails].
   ///
   /// @return the trails, ordered by name
   /// @throws TrailApiException if the backend cannot be reached or responds
   ///         with an error
   Future<List<Trail>> fetchTrails() async {
+    var features = const <Object?>[];
     final trails = await _get(
       '/api/trails',
-      readObject(Trail.listFromFeatureCollection),
+      readObject((json) {
+        final parsed = Trail.listFromFeatureCollection(json);
+        features = json['features'] as List;
+        return parsed;
+      }),
     );
     _routeCache[_api.baseUrl] = Future.value(trails);
+    unawaited(_save(features));
     return trails;
+  }
+
+  Future<void> _save(List<Object?> features) async {
+    try {
+      await _store?.save((features: features, savedAt: DateTime.now()));
+    } on Exception {
+      // The trails on show do not depend on the saved copy.
+    }
+  }
+
+  /// The trails as they were last downloaded, for when there is no signal.
+  ///
+  /// @return the trails and when they were saved, or null if there are none
+  ///         or they cannot be read
+  Future<({List<Trail> trails, DateTime savedAt})?> savedTrails() async {
+    try {
+      final saved = await _store?.load();
+      if (saved == null) return null;
+      final trails = Trail.listFromFeatureCollection({
+        'features': saved.features,
+      });
+      _routeCache[_api.baseUrl] ??= Future.value(trails);
+      return (trails: trails, savedAt: saved.savedAt);
+    } on Exception {
+      return null;
+    } on TypeError {
+      // Saved by a version of the app that expected other fields.
+      return null;
+    }
   }
 
   /// The route of one trail, from the same data as the map. The trails are

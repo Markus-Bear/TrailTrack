@@ -7,6 +7,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/services/trail_api.dart';
 
+import '../helpers/fake_trail_store.dart';
+
 void main() {
   const body = {
     'type': 'FeatureCollection',
@@ -197,6 +199,63 @@ void main() {
       expect(requests, 1);
     },
   );
+
+  test('downloaded trails can be read back without a signal, also after a '
+      'restart', () async {
+    final store = InMemoryTrailStore();
+    final before = DateTime.now();
+    await TrailApi(
+      baseUrl: 'http://saved.test',
+      store: store,
+      client: MockClient((_) async => http.Response(jsonEncode(body), 200)),
+    ).fetchTrails();
+
+    // Another address stands for a new launch, with nothing in memory.
+    final offline = TrailApi(
+      baseUrl: 'http://saved-restarted.test',
+      store: store,
+      client: MockClient((_) async => throw http.ClientException('No signal')),
+    );
+    final saved = await offline.savedTrails();
+
+    expect(saved!.trails.single.name, 'Waterfall Loop');
+    expect(saved.savedAt.isBefore(before), isFalse);
+    expect(await offline.fetchRoute(1), saved.trails.single.lines);
+  });
+
+  test('a failed or broken download leaves the saved trails alone', () async {
+    final store = InMemoryTrailStore();
+    final replies = [
+      http.Response(jsonEncode(body), 200),
+      http.Response('{}', 503),
+      http.Response('{"features": [null]}', 200),
+    ];
+    final api = TrailApi(
+      baseUrl: 'http://kept.test',
+      store: store,
+      client: MockClient((_) async => replies.removeAt(0)),
+    );
+    await api.fetchTrails();
+    await expectLater(api.fetchTrails(), throwsA(isA<TrailApiException>()));
+    await expectLater(api.fetchTrails(), throwsA(isA<TrailApiException>()));
+
+    expect((await api.savedTrails())!.trails, hasLength(1));
+  });
+
+  test('saved trails that cannot be read or saved are ignored', () async {
+    final store = InMemoryTrailStore()
+      ..saved = (features: [<String, dynamic>{}], savedAt: DateTime.now());
+    final api = TrailApi(
+      baseUrl: 'http://unreadable.test',
+      store: store,
+      client: MockClient((_) async => http.Response(jsonEncode(body), 200)),
+    );
+    expect(await api.savedTrails(), isNull);
+    store.broken = true;
+    expect(await api.savedTrails(), isNull);
+    expect(await api.fetchTrails(), hasLength(1));
+    expect(await TrailApi().savedTrails(), isNull);
+  });
 
   test('fetchRoute works without a signal once the map has loaded', () async {
     var online = true;
