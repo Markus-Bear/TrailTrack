@@ -58,7 +58,7 @@ class TrailApi {
     try {
       await _store?.save((features: features, savedAt: DateTime.now()));
     } on Exception {
-      // The trails on show do not depend on the saved copy.
+      return;
     }
   }
 
@@ -78,7 +78,6 @@ class TrailApi {
     } on Exception {
       return null;
     } on TypeError {
-      // Saved by a version of the app that expected other fields.
       return null;
     }
   }

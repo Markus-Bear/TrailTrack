@@ -94,7 +94,6 @@ ConditionReport _located(
   location: at,
 );
 
-/// After the map fits it, this trail runs through the centre.
 const _vertical = [LatLng(53.0, -7.4), LatLng(53.1, -7.4)];
 
 Finder get _reportPins => find.descendant(

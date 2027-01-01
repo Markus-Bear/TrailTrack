@@ -280,7 +280,6 @@ void main() {
     },
   );
 
-  /// A fallen tree reported two days ago, with what others said about it.
   ConditionReport tree({
     int reporters = 1,
     Duration? confirmedAgo,
@@ -340,7 +339,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.byIcon(Icons.check), findsOneWidget);
-    // Tapping the same answer again sends nothing.
     await tap(tester, find.text('Still there'));
     expect(reports.votes, hasLength(1));
 

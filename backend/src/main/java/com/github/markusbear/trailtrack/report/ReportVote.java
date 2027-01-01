@@ -35,12 +35,10 @@ public class ReportVote {
     @JoinColumn(name = "report_id")
     private ConditionReport report;
 
-    /** Who answered. Never shown with the report. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id")
     private User user;
 
-    /** True for "still there", false for "it's gone". */
     @Column(nullable = false)
     private boolean stillThere;
 

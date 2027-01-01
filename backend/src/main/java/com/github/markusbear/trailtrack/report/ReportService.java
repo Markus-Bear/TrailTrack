@@ -108,11 +108,6 @@ public class ReportService {
         return new SubmitResult(ReportResponse.from(reportRepository.save(report)), true);
     }
 
-    /**
-     * @param reportedAt when the phone says the report was made, or null for now
-     * @return that time, or now if the phone's clock is ahead
-     * @throws InvalidFieldException if no report that old can still be current
-     */
     private static Instant madeAt(Instant reportedAt) {
         Instant now = Instant.now();
         if (reportedAt == null || reportedAt.isAfter(now)) {

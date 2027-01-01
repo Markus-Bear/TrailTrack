@@ -210,7 +210,6 @@ void main() {
       client: MockClient((_) async => http.Response(jsonEncode(body), 200)),
     ).fetchTrails();
 
-    // Another address stands for a new launch, with nothing in memory.
     final offline = TrailApi(
       baseUrl: 'http://saved-restarted.test',
       store: store,

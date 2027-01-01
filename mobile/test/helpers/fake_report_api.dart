@@ -17,10 +17,8 @@ class FakeReportApi extends ReportApi {
 
   final votes = <({int reportId, bool stillThere})>[];
 
-  /// Whether answers count.
   bool counted = true;
 
-  /// Called when an answer has been stored.
   void Function()? onVote;
 
   @override

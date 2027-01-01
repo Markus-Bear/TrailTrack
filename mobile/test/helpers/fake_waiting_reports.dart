@@ -7,7 +7,6 @@ import 'package:trailtrack/view_models/waiting_reports.dart';
 
 import 'fake_report_api.dart';
 
-/// Keeps waiting reports in memory, failing every call while [broken].
 class InMemoryReportQueue implements ReportQueue {
   InMemoryReportQueue([List<WaitingReport> reports = const []])
     : saved = {for (final r in reports) r.clientRef: r};
@@ -38,7 +37,6 @@ class InMemoryReportQueue implements ReportQueue {
   }
 }
 
-/// The waiting reports of [auth]'s user, kept in memory.
 WaitingReports waitingReports(
   AuthViewModel auth, {
   ReportQueue? queue,
@@ -49,7 +47,6 @@ WaitingReports waitingReports(
   auth: auth,
 );
 
-/// A fallen tree the test hiker reported [hoursAgo].
 WaitingReport waitingReport(
   String clientRef, {
   int userId = 5,

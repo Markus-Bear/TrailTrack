@@ -73,7 +73,6 @@ class TrailDetailViewModel extends ChangeNotifier {
           'Thanks. It stays up until a second walker says it is gone.',
       };
     } on ApiException catch (e) {
-      // Someone else ended it since the page loaded.
       if (e.statusCode == 404 || e.statusCode == 409) await load();
       return e.message;
     } finally {
