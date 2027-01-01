@@ -87,9 +87,6 @@
   .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2;
     stroke-linecap: round; stroke-linejoin: round; }
   .feature p { color: var(--muted); font-size: 16px; }
-  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; padding: 2px 8px;
-    border-radius: 999px; background: #FFF1D6; color: #8A5A00; vertical-align: 2px; }
-  h3 .tag { margin-left: 6px; }
   .note { color: var(--muted); font-size: 15px; margin-top: 32px; }
 
   /* Screens */
@@ -99,7 +96,7 @@
   figcaption b { display: block; color: var(--ink); font-size: 16px; }
 
   /* Roadmap */
-  .roadmap { display: grid; grid-template-columns: 1.35fr repeat(3, 1fr); gap: 18px; align-items: stretch; }
+  .roadmap { display: grid; grid-template-columns: 1fr 1.35fr 1fr 1fr; gap: 18px; align-items: stretch; }
   .stage { background: #FFF; border: 1px solid var(--line); border-radius: 16px; padding: 24px; position: relative; }
   .stage.current { border: 2px solid var(--green); }
   .stage .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
@@ -187,15 +184,15 @@
       <div class="eyebrow">Trail conditions for Ireland</div>
       <h1>TrailTrack</h1>
       <div class="tagline">Know what a trail is like before you set out.</div>
-      <p>An Android app for walkers in Ireland. Check conditions on official trails and report what you find.
-        Group walks are in testing for v0.2.</p>
+      <p>An Android app for walkers in Ireland. Check conditions on official trails, report what you find
+        and join group walks.</p>
       <div class="buttons">
-        <a class="button solid" href="https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1">Download v0.1</a>
+        <a class="button solid" href="https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.2">Download v0.2</a>
         <a class="button outline" href="#demo">Watch the demo</a>
       </div>
     </div>
     <div class="hero-phone">
-      <div class="phone"><img src="assets/screens/route.jpg" alt="TrailTrack showing the routes at Ridge of Capard, drawn in their trail sign colours"></div>
+      <div class="phone"><img src="assets/screens/route.jpg" alt="TrailTrack showing a route at Ridge of Capard drawn dashed, as two walkers reported it closed"></div>
     </div>
   </div>
 </header>
@@ -212,15 +209,15 @@
   <div class="wrap demo">
     <div class="phone">
       <video controls preload="metadata" playsinline poster="assets/screens/map.jpg"
-             src="media/TrailTrack-v0.1-screencast-site.mp4"></video>
+             src="media/TrailTrack-v0.2-screencast-site.mp4"></video>
     </div>
     <div>
       <div class="eyebrow">Demo</div>
       <h2>See it in action</h2>
-      <p class="lead">A four-minute tour of release v0.1: the trail map, searching nearby, trail details,
-        creating an account and reporting a fallen tree.</p>
+      <p class="lead">A three-minute tour of release v0.2: reporting a fallen tree that also shows on other
+        routes, confirming a closure, searching for trails and organising a group walk.</p>
       <div class="links">
-        <a href="media/TrailTrack-v0.1-screencast-site.mp4" download>Download the video</a>
+        <a href="media/TrailTrack-v0.2-screencast-site.mp4" download>Download the video</a>
       </div>
     </div>
   </div>
@@ -257,41 +254,39 @@
     <div class="head">
       <div class="eyebrow">Features</div>
       <h2>What it does</h2>
-      <p class="lead">Items marked <span class="tag">v0.2</span> are in testing for January 2027.
-        The current download and demo cover v0.1.</p>
     </div>
     <div class="features">
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></div>
         <div><h3>The map</h3><p>Routes are drawn in the colour of their waymark arrows, matching the signs on
-          the ground. Routes from the same car park share one pin, with a chooser where they share a path.</p></div>
+          the ground. Current problems show on the map. A dashed route means two walkers reported it closed.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></div>
         <div><h3>Condition reports</h3><p>Report mud, flooding, fallen trees, closures and more, with an optional
-          note. <span class="tag">v0.2</span> Say how bad it is and where. Located reports show as pins on the
+          note. Say how bad it is and where. Located reports show as pins on the
           map.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></div>
         <div><h3>Trail details</h3><p>Length, difficulty, time to complete, current conditions and recent
-          reports. <span class="tag">v0.2</span> Reports expire after 3-30 days, depending on the
+          reports. Reports expire after 3-30 days, depending on the
           condition.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></div>
         <div><h3>Search near you</h3><p>Find trails by name, or the closest ones within 5, 10 or 25 km of where
-          you are. <span class="tag">v0.2</span> Search by difficulty.</p></div>
+          you are. Search by difficulty.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><path d="M4 12h16"/></svg></div>
-        <div><h3>Shared paths <span class="tag">v0.2</span></h3><p>Routes on the same stretch of path share its
+        <div><h3>Shared paths</h3><p>Routes on the same stretch of path share its
           reports, so a fallen tree on one loop warns walkers on the others. Matched to OpenStreetMap with
           99.5% precision and 98.8% recall.</p></div>
       </div>
       <div class="feature">
         <div class="icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 14.5c3 0 6 2 6 5.5"/></svg></div>
-        <div><h3>Group walks <span class="tag">v0.2</span></h3><p>Browse walks this week or near you, organise
+        <div><h3>Group walks</h3><p>Browse walks this week or near you, organise
           one on a trail and say you are going.</p></div>
       </div>
     </div>
@@ -308,14 +303,14 @@
       <h2>A closer look</h2>
     </div>
     <div class="screens">
-      <figure><div class="phone"><img src="assets/screens/map.jpg" alt="The map with numbered site pins" loading="lazy"></div>
-        <figcaption><b>The map</b>Every trail, with a numbered pin for each site.</figcaption></figure>
-      <figure><div class="phone"><img src="assets/screens/route.jpg" alt="A selected route with its site's route chips" loading="lazy"></div>
-        <figcaption><b>A selected route</b>Chips switch between the routes at a site.</figcaption></figure>
-      <figure><div class="phone"><img src="assets/screens/trail.jpg" alt="Trail details with current conditions and recent reports" loading="lazy"></div>
-        <figcaption><b>Trail details</b>Current conditions and recent reports.</figcaption></figure>
+      <figure><div class="phone"><img src="assets/screens/route.jpg" alt="A route drawn dashed on the map with a closure pin" loading="lazy"></div>
+        <figcaption><b>A closed route</b>Drawn dashed once two walkers report it.</figcaption></figure>
+      <figure><div class="phone"><img src="assets/screens/trail.jpg" alt="A trail page saying the route is reported closed" loading="lazy"></div>
+        <figcaption><b>Trail details</b>Current conditions, also from routes on the same path.</figcaption></figure>
       <figure><div class="phone"><img src="assets/screens/report.jpg" alt="The report condition form" loading="lazy"></div>
-        <figcaption><b>Report a condition</b>A few taps, with one hand, on the trail.</figcaption></figure>
+        <figcaption><b>Report a condition</b>What you found, how bad it is and where.</figcaption></figure>
+      <figure><div class="phone"><img src="assets/screens/walk.jpg" alt="A group walk with its date, trail and who is coming" loading="lazy"></div>
+        <figcaption><b>A group walk</b>When, where and who is coming.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -327,7 +322,7 @@
       <h2>Built in four releases</h2>
     </div>
     <div class="roadmap">
-      <div class="stage current">
+      <div class="stage">
         <div class="top"><span class="version">v0.1</span><span class="status released">Released</span></div>
         <div class="when">October 2026</div>
         <ul>
@@ -339,11 +334,11 @@
         <div class="links">
           <a href="https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1">Release and downloads</a>
           <a href="files/TrailTrack_Iteration1_Poster.pdf">Poster</a>
-          <a href="#demo">Demo</a>
+          <a href="media/TrailTrack-v0.1-screencast-site.mp4">Demo</a>
         </div>
       </div>
-      <div class="stage">
-        <div class="top"><span class="version">v0.2</span><span class="status next">In testing</span></div>
+      <div class="stage current">
+        <div class="top"><span class="version">v0.2</span><span class="status released">Released</span></div>
         <div class="when">January 2027</div>
         <ul>
           <li>Current conditions on the map</li>
@@ -353,9 +348,14 @@
           <li>Reports that expire after 3-30 days</li>
           <li>Search by difficulty</li>
         </ul>
+        <div class="links">
+          <a href="https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.2">Release and downloads</a>
+          <a href="files/TrailTrack_Iteration2_Poster.pdf">Poster</a>
+          <a href="#demo">Demo</a>
+        </div>
       </div>
       <div class="stage">
-        <div class="top"><span class="version">v0.3</span><span class="status">Planned</span></div>
+        <div class="top"><span class="version">v0.3</span><span class="status next">Next</span></div>
         <div class="when">February 2027</div>
         <ul>
           <li>Weather</li>
@@ -380,8 +380,8 @@
   <div class="wrap arch">
     <div>
       <a href="assets/architecture.png"><img src="assets/architecture.png" alt="TrailTrack architecture: the Flutter app talks to a Spring Boot API backed by PostgreSQL with PostGIS" loading="lazy"></a>
-      <div class="legend"><i style="background:#C8E6C9;border:1px solid #2E5E33"></i>Built in v0.1
-        &nbsp; <i style="background:#FFF;border:1px dashed #999"></i>Outside v0.1, including features in testing for v0.2</div>
+      <div class="legend"><i style="background:#C8E6C9;border:1px solid #2E5E33"></i>Built in v0.2 or earlier
+        &nbsp; <i style="background:#FFF;border:1px dashed #999"></i>Planned for later releases</div>
       <div class="legend mobile-only">Tap the diagram to see it full size.</div>
     </div>
     <div>
