@@ -61,6 +61,9 @@ class ConditionReport {
     this.trailId,
     this.trailName,
     this.location,
+    this.reporters = 0,
+    this.lastConfirmedAt,
+    this.saidGone = 0,
   });
 
   final int id;
@@ -77,6 +80,22 @@ class ConditionReport {
 
   /// Where on the trail the problem is, or null if the reporter did not say.
   final LatLng? location;
+
+  /// How many different walkers reported this problem or said it is still
+  /// there. Accounts under a day old are not counted.
+  final int reporters;
+
+  /// When a walker last said it is still there, or null.
+  final DateTime? lastConfirmedAt;
+
+  /// How many walkers said a confirmed problem is gone: 0 or 1, as two end it.
+  final int saidGone;
+
+  /// When a walker last saw it.
+  DateTime get lastSeenAt => lastConfirmedAt ?? reportedAt;
+
+  /// Whether enough walkers saw it that one alone cannot end it.
+  bool get isConfirmed => reporters >= 2;
 
   /// Where to show the report's pin, or null for none. A clear report is about
   /// the whole trail and a pin would mark a hazard, so it never has one.
@@ -109,6 +128,7 @@ class ConditionReport {
   /// @return the report
   factory ConditionReport.fromJson(Map<String, dynamic> json) {
     final location = json['location'] as Map<String, dynamic>?;
+    final lastConfirmedAt = json['lastConfirmedAt'] as String?;
     return ConditionReport(
       id: (json['id'] as num).toInt(),
       conditionType: ConditionType.parse(json['conditionType'] as String?),
@@ -123,6 +143,11 @@ class ConditionReport {
               (location['latitude'] as num).toDouble(),
               (location['longitude'] as num).toDouble(),
             ),
+      reporters: (json['reporters'] as num?)?.toInt() ?? 0,
+      lastConfirmedAt: lastConfirmedAt == null
+          ? null
+          : DateTime.parse(lastConfirmedAt),
+      saidGone: (json['saidGone'] as num?)?.toInt() ?? 0,
     );
   }
 }

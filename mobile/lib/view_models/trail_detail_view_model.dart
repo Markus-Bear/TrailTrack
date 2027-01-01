@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../models/condition_report.dart';
 import '../models/trail_detail.dart';
+import '../services/api_client.dart';
 import '../services/trail_api.dart';
 
 /// Loads and holds one trail's detail page.
@@ -18,6 +20,8 @@ class TrailDetailViewModel extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   bool _notFound = false;
+  final Map<int, bool> _answers = {};
+  bool _answering = false;
   int _latestRequest = 0;
   bool _disposed = false;
 
@@ -33,6 +37,50 @@ class TrailDetailViewModel extends ChangeNotifier {
 
   /// Whether the trail no longer exists, so retrying will not help.
   bool get notFound => _notFound;
+
+  /// Whether an answer about a report is being sent.
+  bool get answering => _answering;
+
+  /// What the user said about a report since the page opened: true for still
+  /// there, false for gone or null for nothing.
+  bool? answerTo(int reportId) => _answers[reportId];
+
+  /// Says whether a reported problem is still there, then reloads the trail.
+  ///
+  /// @param send sends the answer and returns whether it counts
+  /// @return what to tell the user, or null if an answer is already being sent
+  Future<String?> answer(
+    ConditionReport report, {
+    required bool stillThere,
+    required Future<bool> Function() send,
+  }) async {
+    if (_answering) return null;
+    _answering = true;
+    _notify();
+    try {
+      final counted = await send();
+      _answers[report.id] = stillThere;
+      await load();
+      if (_error != null) return 'Thanks, your answer was saved.';
+      final stays =
+          _detail?.currentConditions.any((r) => r.id == report.id) ?? false;
+      return switch ((stillThere, stays)) {
+        (false, false) => 'Thanks, marked as gone.',
+        _ when !counted =>
+          'Thanks. Answers from accounts under a day old do not count.',
+        (true, _) => 'Thanks, marked as still there.',
+        (false, true) =>
+          'Thanks. It stays up until a second walker says it is gone.',
+      };
+    } on ApiException catch (e) {
+      // Someone else ended it since the page loaded.
+      if (e.statusCode == 404 || e.statusCode == 409) await load();
+      return e.message;
+    } finally {
+      _answering = false;
+      _notify();
+    }
+  }
 
   /// Loads the trail, or reloads it to pick up new reports. What is on show
   /// stays if it cannot be refreshed. The route is loaded on the side, so the

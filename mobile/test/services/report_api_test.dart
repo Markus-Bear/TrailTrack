@@ -173,6 +173,32 @@ void main() {
     expect(error.loginNeeded, isFalse);
   });
 
+  test('vote sends the answer and says whether it counts', () async {
+    late http.Request sent;
+    final api = ReportApi(
+      baseUrl: 'http://backend',
+      client: MockClient((request) async {
+        sent = request;
+        return http.Response('{"counted": false}', 200);
+      }),
+    );
+
+    expect(await api.vote(reportId: 7, token: 't', stillThere: true), isFalse);
+    expect(sent.method, 'PUT');
+    expect(sent.url.path, '/api/reports/7/vote');
+    expect(sent.headers['Authorization'], 'Bearer t');
+    expect(jsonDecode(sent.body), {'stillThere': true});
+  });
+
+  test('vote on a report that ended or was taken down says so', () async {
+    for (final status in [404, 409]) {
+      final error = await _errorFrom(
+        _apiAnswering(status).vote(reportId: 7, token: 't', stillThere: true),
+      );
+      expect(error.message, 'This report is no longer current.');
+    }
+  });
+
   test('newClientRef makes distinct version 4 UUIDs', () {
     final a = newClientRef();
     final b = newClientRef();
