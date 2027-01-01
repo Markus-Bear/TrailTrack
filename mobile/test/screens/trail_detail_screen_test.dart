@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail_detail.dart';
 import 'package:trailtrack/screens/trail_detail_screen.dart';
+import 'package:trailtrack/services/api_client.dart';
 import 'package:trailtrack/services/report_api.dart';
 import 'package:trailtrack/services/trail_api.dart';
 import 'package:trailtrack/theme/app_theme.dart';
@@ -69,8 +70,8 @@ void main() {
       );
       await _open(tester, api);
 
+      await tester.scrollUntilVisible(find.text('2.5 km shared'), 100);
       expect(find.text('Shares the path with'), findsOneWidget);
-      expect(find.text('2.5 km shared'), findsOneWidget);
 
       await tester.scrollUntilVisible(find.text('Glenbarrow - Eco Walk'), 100);
       await tester.tap(find.text('Glenbarrow - Eco Walk'));
@@ -278,6 +279,192 @@ void main() {
       expect(trails.calls, 2);
     },
   );
+
+  /// A fallen tree reported two days ago, with what others said about it.
+  ConditionReport tree({
+    int reporters = 1,
+    Duration? confirmedAgo,
+    int saidGone = 0,
+  }) => ConditionReport(
+    id: 7,
+    conditionType: ConditionType.fallenTree,
+    severity: Severity.high,
+    note: null,
+    reportedAt: DateTime.now().subtract(const Duration(days: 2, hours: 1)),
+    reporters: reporters,
+    lastConfirmedAt: confirmedAgo == null
+        ? null
+        : DateTime.now().subtract(confirmedAgo),
+    saidGone: saidGone,
+  );
+
+  Future<AuthViewModel> loggedIn() async {
+    final auth = AuthViewModel(
+      api: FakeAuthApi(),
+      store: InMemorySessionStore(testSession()),
+    );
+    await auth.restore();
+    return auth;
+  }
+
+  Future<void> tap(WidgetTester tester, Finder button) async {
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a walker confirms a problem is still there and can change it', (
+    tester,
+  ) async {
+    final trails = FakeDetailTrailApi(
+      detail: testTrailDetail(reports: [tree()]),
+    );
+    final reports = FakeReportApi()
+      ..onVote = () => trails.detail = testTrailDetail(
+        reports: [tree(reporters: 2, confirmedAgo: const Duration(minutes: 5))],
+      );
+    await _open(tester, trails, auth: await loggedIn(), reportApi: reports);
+    expect(find.textContaining('Confirmed by'), findsNothing);
+
+    await tap(tester, find.text('Still there'));
+
+    expect(reports.votes.single, (reportId: 7, stillThere: true));
+    expect(find.text('Thanks, marked as still there.'), findsOneWidget);
+    expect(
+      find.textContaining('Confirmed by 2 walkers\nLast seen 5 minutes ago'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Fallen tree, high, 5 minutes ago'),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    // Tapping the same answer again sends nothing.
+    await tap(tester, find.text('Still there'));
+    expect(reports.votes, hasLength(1));
+
+    reports.onVote = () => trails.detail = testTrailDetail(
+      reports: [tree(reporters: 2, saidGone: 1)],
+    );
+    await tap(tester, find.text("It's gone"));
+    await tap(tester, find.widgetWithText(TextButton, "It's gone"));
+    expect(reports.votes.last, (reportId: 7, stillThere: false));
+    expect(
+      find.text('Thanks. It stays up until a second walker says it is gone.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('One walker says it is gone'), findsOneWidget);
+  });
+
+  testWidgets('saying it is gone asks first, then takes the problem down', (
+    tester,
+  ) async {
+    final trails = FakeDetailTrailApi(
+      detail: testTrailDetail(reports: [tree()]),
+    );
+    final reports = FakeReportApi()
+      ..onVote = () =>
+          trails.detail = testTrailDetail(reports: [tree()], current: []);
+    await _open(tester, trails, auth: await loggedIn(), reportApi: reports);
+
+    await tap(tester, find.text("It's gone"));
+    await tap(tester, find.text('Go back'));
+    expect(reports.votes, isEmpty);
+
+    await tap(tester, find.text("It's gone"));
+    await tap(tester, find.widgetWithText(TextButton, "It's gone"));
+    expect(find.text('Thanks, marked as gone.'), findsOneWidget);
+    expect(find.text('No current conditions'), findsOneWidget);
+    expect(find.text('Still there'), findsNothing);
+  });
+
+  testWidgets('says when an answer does not count or cannot be sent', (
+    tester,
+  ) async {
+    final trails = FakeDetailTrailApi(
+      detail: testTrailDetail(reports: [tree()]),
+    );
+    final reports = FakeReportApi(
+      errors: [
+        const ApiException('No connection, try again.'),
+        const ApiException(
+          'This report is no longer current.',
+          statusCode: 409,
+        ),
+      ],
+    )..counted = false;
+    await _open(tester, trails, auth: await loggedIn(), reportApi: reports);
+
+    await tap(tester, find.text('Still there'));
+    expect(find.text('No connection, try again.'), findsOneWidget);
+    expect(trails.calls, 1);
+
+    await tap(tester, find.text('Still there'));
+    expect(find.text('This report is no longer current.'), findsOneWidget);
+    expect(trails.calls, 2);
+
+    await tap(tester, find.text('Still there'));
+    expect(
+      find.text('Thanks. Answers from accounts under a day old do not count.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a guest is asked to log in before answering', (tester) async {
+    final reports = FakeReportApi();
+    await _open(tester, FakeDetailTrailApi(), reportApi: reports);
+
+    await tap(tester, find.text('Still there'));
+
+    expect(find.text('Log in to answer'), findsOneWidget);
+    expect(reports.votes, isEmpty);
+  });
+
+  testWidgets('clear reports and those that no longer apply ask nothing', (
+    tester,
+  ) async {
+    final clear = ConditionReport(
+      id: 8,
+      conditionType: ConditionType.clear,
+      severity: null,
+      note: null,
+      reportedAt: DateTime.now(),
+    );
+    await _open(
+      tester,
+      FakeDetailTrailApi(
+        detail: testTrailDetail(reports: [clear, tree()], current: [clear]),
+      ),
+    );
+
+    expect(find.text('Recent reports'), findsOneWidget);
+    expect(find.text('Still there'), findsNothing);
+  });
+
+  testWidgets('the answers fit with text twice as large', (tester) async {
+    useLargeText(tester, scale: 2);
+    await _open(
+      tester,
+      FakeDetailTrailApi(
+        detail: testTrailDetail(
+          reports: [
+            tree(
+              reporters: 3,
+              confirmedAgo: const Duration(hours: 3),
+              saidGone: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(
+      find.text("It's gone"),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a refresh that fails says so and can be tried again', (
     tester,

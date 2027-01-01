@@ -10,6 +10,7 @@ import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/trail_detail_view_model.dart';
 import '../widgets/condition_style.dart';
+import '../widgets/confirm.dart';
 import '../widgets/icon_circle.dart';
 import '../widgets/load_error.dart';
 import '../widgets/log_in_sheet.dart';
@@ -84,6 +85,10 @@ class _TrailDetailView extends StatelessWidget {
             error: model.error,
             onRetry: model.load,
             onOpenTrail: (path) => _openTrail(context, path),
+            answerTo: model.answerTo,
+            onAnswer: model.answering
+                ? null
+                : (report, stillThere) => _answer(context, report, stillThere),
           ),
         ),
         (_, final String error) => LoadError(
@@ -122,6 +127,55 @@ class _TrailDetailView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _answer(
+    BuildContext context,
+    ConditionReport report,
+    bool stillThere,
+  ) async {
+    final auth = context.read<AuthViewModel>();
+    if (!auth.isLoggedIn) {
+      final loggedIn = await LogInSheet.show(
+        context,
+        title: 'Log in to answer',
+        message:
+            'Each walker has one answer per report, so others can trust what '
+            'they see.',
+      );
+      if (!loggedIn || !context.mounted) return;
+    }
+    if (!stillThere) {
+      final sure = await confirm(
+        context,
+        title: 'Is it gone?',
+        message:
+            'Only say so if you were there and the '
+            '${report.conditionType == ConditionType.other ? 'problem' : report.conditionType.label.toLowerCase()} '
+            'is no longer there.',
+        no: 'Go back',
+        yes: "It's gone",
+      );
+      if (!sure || !context.mounted) return;
+    }
+    final model = context.read<TrailDetailViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await model.answer(
+      report,
+      stillThere: stillThere,
+      send: () => auth.asUser(
+        (token) => (reportApi ?? ReportApi()).vote(
+          reportId: report.id,
+          token: token,
+          stillThere: stillThere,
+        ),
+      ),
+    );
+    if (message == null) return;
+    // A changed answer must not wait behind the message about the first one.
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _reportCondition(BuildContext context) async {
@@ -163,6 +217,8 @@ class _DetailBody extends StatelessWidget {
     required this.error,
     required this.onRetry,
     required this.onOpenTrail,
+    required this.answerTo,
+    required this.onAnswer,
   });
 
   final TrailDetail detail;
@@ -174,6 +230,12 @@ class _DetailBody extends StatelessWidget {
   final String? error;
   final VoidCallback onRetry;
   final ValueChanged<SharedPath> onOpenTrail;
+
+  /// What the user said about the report with an id, or null for nothing.
+  final bool? Function(int reportId) answerTo;
+
+  /// Sends whether a problem is still there, or null while one is being sent.
+  final void Function(ConditionReport report, bool stillThere)? onAnswer;
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +328,24 @@ class _DetailBody extends StatelessWidget {
               child: Column(
                 children: [
                   for (final report in detail.recentReports)
-                    _ReportRow(report, trailId: detail.id, now: now),
+                    _ReportRow(
+                      report,
+                      trailId: detail.id,
+                      now: now,
+                      question:
+                          report.conditionType != ConditionType.clear &&
+                              detail.currentConditions.any(
+                                (current) => current.id == report.id,
+                              )
+                          ? _StillThere(
+                              answer: answerTo(report.id),
+                              onAnswer: onAnswer == null
+                                  ? null
+                                  : (stillThere) =>
+                                        onAnswer!(report, stillThere),
+                            )
+                          : null,
+                    ),
                 ],
               ),
             ),
@@ -383,7 +462,7 @@ class _ClosedBanner extends StatelessWidget {
                       [
                         if (reporters > 1) ...[
                           '$reporters walkers have reported $where closed, '
-                              'most recently ${timeAgo(closure.reportedAt, now)}.',
+                              'most recently ${timeAgo(closure.lastSeenAt, now)}.',
                           if (saidOpen) 'One walker says it is open again.',
                         ] else ...[
                           'A closure was reported on $where '
@@ -482,13 +561,22 @@ class _NoConditions extends StatelessWidget {
 
 /// One of the recent reports.
 class _ReportRow extends StatelessWidget {
-  const _ReportRow(this.report, {required this.trailId, required this.now});
+  const _ReportRow(
+    this.report, {
+    required this.trailId,
+    required this.now,
+    this.question,
+  });
 
   final ConditionReport report;
 
   /// The trail whose page this is.
   final int trailId;
   final DateTime now;
+
+  /// Asks whether it is still there, or null for a report that no longer
+  /// applies.
+  final Widget? question;
 
   @override
   Widget build(BuildContext context) {
@@ -517,11 +605,17 @@ class _ReportRow extends StatelessWidget {
                       'On the shared path with ${report.trailName}',
                     if (report.note != null) report.note!,
                     timeAgo(report.reportedAt, now),
+                    if (report.isConfirmed)
+                      'Confirmed by ${report.reporters} walkers',
+                    if (report.lastConfirmedAt case final time?)
+                      'Last seen ${timeAgo(time, now)}',
+                    if (report.saidGone > 0) 'One walker says it is gone',
                   ].join('\n'),
                   style: text.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                ?question,
               ],
             ),
           ),
@@ -531,6 +625,49 @@ class _ReportRow extends StatelessWidget {
               color: theme.colorScheme.primary,
               semanticLabel: 'Shown on the map',
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks whether a reported problem is still there. The user's answer is marked
+/// and can be changed.
+class _StillThere extends StatelessWidget {
+  const _StillThere({required this.answer, required this.onAnswer});
+
+  /// What the user said, or null for nothing yet.
+  final bool? answer;
+
+  /// Sends an answer, or null while one is being sent.
+  final ValueChanged<bool>? onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(String label, {required bool stillThere}) {
+      final chosen = answer == stillThere;
+      final onPressed = onAnswer == null ? null : () => onAnswer!(stillThere);
+      return Semantics(
+        selected: chosen,
+        child: chosen
+            // Does nothing when tapped, but a disabled button is hard to read.
+            ? FilledButton.tonalIcon(
+                onPressed: () {},
+                icon: const Icon(Icons.check),
+                label: Text(label),
+              )
+            : OutlinedButton(onPressed: onPressed, child: Text(label)),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button('Still there', stillThere: true),
+          button("It's gone", stillThere: false),
         ],
       ),
     );

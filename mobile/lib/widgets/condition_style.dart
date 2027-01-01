@@ -155,7 +155,7 @@ class ConditionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colours = ConditionColours.of(report);
-    final time = timeAgo(report.reportedAt, now);
+    final time = timeAgo(report.lastSeenAt, now);
     final circle = ConditionCircle(report, iconSize: 26);
     final words = DefaultTextStyle.merge(
       style: TextStyle(color: colours.onFill, fontSize: 14, height: 1.4),
