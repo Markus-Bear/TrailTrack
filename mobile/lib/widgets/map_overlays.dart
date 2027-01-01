@@ -31,10 +31,18 @@ class AttributionBar extends StatelessWidget {
 
 /// Error message with a Retry button.
 class ErrorBanner extends StatelessWidget {
-  const ErrorBanner({super.key, required this.message, required this.onRetry});
+  const ErrorBanner({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.onHide,
+  });
 
   final String message;
   final VoidCallback onRetry;
+
+  /// Closes the banner, or null if it has to stay.
+  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +50,30 @@ class ErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.all(12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: Text(message)),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
+        child: onHide == null
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: Text(message)),
+                  TextButton(onPressed: onRetry, child: const Text('Retry')),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(message),
+                  Wrap(
+                    children: [
+                      TextButton(onPressed: onHide, child: const Text('Hide')),
+                      TextButton(
+                        onPressed: onRetry,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
       ),
     );
   }

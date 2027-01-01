@@ -54,7 +54,8 @@ class TrailDetailViewModel extends ChangeNotifier {
       _error = e.notFound
           ? 'This trail is no longer available.'
           : _detail == null
-          ? 'Could not load this trail. Check your connection and try again.'
+          ? 'Could not load this trail. Check your connection and try again. '
+                'You can still report its condition.'
           : 'Could not refresh this trail, so its conditions may be out of '
                 'date. Check your connection and try again.';
     } finally {

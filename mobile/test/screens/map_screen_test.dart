@@ -49,6 +49,12 @@ class _FakeTrailApi extends TrailApi {
   }
 
   bool offline = false;
+  ({List<Trail> trails, DateTime savedAt})? saved;
+
+  @override
+  Future<({List<Trail> trails, DateTime savedAt})?> savedTrails() async =>
+      saved;
+
   Completer<List<Trail>>? pending;
   final delays = <int, Completer<void>>{};
 
@@ -87,6 +93,9 @@ ConditionReport _located(
   trailName: trailName,
   location: at,
 );
+
+/// After the map fits it, this trail runs through the centre.
+const _vertical = [LatLng(53.0, -7.4), LatLng(53.1, -7.4)];
 
 Finder get _reportPins => find.descendant(
   of: find.byType(MarkerLayer),
@@ -322,6 +331,73 @@ void main() {
       expect(find.textContaining('Could not load trails'), findsNothing);
     },
   );
+
+  testWidgets('opened without a signal, shows the saved trails and their age, '
+      'which can be hidden until the next failed update', (tester) async {
+    final api = _FakeTrailApi([_trail(1, _vertical)])
+      ..offline = true
+      ..saved = (
+        trails: [_trail(1, _vertical), _trail(2, _vertical)],
+        savedAt: DateTime(2026, 12, 19, 9, 21),
+      );
+    final shown = ValueNotifier(0);
+    addTearDown(shown.dispose);
+    await _pumpMap(
+      tester,
+      api,
+      shown: shown,
+      now: () => DateTime(2026, 12, 22, 10),
+    );
+    await tester.pumpAndSettle();
+
+    int routes() => {
+      for (final layer in tester.widgetList<PolylineLayer<Trail>>(
+        find.byType(PolylineLayer<Trail>),
+      ))
+        for (final line in layer.polylines) line.hitValue?.id,
+    }.nonNulls.length;
+    expect(routes(), 2);
+    expect(find.textContaining('Last updated 19/12/2026 9:21'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Last updated'), findsNothing);
+    expect(routes(), 2);
+    shown.value++;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Last updated'), findsOneWidget);
+
+    api.offline = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(routes(), 1);
+    expect(find.textContaining('Last updated'), findsNothing);
+  });
+
+  testWidgets('saved trails can be used while the current ones load', (
+    tester,
+  ) async {
+    final api = _FakeTrailApi(const [])
+      ..pending = Completer()
+      ..saved = (
+        trails: [_trail(1, _vertical)],
+        savedAt: DateTime(2026, 12, 19),
+      );
+    await _pumpMap(tester, api);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.byType(FlutterMap)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SelectionCard), findsOneWidget);
+
+    api.pending!.complete([_trail(1, _vertical)]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(SelectionCard), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
 
   testWidgets('shows the map data attribution, and no legend without trails', (
     tester,

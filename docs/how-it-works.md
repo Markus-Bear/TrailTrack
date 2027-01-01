@@ -64,7 +64,9 @@ only from the account that made them.
 - **Refused reports**, such as one for a trail that is gone, stay in Profile
   with the reason until the user removes them.
 
-The app needs a connection when it starts, to load the trails.
+Each time the app downloads the trails it saves them on the phone. Opened
+without a signal, it shows the saved ones and when they were last updated.
+Search, walks, trail pages and logging in still need a connection.
 
 ## Database schema
 

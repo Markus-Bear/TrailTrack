@@ -7,6 +7,8 @@ import 'services/auth_api.dart';
 import 'services/report_api.dart';
 import 'services/report_queue.dart';
 import 'services/session_store.dart';
+import 'services/trail_api.dart';
+import 'services/trail_store.dart';
 import 'theme/app_theme.dart';
 import 'view_models/auth_view_model.dart';
 import 'view_models/waiting_reports.dart';
@@ -26,17 +28,29 @@ Future<void> main() async {
   );
   await waiting.load();
   await IrelandCover.load();
-  runApp(TrailTrackApp(auth: auth, waiting: waiting));
+  runApp(
+    TrailTrackApp(
+      auth: auth,
+      waiting: waiting,
+      trailApi: TrailApi(store: SqliteTrailStore()),
+    ),
+  );
 }
 
 /// Root of the TrailTrack app: its title, colour theme and home screen, with
 /// the login state and the reports waiting to be sent available to every
 /// screen.
 class TrailTrackApp extends StatelessWidget {
-  const TrailTrackApp({super.key, required this.auth, required this.waiting});
+  const TrailTrackApp({
+    super.key,
+    required this.auth,
+    required this.waiting,
+    this.trailApi,
+  });
 
   final AuthViewModel auth;
   final WaitingReports waiting;
+  final TrailApi? trailApi;
 
   /// Dates such as "Thu 17 Dec", with weeks starting on Monday.
   static const locale = Locale('en', 'GB');
@@ -60,7 +74,7 @@ class TrailTrackApp extends StatelessWidget {
         supportedLocales: const [locale],
         localizationsDelegates: localizationsDelegates,
         builder: (_, child) => KeyboardDismissal(child: child!),
-        home: const HomeScreen(),
+        home: HomeScreen(api: trailApi),
       ),
     );
   }
