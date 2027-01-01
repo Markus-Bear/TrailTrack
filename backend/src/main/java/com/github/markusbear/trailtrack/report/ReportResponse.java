@@ -14,10 +14,31 @@ import java.time.Instant;
  * @param reportedAt when the hiker made it
  * @param trailName the name of the trail it is about
  * @param location where on the trail the problem is, or null
+ * @param reporters how many different users have reported this problem at this
+ *        spot, counting only accounts that were a day old at the time; 0 until
+ *        it is listed with a trail's conditions
+ * @param saidGone how many different users have said it is gone since: 0 or 1,
+ *        as two end a problem that two have reported
  */
 public record ReportResponse(Long id, Long trailId, ConditionType conditionType, Severity severity,
                              String note, ReportStatus status, Instant reportedAt, String trailName,
-                             ReportLocation location) {
+                             ReportLocation location, int reporters, int saidGone) {
+
+    /** A report nobody else has said anything about. */
+    public ReportResponse(Long id, Long trailId, ConditionType conditionType, Severity severity, String note,
+                          ReportStatus status, Instant reportedAt, String trailName, ReportLocation location) {
+        this(id, trailId, conditionType, severity, note, status, reportedAt, trailName, location, 0, 0);
+    }
+
+    /**
+     * @param reporters how many different users have reported it
+     * @param saidGone how many different users have said it is gone
+     * @return this report with what others have said about it
+     */
+    public ReportResponse with(int reporters, int saidGone) {
+        return new ReportResponse(id, trailId, conditionType, severity, note, status, reportedAt, trailName,
+                location, reporters, saidGone);
+    }
 
     /**
      * @param report a stored report

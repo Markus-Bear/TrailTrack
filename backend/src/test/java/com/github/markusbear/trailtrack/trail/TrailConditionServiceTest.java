@@ -329,7 +329,7 @@ class TrailConditionServiceTest {
         TrailConditions trail = on9(by(7, closure(1, 6, 0)), middle, by(9, closure(3, 4, 180)));
 
         assertThat(trail.closureReporters()).isEqualTo(3);
-        assertThat(trail.current()).containsExactly(middle.report());
+        assertThat(trail.current()).extracting(ReportResponse::id).containsExactly(2L);
         assertThat(trail.recent()).hasSize(3);
     }
 
@@ -466,6 +466,37 @@ class TrailConditionServiceTest {
 
         TrailConditions afterClear = on9(mud, tree, closure, byNewAccount(8, clear(4, 3)));
         assertThat(afterClear.current()).extracting(ReportResponse::id).containsExactly(3L, 1L);
+    }
+
+    private static Counted tree(long id, long userId, int hoursAgo, Integer metresNorth) {
+        return by(userId, report(id, ConditionType.FALLEN_TREE, Severity.HIGH, hoursAgo, metresNorth));
+    }
+
+    private static List<Long> ids(TrailConditions trail) {
+        return trail.current().stream().map(ReportResponse::id).toList();
+    }
+
+    @Test
+    @DisplayName("two users who report the same problem confirm it, so ending it takes two CLEAR reports")
+    void twoReportsConfirmAnyProblem() {
+        Counted first = tree(1, 7, 6, 0);
+        Counted second = tree(2, 8, 5, 40);
+
+        TrailConditions oneClear = on9(first, second, by(9, clear(3, 3)));
+        assertThat(ids(oneClear)).containsExactly(2L);
+        assertThat(oneClear.current().getFirst().reporters()).isEqualTo(2);
+        assertThat(oneClear.current().getFirst().saidGone()).isEqualTo(1);
+
+        assertThat(ids(on9(first, second, by(9, clear(3, 3)), by(10, clear(4, 2))))).containsExactly(4L);
+    }
+
+    @Test
+    @DisplayName("a confirmed report is not hidden by a newer unconfirmed one from a new account at the same spot")
+    void confirmedReportStaysOnShow() {
+        Counted tree = tree(1, 7, 6, 0);
+        Counted smaller = byNewAccount(9, report(2, ConditionType.FALLEN_TREE, Severity.LOW, 1, 10));
+
+        assertThat(ids(on9(tree, tree(3, 8, 5, 0), smaller))).containsExactly(3L);
     }
 
     @Test
