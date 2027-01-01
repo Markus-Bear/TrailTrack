@@ -61,6 +61,8 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _waiting.resume());
   }
 
+  /// Says what became of the reports that were waiting, and shows the new
+  /// conditions on the map.
   void _showSent(int sent, int refused) {
     if (!mounted) return;
     if (sent > 0) _mapShown.value++;
@@ -104,6 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// The Profile tab's icon, with how many reports have not been sent.
   static Widget _profileIcon(IconData icon, int notSent) => Badge.count(
     count: notSent,
     isLabelVisible: notSent > 0,

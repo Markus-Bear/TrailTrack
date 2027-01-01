@@ -21,8 +21,10 @@ class WaitingReports extends ChangeNotifier {
 
   static const _retryAfter = Duration(minutes: 1);
 
+  /// The wait after sending too many reports, as the limit is per hour.
   static const _retryAfterLimit = Duration(minutes: 15);
 
+  /// The answers that will be the same however often the report is sent.
   static const _refusals = {400, 404, 409};
 
   final ReportQueue _queue;
@@ -164,6 +166,8 @@ class WaitingReports extends ChangeNotifier {
     send();
   }
 
+  /// If the phone cannot delete it, the next launch sends it again and the
+  /// server answers with the report it has.
   Future<void> _forget(String clientRef) async {
     _replace(clientRef, null);
     try {

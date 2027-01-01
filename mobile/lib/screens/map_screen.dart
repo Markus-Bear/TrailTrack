@@ -137,6 +137,8 @@ class _MapScreenState extends State<MapScreen> {
     _halfway = {for (final t in trails) t.id: ?t.halfway};
   }
 
+  /// Shows the trails saved on the phone, if any, until the current ones
+  /// arrive. Without a signal the saved ones stay, with their age.
   Future<void> _loadTrails() async {
     setState(() {
       _loading = true;

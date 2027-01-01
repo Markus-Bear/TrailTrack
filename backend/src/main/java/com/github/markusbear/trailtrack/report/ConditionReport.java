@@ -63,9 +63,11 @@ public class ConditionReport {
     @Column(nullable = false, length = 20)
     private ReportStatus status;
 
+    /** When the hiker made the report, which can be before it was sent. */
     @Column(nullable = false)
     private Instant reportedAt;
 
+    /** When the report reached the server. */
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant receivedAt;

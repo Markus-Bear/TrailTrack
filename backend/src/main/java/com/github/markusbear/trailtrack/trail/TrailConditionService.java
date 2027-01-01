@@ -106,12 +106,15 @@ public class TrailConditionService {
         }
     }
 
+    /** A reported problem, with what has been said about it so far. */
     private static final class Problem {
 
         private final Counted counted;
 
+        /** The trusted users who reported it or said it is still there. */
         private final Set<Long> seenBy = new HashSet<>();
 
+        /** The trusted users who said it is gone since it was confirmed. */
         private final Set<Long> goneBy = new HashSet<>();
         private Instant lastConfirmedAt;
         private int reporters;
@@ -139,6 +142,7 @@ public class TrailConditionService {
             return reporters >= TrailConditions.REPORTERS_TO_CLOSE;
         }
 
+        /** Whether it has not expired at a time, counting from when it was last seen. */
         private boolean isCurrent(Instant at) {
             Instant seenAt = lastConfirmedAt == null ? counted.report().reportedAt() : lastConfirmedAt;
             return counted.report().conditionType().isCurrent(seenAt, at);
@@ -149,9 +153,24 @@ public class TrailConditionService {
         }
     }
 
+    /**
+     * What the reports and answers add up to.
+     *
+     * @param known every reported problem, by its report's id
+     * @param open the ids of those nobody has ended, expired or not
+     * @param current those that are open and have not expired
+     */
     private record Problems(Map<Long, Problem> known, Set<Long> open, List<Problem> current) {
     }
 
+    /**
+     * The reports and answers that decide the conditions of some trails.
+     *
+     * @param applying for each trail, the reports that apply to it: its own,
+     *        CLEAR reports included, and the located reports of other trails
+     *        on the paths it shares. Every trail a report was made on is a key.
+     * @param votes the answers about those reports
+     */
     private record Evidence(Map<Long, List<Counted>> applying, List<Vote> votes) {
     }
 
@@ -184,6 +203,10 @@ public class TrailConditionService {
                 .anyMatch(problem -> problem.id() == reportId);
     }
 
+    /**
+     * Loads the reports that apply to the trails and to every trail those
+     * reports were made on, as what happens to a report is decided there.
+     */
     private Evidence load(Collection<Long> trailIds, Instant now) {
         Instant since = now.minus(ConditionType.LONGEST_LIFETIME);
         Map<Long, Counted> byId = new HashMap<>();
@@ -231,6 +254,7 @@ public class TrailConditionService {
         return conditions;
     }
 
+    /** Goes through the reports and answers in the order they were made. */
     private static Problems problems(Map<Long, ? extends Collection<Counted>> applying, Collection<Vote> votes,
                                      Instant now) {
         Map<Long, Set<Long>> idsOnTrail = new HashMap<>();
@@ -289,12 +313,19 @@ public class TrailConditionService {
         return new Problems(known, open.keySet(), current);
     }
 
+    /** The open problems among some reports, unexpired at a time. */
     private static List<Problem> currentOn(Set<Long> reportIds, Map<Long, Problem> open, Instant at) {
         return open.values().stream()
                 .filter(problem -> reportIds.contains(problem.id()) && problem.isCurrent(at))
                 .toList();
     }
 
+    /**
+     * Whether a user saying a problem is gone ends it. If it is confirmed, a
+     * trusted user is remembered and the second one ends it.
+     *
+     * @param then the open problems at the time on the trail it was reported on
+     */
     private static boolean isEndedBy(long userId, boolean trusted, Problem problem, List<Problem> then) {
         boolean confirmed = reporters(problem, then) >= TrailConditions.REPORTERS_TO_CLOSE;
         if (!trusted) {
@@ -307,6 +338,14 @@ public class TrailConditionService {
         return problem.goneBy.size() >= TrailConditions.REPORTERS_TO_CLOSE;
     }
 
+    /**
+     * Counts the different trusted users who reported a problem at the same
+     * spot as one or said it is still there.
+     *
+     * @param problem the problem
+     * @param onTrail the open problems on the trail it was reported on
+     * @return the number of different trusted users
+     */
     private static int reporters(Problem problem, List<Problem> onTrail) {
         if (problem.seenBy.isEmpty()) {
             return 0;
@@ -318,6 +357,11 @@ public class TrailConditionService {
                 .count();
     }
 
+    /**
+     * Whether two reports on a trail are about the same thing. A closure
+     * without a location closes the whole trail, so it is at the same spot as
+     * every other. Other problems need both locations or neither.
+     */
     private static boolean isSameProblem(Problem a, Problem b, long trailId) {
         if (a.isClosure() && b.isClosure()) {
             return sameSpot(a.counted, b.counted, trailId);

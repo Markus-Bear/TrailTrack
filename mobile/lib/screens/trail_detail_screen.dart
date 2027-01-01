@@ -230,8 +230,10 @@ class _DetailBody extends StatelessWidget {
   final VoidCallback onRetry;
   final ValueChanged<SharedPath> onOpenTrail;
 
+  /// What the user said about the report with an id, or null for nothing.
   final bool? Function(int reportId) answerTo;
 
+  /// Sends whether a problem is still there, or null while one is being sent.
   final void Function(ConditionReport report, bool stillThere)? onAnswer;
 
   @override
@@ -571,6 +573,8 @@ class _ReportRow extends StatelessWidget {
   final int trailId;
   final DateTime now;
 
+  /// Asks whether it is still there, or null for a report that no longer
+  /// applies.
   final Widget? question;
 
   @override
@@ -626,11 +630,15 @@ class _ReportRow extends StatelessWidget {
   }
 }
 
+/// Asks whether a reported problem is still there. The user's answer is marked
+/// and can be changed.
 class _StillThere extends StatelessWidget {
   const _StillThere({required this.answer, required this.onAnswer});
 
+  /// What the user said, or null for nothing yet.
   final bool? answer;
 
+  /// Sends an answer, or null while one is being sent.
   final ValueChanged<bool>? onAnswer;
 
   @override
