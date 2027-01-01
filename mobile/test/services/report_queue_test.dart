@@ -13,13 +13,26 @@ void main() {
   late Directory folder;
 
   setUp(() async => folder = await Directory.systemTemp.createTemp('reports'));
-  tearDown(() => folder.delete(recursive: true));
 
   /// Opens the database file as a new launch of the app would.
   SqliteReportQueue open() => SqliteReportQueue(
     factory: databaseFactoryFfiNoIsolate,
     path: '${folder.path}/reports.db',
   );
+
+  /// Closes the database file, which Windows needs before it can be deleted.
+  Future<void> close() async {
+    // Opening the same path again gives the connection that is already open.
+    final database = await databaseFactoryFfiNoIsolate.openDatabase(
+      '${folder.path}/reports.db',
+    );
+    await database.close();
+  }
+
+  tearDown(() async {
+    await close();
+    await folder.delete(recursive: true);
+  });
 
   test('a saved report is the same after the app restarts', () async {
     final report = WaitingReport(
@@ -34,6 +47,7 @@ void main() {
       location: const LatLng(53.1226, -7.4501),
     );
     await open().save(report);
+    await close();
 
     final read = (await open().load()).single;
 
