@@ -16,6 +16,7 @@ import com.github.markusbear.trailtrack.user.UserRepository;
 import com.github.markusbear.trailtrack.user.UserRole;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,6 +55,15 @@ class LocatedReportIntegrationTest {
 
     @Autowired
     private ReportService reportService;
+
+    @Autowired
+    private ConditionReportRepository reportRepository;
+
+    @Autowired
+    private ReportVoteRepository voteRepository;
+
+    @Autowired
+    private ReportVoteService voteService;
 
     @Autowired
     private TrailDetailService trailDetailService;
@@ -375,5 +385,82 @@ class LocatedReportIntegrationTest {
         assertThat(onMap(sharing).closed()).isFalse();
         assertThat(trailDetailService.getTrailDetail(sharing).currentConditions()).isEmpty();
         assertThat(trailDetailService.getTrailDetail(sharing).recentReports()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("answers from the trail page close and reopen every route sharing the spot")
+    void answersApplyToEveryRoute() {
+        long closure = report(main, ConditionType.CLOSURE, null, at(500, 1)).id();
+        assertThat(onMap(sharing).closed()).isFalse();
+
+        assertThat(voteService.vote(closure, otherUserId, true)).isTrue();
+
+        assertThat(onMap(main).closed()).isTrue();
+        assertThat(onMap(sharing).closed()).isTrue();
+        assertThat(worstInSearch("Located Test Sharing").lastConfirmedAt()).isNotNull();
+
+        voteService.vote(closure, thirdUserId, false);
+        assertThat(onMap(sharing).closed()).isTrue();
+        assertThat(trailDetailService.getTrailDetail(sharing).openReporters()).isEqualTo(1);
+
+        // The reporter's own answer is the second.
+        voteService.vote(closure, userId, false);
+        assertThat(onMap(main).worstCondition()).isNull();
+        assertThat(onMap(sharing).worstCondition()).isNull();
+        assertThatThrownBy(() -> voteService.vote(closure, otherUserId, true))
+                .isInstanceOfSatisfying(ErrorResponseException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+    }
+
+    @Test
+    @DisplayName("a user has one answer per report and a new one replaces it")
+    void newAnswerReplacesTheOld() {
+        long tree = report(main, ConditionType.FALLEN_TREE, at(500, 1)).id();
+
+        voteService.vote(tree, otherUserId, true);
+        voteService.vote(tree, otherUserId, true);
+        assertThat(worstOnMap(sharing).reporters()).isEqualTo(2);
+
+        // Taking the confirmation back leaves one reporter, so this answer ends it.
+        voteService.vote(tree, otherUserId, false);
+        assertThat(worstOnMap(main)).isNull();
+        assertThat(worstOnMap(sharing)).isNull();
+    }
+
+    @Test
+    @DisplayName("a report made over 30 days ago stays while users say it is still there, on every route")
+    void confirmedReportOutlivesTheLongestLifetime() {
+        long closure = report(main, ConditionType.CLOSURE, null, at(500, 1)).id();
+        voteService.vote(closure, otherUserId, true);
+        ConditionReport stored = reportRepository.findById(closure).orElseThrow();
+        stored.setReportedAt(Instant.now().minus(Duration.ofDays(30).plusHours(6)));
+        reportRepository.saveAndFlush(stored);
+        ReportVote vote = voteRepository.findForReports(List.of(closure)).getFirst();
+        vote.setVotedAt(Instant.now().minus(Duration.ofHours(12)));
+        voteRepository.saveAndFlush(vote);
+
+        assertThat(worstOnMap(main).id()).isEqualTo(closure);
+        assertThat(worstOnMap(sharing).id()).isEqualTo(closure);
+
+        vote.setStillThere(false);
+        voteRepository.saveAndFlush(vote);
+        assertThat(worstOnMap(main)).isNull();
+        assertThat(worstOnMap(sharing)).isNull();
+    }
+
+    @Test
+    @DisplayName("a report taken down, a CLEAR report and an unknown report take no answers")
+    void someReportsTakeNoAnswers() {
+        long tree = report(main, ConditionType.FALLEN_TREE, at(500, 1)).id();
+        moderationService.removeReport(tree, 1);
+        long clear = report(main, ConditionType.CLEAR, null).id();
+
+        assertThatThrownBy(() -> voteService.vote(tree, otherUserId, true))
+                .isInstanceOf(ReportNotFoundException.class);
+        assertThatThrownBy(() -> voteService.vote(-1, otherUserId, true))
+                .isInstanceOf(ReportNotFoundException.class);
+        assertThatThrownBy(() -> voteService.vote(clear, otherUserId, true))
+                .isInstanceOfSatisfying(ErrorResponseException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
     }
 }

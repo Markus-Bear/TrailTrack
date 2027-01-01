@@ -11,8 +11,8 @@ import java.util.List;
  *        then the highest severity, then the newest
  * @param recent every report that has not expired, newest first
  * @param closureReporters the most different users who have reported a
- *        closure at one spot on the trail, counting only accounts that were a
- *        day old at the time
+ *        closure at one spot on the trail or said it is still there, counting
+ *        only accounts that were a day old at the time
  * @param openReporters how many different users have said the trail is open
  *        again since it was confirmed closed: 0 or 1, as two open it
  */

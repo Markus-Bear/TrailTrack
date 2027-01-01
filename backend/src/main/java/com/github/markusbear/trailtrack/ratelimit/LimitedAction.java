@@ -7,6 +7,7 @@ public enum LimitedAction {
     REGISTER(true),
     LOGIN(true),
     REPORT(false),
+    VOTE(false),
     CREATE_WALK(false),
     RSVP(false);
 

@@ -13,9 +13,11 @@ import com.github.markusbear.trailtrack.report.ConditionType;
 import com.github.markusbear.trailtrack.report.ReportLocation;
 import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
+import com.github.markusbear.trailtrack.report.ReportVoteRepository;
 import com.github.markusbear.trailtrack.report.Severity;
 import com.github.markusbear.trailtrack.report.SharedReportRow;
 import com.github.markusbear.trailtrack.trail.TrailConditionService.Counted;
+import com.github.markusbear.trailtrack.trail.TrailConditionService.Vote;
 import com.github.markusbear.trailtrack.user.User;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,7 +55,8 @@ class TrailConditionServiceTest {
     }
 
     private final ConditionReportRepository reports = mock(ConditionReportRepository.class);
-    private final TrailConditionService service = new TrailConditionService(reports);
+    private final ReportVoteRepository votes = mock(ReportVoteRepository.class);
+    private final TrailConditionService service = new TrailConditionService(reports, votes);
 
     private static ConditionReport stored(long id, long trailId, ConditionType type, Duration age) {
         Trail trail = new Trail();
@@ -258,6 +261,10 @@ class TrailConditionServiceTest {
      * and trail 9's located reports lie on those paths.
      */
     private static Map<Long, TrailConditions> network(Counted... reports) {
+        return network(List.of(), reports);
+    }
+
+    private static Map<Long, TrailConditions> network(List<Vote> votes, Counted... reports) {
         Map<Long, List<Counted>> applying = new LinkedHashMap<>();
         for (long trail : List.of(9L, 11L, 12L)) {
             applying.put(trail, new ArrayList<>());
@@ -273,7 +280,7 @@ class TrailConditionServiceTest {
                 applying.get(12L).add(report);
             }
         }
-        return TrailConditionService.conditions(applying, NOW);
+        return TrailConditionService.conditions(applying, votes, NOW);
     }
 
     private static TrailConditions on9(Counted... reports) {
@@ -448,11 +455,11 @@ class TrailConditionServiceTest {
         }
         applying.get(12L).add(by(9, on(12, clear(3, 4))));
 
-        Map<Long, TrailConditions> oneSaysOpen = TrailConditionService.conditions(applying, NOW);
+        Map<Long, TrailConditions> oneSaysOpen = TrailConditionService.conditions(applying, List.of(), NOW);
         assertThat(oneSaysOpen.values()).allSatisfy(trail -> assertThat(trail.closed()).isTrue());
 
         applying.get(12L).add(by(10, on(12, clear(4, 3))));
-        Map<Long, TrailConditions> millCleared = TrailConditionService.conditions(applying, NOW);
+        Map<Long, TrailConditions> millCleared = TrailConditionService.conditions(applying, List.of(), NOW);
         assertThat(millCleared.values()).allSatisfy(trail -> assertThat(trail.closed()).isFalse());
         assertThat(millCleared.get(9L).current()).extracting(ReportResponse::id).containsExactly(1L);
     }
@@ -468,6 +475,18 @@ class TrailConditionServiceTest {
         assertThat(afterClear.current()).extracting(ReportResponse::id).containsExactly(3L, 1L);
     }
 
+    private static Vote stillThere(long userId, long reportId, int hoursAgo) {
+        return new Vote(reportId, userId, true, true, NOW.minus(Duration.ofHours(hoursAgo)));
+    }
+
+    private static Vote gone(long userId, long reportId, int hoursAgo) {
+        return new Vote(reportId, userId, true, false, NOW.minus(Duration.ofHours(hoursAgo)));
+    }
+
+    private static Vote byNewAccount(Vote vote) {
+        return new Vote(vote.reportId(), vote.userId(), false, vote.stillThere(), vote.votedAt());
+    }
+
     private static Counted tree(long id, long userId, int hoursAgo, Integer metresNorth) {
         return by(userId, report(id, ConditionType.FALLEN_TREE, Severity.HIGH, hoursAgo, metresNorth));
     }
@@ -477,7 +496,67 @@ class TrailConditionServiceTest {
     }
 
     @Test
-    @DisplayName("two users who report the same problem confirm it, so ending it takes two CLEAR reports")
+    @DisplayName("saying a problem is still there confirms it and counts its lifetime from then")
+    void stillThereConfirmsAndRenews() {
+        Counted old = tree(1, 7, 15 * 24, 0);
+        assertThat(on9(old).current()).isEmpty();
+
+        TrailConditions renewed = network(List.of(stillThere(8, 1, 5 * 24)), old).get(9L);
+
+        ReportResponse tree = renewed.current().getFirst();
+        assertThat(tree.reporters()).isEqualTo(2);
+        assertThat(tree.lastConfirmedAt()).isEqualTo(NOW.minus(Duration.ofDays(5)));
+        assertThat(renewed.recent()).containsExactly(tree);
+        // An answer from after it had expired changes nothing.
+        assertThat(network(List.of(stillThere(8, 1, 12)), old).get(9L).current()).isEmpty();
+        // The reporter can keep it current but not confirm it.
+        assertThat(network(List.of(stillThere(7, 1, 5 * 24)), old).get(9L).current().getFirst().reporters())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a second user saying a closure is still there closes every trail that shows it")
+    void stillThereConfirmsClosures() {
+        Counted closure = by(7, closure(1, 5, 0));
+
+        assertThat(network(List.of(stillThere(8, 1, 2)), closure).values())
+                .allSatisfy(trail -> assertThat(trail.closed()).isTrue());
+        assertThat(network(List.of(byNewAccount(stillThere(8, 1, 2))), closure).values())
+                .allSatisfy(trail -> assertThat(trail.closed()).isFalse());
+    }
+
+    @Test
+    @DisplayName("one user saying it is gone ends a problem nobody confirmed and two end a confirmed one, everywhere")
+    void goneEndsProblems() {
+        Counted tree = tree(1, 7, 6, 0);
+        assertThat(network(List.of(gone(8, 1, 1)), tree).values())
+                .allSatisfy(trail -> assertThat(trail.current()).isEmpty());
+
+        List<Vote> oneSaysGone = List.of(stillThere(8, 1, 5), gone(9, 1, 2));
+        assertThat(network(oneSaysGone, tree).values()).allSatisfy(trail -> {
+            assertThat(ids(trail)).containsExactly(1L);
+            assertThat(trail.current().getFirst().saidGone()).isEqualTo(1);
+        });
+        List<Vote> twoSayGone = List.of(stillThere(8, 1, 5), gone(9, 1, 2), gone(10, 1, 1));
+        assertThat(network(twoSayGone, tree).values())
+                .allSatisfy(trail -> assertThat(trail.current()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("saying a problem is gone also ends other reports of it at that spot, but nothing further along")
+    void goneEndsEveryReportOfTheProblem() {
+        Counted sameTree = tree(1, 7, 6, 0);
+        Counted shown = by(7, on(11, report(2, ConditionType.FALLEN_TREE, Severity.LOW, 5, 30)));
+        Counted anotherTree = tree(3, 7, 4, 400);
+        Counted mud = by(7, report(4, ConditionType.MUD, Severity.LOW, 3, 10));
+
+        assertThat(ids(on9(sameTree, shown, anotherTree, mud))).containsExactly(3L, 4L, 2L);
+        assertThat(ids(network(List.of(gone(8, 2, 1)), sameTree, shown, anotherTree, mud).get(9L)))
+                .containsExactly(3L, 4L);
+    }
+
+    @Test
+    @DisplayName("two users who report the same problem confirm it, so ending it takes two CLEAR reports or answers")
     void twoReportsConfirmAnyProblem() {
         Counted first = tree(1, 7, 6, 0);
         Counted second = tree(2, 8, 5, 40);
@@ -487,7 +566,25 @@ class TrailConditionServiceTest {
         assertThat(oneClear.current().getFirst().reporters()).isEqualTo(2);
         assertThat(oneClear.current().getFirst().saidGone()).isEqualTo(1);
 
-        assertThat(ids(on9(first, second, by(9, clear(3, 3)), by(10, clear(4, 2))))).containsExactly(4L);
+        // The second can be an answer instead, but not from the same user.
+        assertThat(ids(network(List.of(gone(9, 2, 1)), first, second, by(9, clear(3, 3))).get(9L)))
+                .containsExactly(2L);
+        assertThat(ids(network(List.of(gone(10, 2, 1)), first, second, by(9, clear(3, 3))).get(9L)))
+                .containsExactly(3L);
+    }
+
+    @Test
+    @DisplayName("a new account's answer changes nothing, except that it can end its own unconfirmed report")
+    void newAccountsAnswersDoNotCount() {
+        Counted trusted = tree(1, 7, 6, 0);
+        Counted own = byNewAccount(8, report(2, ConditionType.MUD, Severity.LOW, 5, 500));
+        List<Vote> answers = List.of(byNewAccount(gone(8, 1, 2)), byNewAccount(gone(8, 2, 2)));
+
+        assertThat(ids(network(answers, trusted, own).get(9L))).containsExactly(1L);
+        assertThat(ids(network(List.of(stillThere(9, 2, 4), stillThere(10, 2, 3), byNewAccount(gone(8, 2, 2))),
+                own).get(9L))).containsExactly(2L);
+        assertThat(network(List.of(byNewAccount(stillThere(8, 1, 2))), trusted).get(9L).current().getFirst()
+                .reporters()).isEqualTo(1);
     }
 
     @Test
@@ -496,7 +593,17 @@ class TrailConditionServiceTest {
         Counted tree = tree(1, 7, 6, 0);
         Counted smaller = byNewAccount(9, report(2, ConditionType.FALLEN_TREE, Severity.LOW, 1, 10));
 
-        assertThat(ids(on9(tree, tree(3, 8, 5, 0), smaller))).containsExactly(3L);
+        assertThat(ids(network(List.of(stillThere(8, 1, 5)), tree, smaller).get(9L))).containsExactly(1L);
+    }
+
+    @Test
+    @DisplayName("a problem seen after a CLEAR was made comes back, even if the CLEAR arrived later")
+    void answerNewerThanAClearBringsTheProblemBack() {
+        Counted tree = tree(1, 7, 6, 0);
+        Counted sentLate = by(9, clear(2, 4));
+
+        assertThat(ids(on9(tree, sentLate))).containsExactly(2L);
+        assertThat(ids(network(List.of(stillThere(8, 1, 3)), tree, sentLate).get(9L))).containsExactly(1L);
     }
 
     @Test

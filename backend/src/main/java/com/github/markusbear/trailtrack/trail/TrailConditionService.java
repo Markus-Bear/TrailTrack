@@ -6,6 +6,8 @@ import com.github.markusbear.trailtrack.report.ConditionType;
 import com.github.markusbear.trailtrack.report.ReportLocation;
 import com.github.markusbear.trailtrack.report.ReportResponse;
 import com.github.markusbear.trailtrack.report.ReportStatus;
+import com.github.markusbear.trailtrack.report.ReportVote;
+import com.github.markusbear.trailtrack.report.ReportVoteRepository;
 import com.github.markusbear.trailtrack.report.SharedReportRow;
 import com.github.markusbear.trailtrack.user.User;
 import java.time.Duration;
@@ -32,9 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
  * on, and every trail that shows it uses that result.
  *
  * A problem is confirmed once two different users have reported it at the same
- * spot. A CLEAR report is about every report made on its own trail before it.
- * One user ends a problem that is not confirmed and it takes two to end one
- * that is.
+ * spot or said it is still there, which also keeps it current for longer. A
+ * CLEAR report is about every report made on its own trail before it. Saying a
+ * problem is gone is about every report of it at that spot. One user ends a
+ * problem that is not confirmed and it takes two to end one that is.
  *
  * Only accounts at least a day old at the time count. A newer one can end only
  * its own user's reports, while they are not confirmed.
@@ -49,17 +52,19 @@ public class TrailConditionService {
     static final Duration TRUSTED_ACCOUNT_AGE = Duration.ofHours(24);
 
     private final ConditionReportRepository reportRepository;
+    private final ReportVoteRepository voteRepository;
 
-    public TrailConditionService(ConditionReportRepository reportRepository) {
+    public TrailConditionService(ConditionReportRepository reportRepository, ReportVoteRepository voteRepository) {
         this.reportRepository = reportRepository;
+        this.voteRepository = voteRepository;
     }
 
     /**
      * @param user a user
-     * @param at when they reported something
+     * @param at when they reported or answered something
      * @return whether their account was old enough then for it to count
      */
-    static boolean isTrusted(User user, Instant at) {
+    public static boolean isTrusted(User user, Instant at) {
         return user.getCreatedAt() != null && !user.getCreatedAt().plus(TRUSTED_ACCOUNT_AGE).isAfter(at);
     }
 
@@ -84,16 +89,34 @@ public class TrailConditionService {
         }
     }
 
+    /**
+     * A user's answer to whether a problem is still there.
+     *
+     * @param reportId the report they answered about
+     * @param userId the user
+     * @param trusted whether the account was old enough then to count
+     * @param stillThere true for "still there", false for "it's gone"
+     * @param votedAt when they answered
+     */
+    record Vote(long reportId, long userId, boolean trusted, boolean stillThere, Instant votedAt) {
+
+        static Vote of(ReportVote vote) {
+            return new Vote(vote.getReport().getId(), vote.getUser().getId(),
+                    isTrusted(vote.getUser(), vote.getVotedAt()), vote.isStillThere(), vote.getVotedAt());
+        }
+    }
+
     /** A reported problem, with what has been said about it so far. */
     private static final class Problem {
 
         private final Counted counted;
 
-        /** The trusted users who reported it. */
+        /** The trusted users who reported it or said it is still there. */
         private final Set<Long> seenBy = new HashSet<>();
 
         /** The trusted users who said it is gone since it was confirmed. */
         private final Set<Long> goneBy = new HashSet<>();
+        private Instant lastConfirmedAt;
         private int reporters;
 
         private Problem(Counted counted) {
@@ -119,24 +142,36 @@ public class TrailConditionService {
             return reporters >= TrailConditions.REPORTERS_TO_CLOSE;
         }
 
-        /** Whether it has not expired at a time. */
+        /** Whether it has not expired at a time, counting from when it was last seen. */
         private boolean isCurrent(Instant at) {
-            return counted.report().conditionType().isCurrent(counted.report().reportedAt(), at);
+            Instant seenAt = lastConfirmedAt == null ? counted.report().reportedAt() : lastConfirmedAt;
+            return counted.report().conditionType().isCurrent(seenAt, at);
         }
 
         private ReportResponse response() {
-            return counted.report().with(reporters, goneBy.size());
+            return counted.report().with(reporters, lastConfirmedAt, goneBy.size());
         }
     }
 
     /**
-     * What the reports add up to.
+     * What the reports and answers add up to.
      *
      * @param known every reported problem, by its report's id
      * @param open the ids of those nobody has ended, expired or not
      * @param current those that are open and have not expired
      */
     private record Problems(Map<Long, Problem> known, Set<Long> open, List<Problem> current) {
+    }
+
+    /**
+     * The reports and answers that decide the conditions of some trails.
+     *
+     * @param applying for each trail, the reports that apply to it: its own,
+     *        CLEAR reports included, and the located reports of other trails
+     *        on the paths it shares. Every trail a report was made on is a key.
+     * @param votes the answers about those reports
+     */
+    private record Evidence(Map<Long, List<Counted>> applying, List<Vote> votes) {
     }
 
     /**
@@ -149,16 +184,30 @@ public class TrailConditionService {
             return Map.of();
         }
         Instant now = Instant.now();
-        Map<Long, TrailConditions> conditions = conditions(load(trailIds, now), now);
+        Evidence evidence = load(trailIds, now);
+        Map<Long, TrailConditions> conditions = conditions(evidence.applying(), evidence.votes(), now);
         conditions.keySet().retainAll(trailIds);
         return conditions;
+    }
+
+    /**
+     * @param reportId a report
+     * @param trailId the trail it was made on
+     * @return whether it is a problem that has not expired or been ended
+     */
+    @Transactional(readOnly = true)
+    public boolean isCurrentProblem(long reportId, long trailId) {
+        Instant now = Instant.now();
+        Evidence evidence = load(List.of(trailId), now);
+        return problems(evidence.applying(), evidence.votes(), now).current().stream()
+                .anyMatch(problem -> problem.id() == reportId);
     }
 
     /**
      * Loads the reports that apply to the trails and to every trail those
      * reports were made on, as what happens to a report is decided there.
      */
-    private Map<Long, List<Counted>> load(Collection<Long> trailIds, Instant now) {
+    private Evidence load(Collection<Long> trailIds, Instant now) {
         Instant since = now.minus(ConditionType.LONGEST_LIFETIME);
         Map<Long, Counted> byId = new HashMap<>();
         Map<Long, Set<Long>> applying = new HashMap<>();
@@ -180,7 +229,9 @@ public class TrailConditionService {
         }
         Map<Long, List<Counted>> reports = new HashMap<>();
         applying.forEach((trailId, ids) -> reports.put(trailId, ids.stream().map(byId::get).toList()));
-        return reports;
+        List<Vote> votes = byId.isEmpty() ? List.of()
+                : voteRepository.findForReports(byId.keySet()).stream().map(Vote::of).toList();
+        return new Evidence(reports, votes);
     }
 
     /**
@@ -190,19 +241,22 @@ public class TrailConditionService {
      *        CLEAR reports included, and the located reports of other trails
      *        on the paths it shares. Every trail a report was made on must be
      *        a key.
+     * @param votes the answers about those reports
      * @param now the time to check expiry against
      * @return the conditions of each trail, by its id
      */
-    static Map<Long, TrailConditions> conditions(Map<Long, ? extends Collection<Counted>> applying, Instant now) {
-        Problems problems = problems(applying, now);
+    static Map<Long, TrailConditions> conditions(Map<Long, ? extends Collection<Counted>> applying,
+                                                 Collection<Vote> votes, Instant now) {
+        Problems problems = problems(applying, votes, now);
         Map<Long, TrailConditions> conditions = new HashMap<>();
         applying.forEach((trailId, reports) -> conditions.put(trailId,
                 conditionsOf(trailId, reports, problems, now)));
         return conditions;
     }
 
-    /** Goes through the reports in the order they were made. */
-    private static Problems problems(Map<Long, ? extends Collection<Counted>> applying, Instant now) {
+    /** Goes through the reports and answers in the order they were made. */
+    private static Problems problems(Map<Long, ? extends Collection<Counted>> applying, Collection<Vote> votes,
+                                     Instant now) {
         Map<Long, Set<Long>> idsOnTrail = new HashMap<>();
         Map<Long, Counted> reports = new HashMap<>();
         applying.forEach((trailId, onTrail) -> {
@@ -212,10 +266,11 @@ public class TrailConditionService {
         Map<Long, Problem> known = new HashMap<>();
         Map<Long, Problem> open = new LinkedHashMap<>();
 
-        reports.values().stream()
-                .sorted(Comparator.comparing((Counted counted) -> counted.report().reportedAt())
-                        .thenComparing(counted -> counted.report().id()))
-                .forEach(report -> {
+        record Event(Instant at, long id, Runnable apply) {
+        }
+        List<Event> events = new ArrayList<>();
+        reports.values().forEach(report -> events.add(new Event(report.report().reportedAt(), report.report().id(),
+                () -> {
                     long trailId = report.report().trailId();
                     if (!report.is(ConditionType.CLEAR)) {
                         Problem problem = new Problem(report);
@@ -226,7 +281,32 @@ public class TrailConditionService {
                     List<Problem> then = currentOn(idsOnTrail.get(trailId), open, report.report().reportedAt());
                     open.values().removeIf(problem -> problem.trailId() == trailId
                             && isEndedBy(report.userId(), report.trusted(), problem, then));
-                });
+                })));
+        votes.forEach(vote -> events.add(new Event(vote.votedAt(), Long.MAX_VALUE, () -> {
+            Problem problem = known.get(vote.reportId());
+            if (problem == null || !problem.isCurrent(vote.votedAt())) {
+                return;
+            }
+            if (vote.stillThere()) {
+                if (vote.trusted()) {
+                    problem.seenBy.add(vote.userId());
+                    problem.lastConfirmedAt = vote.votedAt();
+                    // Seen after a CLEAR that was made earlier but only sent later.
+                    if (open.putIfAbsent(problem.id(), problem) == null) {
+                        problem.goneBy.clear();
+                    }
+                }
+            } else if (open.containsKey(problem.id())) {
+                long trailId = problem.trailId();
+                List<Problem> then = currentOn(idsOnTrail.get(trailId), open, vote.votedAt());
+                then.stream()
+                        .filter(other -> isSameProblem(problem, other, trailId))
+                        .filter(other -> isEndedBy(vote.userId(), vote.trusted(), other, then))
+                        .forEach(other -> open.remove(other.id()));
+            }
+        })));
+        events.stream().sorted(Comparator.comparing(Event::at).thenComparing(Event::id))
+                .forEach(event -> event.apply().run());
 
         List<Problem> current = open.values().stream().filter(problem -> problem.isCurrent(now)).toList();
         // Each problem counts its reporters on the trail it was reported on.
@@ -262,7 +342,7 @@ public class TrailConditionService {
 
     /**
      * Counts the different trusted users who reported a problem at the same
-     * spot as one.
+     * spot as one or said it is still there.
      *
      * @param problem the problem
      * @param onTrail the open problems on the trail it was reported on
@@ -378,7 +458,7 @@ public class TrailConditionService {
         long trailId = newestFirst.getFirst().trailId();
         return conditions(Map.of(trailId, newestFirst.stream()
                 .map(report -> new Counted(report, report.id(), true))
-                .toList()), now).get(trailId).current();
+                .toList()), List.of(), now).get(trailId).current();
     }
 
     private static boolean replaces(ReportResponse newer, ReportResponse older) {

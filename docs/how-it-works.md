@@ -28,15 +28,33 @@ network does.
 Matched against OpenStreetMap, the network has 99.5% precision and 98.8%
 recall ([evaluation](../evaluation/network-matching/RESULTS.md)).
 
+## Confirming reports
+
+Walkers can answer whether a reported problem is still there. The same rules
+apply to every kind of problem:
+
+- **Confirmed:** two different users have reported it at the same spot (within
+  100 m) or said it is still there.
+- **Still there** counts the problem's lifetime from that moment, so it stays
+  up for as long as walkers keep seeing it.
+- **It's gone** ends every report of that problem at that spot, on every trail
+  that shows it. One user ends a problem that is not confirmed. A confirmed one
+  needs two.
+- **A clear report** does the same for every problem reported on its own trail.
+- **New accounts** do not count until they are a day old. They can only end
+  their own reports, while nobody has confirmed them.
+
+Each user has one answer per report and a new one replaces it.
+
 ## Closures
 
 A closure is confirmed once two different users have reported a closure at
-the same spot (within 100 m), on the trail it was made on or on a path that
-trail shares. A closure without a location covers the whole trail, so it is at
-the same spot as every closure on that trail. More reports from one user count
-once, and only accounts that were a day old when they reported count, so new
-accounts cannot close a trail. A trail counts as closed while it shows a
-confirmed closure, its own or one on a path it shares.
+the same spot (within 100 m) or said it is still there, on the trail it was
+made on or on a path that trail shares. A closure without a location covers the
+whole trail, so it is at the same spot as every closure on that trail. More
+reports from one user count once, and only accounts that were a day old when
+they reported count, so new accounts cannot close a trail. A trail counts as
+closed while it shows a confirmed closure, its own or one on a path it shares.
 
 Only a report from an account at least a day old can be the centre of a
 group. For example, two reports 180 m apart stay separate if a new account
@@ -47,8 +65,8 @@ Until then a closure shows as a condition that is not confirmed. Whether a
 report is confirmed or ended is decided on the trail it was made on, and every
 trail that shows it agrees. A clear report ends only the reports made on its
 own trail, wherever they show. A confirmed closure needs clear reports from two
-different users to end, or expires after 30 days. A clear report from an
-account less than a day old ends only that user's own reports.
+different users to end, or answers from two that it is gone, or expires after
+30 days.
 
 ## Reports without a signal
 

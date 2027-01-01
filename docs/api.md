@@ -17,6 +17,11 @@ condition** is the first in that order. A closure is always `HIGH` and needs
 no `severity`. `closed` and `closureReporters` say whether a trail counts as
 closed (see [Closures](how-it-works.md#closures)).
 
+Each condition has `reporters` (how many different users have seen it),
+`lastConfirmedAt` (when one last said it is still there, or null) and
+`saidGone` (1 once a user says a confirmed problem is gone). See
+[Confirming reports](how-it-works.md#confirming-reports).
+
 ## Auth
 
 | Method | Path | Login | Description |
@@ -33,6 +38,7 @@ closed (see [Closures](how-it-works.md#closures)).
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=&difficulty=` | No | Trails by name, by one or more difficulties (`Easy`, `Moderate`, `Challenging`) and/or within a radius of a position, nearest first. Each has its worst condition, how many more it has, `closed` and `closureReporters` |
 | GET | `/api/trails/{id}` | No | One trail's details, current conditions, reports that have not expired, the routes it shares path with, `closed`, `closureReporters` and `openReporters`. Reports include located reports from other routes on the same stretch of path, until the route they were made on ends them (see [Closures](how-it-works.md#closures)) |
 | POST | `/api/trails/{id}/reports` | Yes | Reports a trail's condition, optionally with a `location` within 100 m of the trail. The location is stored snapped onto the trail and ignored for `CLEAR`. A report sent later can say when it was made in `reportedAt`, up to 30 days ago. Its lifetime counts from then. Sending the same `clientRef` again returns the stored report |
+| PUT | `/api/reports/{id}/vote` | Yes | Says whether a reported problem is still there, with `stillThere` true or false. A new answer replaces the user's old one. The reply's `counted` is false for an account less than a day old. 409 if the report has expired or was ended, 404 if it was taken down |
 
 ## Walks
 
@@ -66,6 +72,7 @@ and a `Retry-After` header in seconds.
 | Registering | 20 an hour | Network address |
 | Logging in | 30 in 15 minutes | Network address |
 | Reporting a condition | 15 an hour | User |
+| Saying whether a problem is still there | 30 an hour | User |
 | Organising a walk | 10 an hour | User |
 | Answering or leaving walks | 30 an hour | User |
 
