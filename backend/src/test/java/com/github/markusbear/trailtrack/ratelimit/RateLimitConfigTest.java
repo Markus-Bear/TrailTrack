@@ -7,6 +7,8 @@ import com.github.markusbear.trailtrack.auth.AuthController;
 import com.github.markusbear.trailtrack.auth.AuthService;
 import com.github.markusbear.trailtrack.report.ReportController;
 import com.github.markusbear.trailtrack.report.ReportService;
+import com.github.markusbear.trailtrack.report.ReportVoteController;
+import com.github.markusbear.trailtrack.report.ReportVoteService;
 import com.github.markusbear.trailtrack.security.WithApiSecurity;
 import com.github.markusbear.trailtrack.walk.WalkBrowseService;
 import com.github.markusbear.trailtrack.walk.WalkController;
@@ -24,11 +26,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest(controllers = {AuthController.class, ReportController.class, WalkController.class}, properties = {
+@WebMvcTest(controllers = {AuthController.class, ReportController.class, ReportVoteController.class,
+        WalkController.class}, properties = {
         "trailtrack.rate-limit.enabled=true",
         "trailtrack.rate-limit.actions.register.max=1",
         "trailtrack.rate-limit.actions.login.max=1",
         "trailtrack.rate-limit.actions.report.max=1",
+        "trailtrack.rate-limit.actions.vote.max=1",
         "trailtrack.rate-limit.actions.create-walk.max=1",
         "trailtrack.rate-limit.actions.rsvp.max=2"})
 @WithApiSecurity
@@ -44,6 +48,9 @@ class RateLimitConfigTest {
 
     @MockitoBean
     private ReportService reportService;
+
+    @MockitoBean
+    private ReportVoteService voteService;
 
     @MockitoBean
     private WalkService walkService;
@@ -100,6 +107,15 @@ class RateLimitConfigTest {
             assertThat(asUser("5", HttpMethod.POST, path)).hasStatus(429);
             assertThat(asUser("6", HttpMethod.POST, path)).hasStatus(429);
         }
+    }
+
+    @Test
+    @DisplayName("answers about reports have a limit of their own, whichever report they are about")
+    void votesAreLimited() {
+        assertThat(asUser("5", HttpMethod.POST, "/api/trails/9/reports")).hasStatus(400);
+        assertThat(asUser("5", HttpMethod.PUT, "/api/reports/1/vote")).hasStatus(400);
+        assertThat(asUser("5", HttpMethod.PUT, "/api/reports/2/vote")).hasStatus(429);
+        assertThat(asUser("6", HttpMethod.PUT, "/api/reports/2/vote")).hasStatus(400);
     }
 
     @Test

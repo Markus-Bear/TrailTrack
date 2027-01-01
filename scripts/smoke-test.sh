@@ -219,6 +219,10 @@ check_writing() {
   call POST "/api/trails/$trail/reports" "$mary" "{\"conditionType\": \"MUD\", \"severity\": \"LOW\",
     \"clientRef\": \"$(new_uuid)\", \"location\": {\"latitude\": 52, \"longitude\": -9}}"
   check "a location far from the trail is refused" 400 "$status"
+  call PUT "/api/reports/$id/vote" "" '{"stillThere": true}'
+  check "a guest cannot say whether it is still there" 401 "$status"
+  call PUT "/api/reports/$id/vote" "$mary" '{"stillThere": true}'
+  check "a user can, but a new account does not count" "200 false" "$status $(json .counted)"
 
   echo "Community walks"
   local walk new_walk
