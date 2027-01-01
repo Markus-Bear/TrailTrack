@@ -8,13 +8,26 @@ void main() {
   late Directory folder;
 
   setUp(() async => folder = await Directory.systemTemp.createTemp('trails'));
-  tearDown(() => folder.delete(recursive: true));
 
   /// Opens the database file as a new launch of the app would.
   SqliteTrailStore open() => SqliteTrailStore(
     factory: databaseFactoryFfiNoIsolate,
     path: '${folder.path}/trails.db',
   );
+
+  /// Closes the database file, which Windows needs before it can be deleted.
+  Future<void> close() async {
+    // Opening the same path again gives the connection that is already open.
+    final database = await databaseFactoryFfiNoIsolate.openDatabase(
+      '${folder.path}/trails.db',
+    );
+    await database.close();
+  }
+
+  tearDown(() async {
+    await close();
+    await folder.delete(recursive: true);
+  });
 
   test('there are no trails before any are saved', () async {
     expect(await open().load(), isNull);
@@ -32,6 +45,7 @@ void main() {
       savedAt: DateTime(2026, 12, 1),
     ));
     await open().save((features: features, savedAt: savedAt));
+    await close();
 
     final read = await open().load();
 
