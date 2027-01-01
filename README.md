@@ -25,10 +25,10 @@ with a demo video, screenshots, the roadmap and each release's poster.
 
 ## Status
 
-[v0.1](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.1) is the latest
-release. The features below are on `main` for testing ahead of v0.2 in January 2027.
+[v0.2](https://github.com/Markus-Bear/TrailTrack/releases/tag/v0.2) is the latest
+release (January 2027).
 
-**v0.2 (Iteration 2), in testing:**
+**v0.2 (Iteration 2), done:**
 
 - Shared path network: routes that share a stretch of path share its located
   reports. Matched against OpenStreetMap with 99.5% precision and 98.8% recall
