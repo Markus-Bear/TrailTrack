@@ -16,7 +16,6 @@ class _NoTrails extends TrailApi {
   Future<List<Trail>> fetchTrails() async => [];
 }
 
-/// Opens the app's Profile tab with [reports] waiting on the phone.
 Future<InMemoryReportQueue> _open(
   WidgetTester tester,
   List<WaitingReport> reports, {

@@ -291,7 +291,6 @@ public class TrailConditionService {
                 if (vote.trusted()) {
                     problem.seenBy.add(vote.userId());
                     problem.lastConfirmedAt = vote.votedAt();
-                    // Seen after a CLEAR that was made earlier but only sent later.
                     if (open.putIfAbsent(problem.id(), problem) == null) {
                         problem.goneBy.clear();
                     }
@@ -309,7 +308,6 @@ public class TrailConditionService {
                 .forEach(event -> event.apply().run());
 
         List<Problem> current = open.values().stream().filter(problem -> problem.isCurrent(now)).toList();
-        // Each problem counts its reporters on the trail it was reported on.
         current.forEach(problem -> problem.reporters =
                 reporters(problem, currentOn(idsOnTrail.get(problem.trailId()), open, now)));
         return new Problems(known, open.keySet(), current);
@@ -349,7 +347,6 @@ public class TrailConditionService {
      * @return the number of different trusted users
      */
     private static int reporters(Problem problem, List<Problem> onTrail) {
-        // A report only new accounts have seen must not link two groups of trusted reports.
         if (problem.seenBy.isEmpty()) {
             return 0;
         }
@@ -376,7 +373,6 @@ public class TrailConditionService {
     private static TrailConditions conditionsOf(long trailId, Collection<Counted> reports, Problems problems,
                                                 Instant now) {
         Set<Long> ids = reports.stream().map(r -> r.report().id()).collect(Collectors.toSet());
-        // Choose the best supported report before a newer one nearby can hide it.
         List<Problem> current = problems.current().stream()
                 .filter(problem -> ids.contains(problem.id()))
                 .sorted(Comparator.comparing(Problem::isConfirmed)
@@ -422,7 +418,6 @@ public class TrailConditionService {
                             && newest.conditionType().isCurrent(newest.reportedAt(), now))
                     .ifPresent(worstFirst::add);
         }
-        // Keep closures in support order. Sort other conditions by severity, then the newest.
         worstFirst.sort(Comparator
                 .comparing((ReportResponse report) -> report.conditionType() == ConditionType.CLOSURE)
                 .thenComparing(report -> report.conditionType() == ConditionType.CLOSURE ? null : report.severity(),

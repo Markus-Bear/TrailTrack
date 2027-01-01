@@ -22,7 +22,6 @@ Future<AuthViewModel> _loggedIn([InMemorySessionStore? store]) async {
   return auth;
 }
 
-/// The form for one trail, opened by the test hiker unless [auth] is given.
 Future<ReportViewModel> _model({
   required FakeReportApi api,
   AuthViewModel? auth,

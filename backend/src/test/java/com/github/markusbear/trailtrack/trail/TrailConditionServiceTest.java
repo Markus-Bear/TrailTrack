@@ -507,9 +507,7 @@ class TrailConditionServiceTest {
         assertThat(tree.reporters()).isEqualTo(2);
         assertThat(tree.lastConfirmedAt()).isEqualTo(NOW.minus(Duration.ofDays(5)));
         assertThat(renewed.recent()).containsExactly(tree);
-        // An answer from after it had expired changes nothing.
         assertThat(network(List.of(stillThere(8, 1, 12)), old).get(9L).current()).isEmpty();
-        // The reporter can keep it current but not confirm it.
         assertThat(network(List.of(stillThere(7, 1, 5 * 24)), old).get(9L).current().getFirst().reporters())
                 .isEqualTo(1);
     }
@@ -566,7 +564,6 @@ class TrailConditionServiceTest {
         assertThat(oneClear.current().getFirst().reporters()).isEqualTo(2);
         assertThat(oneClear.current().getFirst().saidGone()).isEqualTo(1);
 
-        // The second can be an answer instead, but not from the same user.
         assertThat(ids(network(List.of(gone(9, 2, 1)), first, second, by(9, clear(3, 3))).get(9L)))
                 .containsExactly(2L);
         assertThat(ids(network(List.of(gone(10, 2, 1)), first, second, by(9, clear(3, 3))).get(9L)))

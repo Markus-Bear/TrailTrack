@@ -101,7 +101,6 @@ class ReportApi {
       throw ApiException(switch (e) {
         ApiException(noConnection: true) => 'No connection, try again.',
         ApiException(loginNeeded: true) => e.message,
-        // Too many answers: the message says how long to wait.
         ApiException(statusCode: 429) => e.message,
         ApiException(statusCode: 404 || 409) =>
           'This report is no longer current.',

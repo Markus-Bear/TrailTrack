@@ -403,7 +403,6 @@ class LocatedReportIntegrationTest {
         assertThat(onMap(sharing).closed()).isTrue();
         assertThat(trailDetailService.getTrailDetail(sharing).openReporters()).isEqualTo(1);
 
-        // The reporter's own answer is the second.
         voteService.vote(closure, userId, false);
         assertThat(onMap(main).worstCondition()).isNull();
         assertThat(onMap(sharing).worstCondition()).isNull();
@@ -421,7 +420,6 @@ class LocatedReportIntegrationTest {
         voteService.vote(tree, otherUserId, true);
         assertThat(worstOnMap(sharing).reporters()).isEqualTo(2);
 
-        // Taking the confirmation back leaves one reporter, so this answer ends it.
         voteService.vote(tree, otherUserId, false);
         assertThat(worstOnMap(main)).isNull();
         assertThat(worstOnMap(sharing)).isNull();

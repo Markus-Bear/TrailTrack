@@ -115,7 +115,6 @@ class WaitingReports extends ChangeNotifier {
     var wait = _retryAfter;
     try {
       for (final report in _unsent) {
-        // The user may have logged out or removed it since.
         if (_auth.user?.id != userId) break;
         if (!_reports.contains(report)) continue;
         try {

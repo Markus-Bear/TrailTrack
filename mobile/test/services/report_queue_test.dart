@@ -14,15 +14,12 @@ void main() {
 
   setUp(() async => folder = await Directory.systemTemp.createTemp('reports'));
 
-  /// Opens the database file as a new launch of the app would.
   SqliteReportQueue open() => SqliteReportQueue(
     factory: databaseFactoryFfiNoIsolate,
     path: '${folder.path}/reports.db',
   );
 
-  /// Closes the database file, which Windows needs before it can be deleted.
   Future<void> close() async {
-    // Opening the same path again gives the connection that is already open.
     final database = await databaseFactoryFfiNoIsolate.openDatabase(
       '${folder.path}/reports.db',
     );

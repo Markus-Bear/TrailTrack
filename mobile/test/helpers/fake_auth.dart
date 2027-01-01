@@ -90,8 +90,6 @@ class FakeAuthApi extends AuthApi {
   }) => _answer('register $displayName $email');
 }
 
-/// Provides [auth], or a guest session, and [waiting], or no waiting reports,
-/// to [child].
 Widget withAuth(Widget child, {AuthViewModel? auth, WaitingReports? waiting}) {
   final login =
       auth ?? AuthViewModel(api: FakeAuthApi(), store: InMemorySessionStore());

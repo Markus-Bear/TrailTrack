@@ -172,7 +172,6 @@ class _TrailDetailView extends StatelessWidget {
       ),
     );
     if (message == null) return;
-    // A changed answer must not wait behind the message about the first one.
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -650,7 +649,6 @@ class _StillThere extends StatelessWidget {
       return Semantics(
         selected: chosen,
         child: chosen
-            // Does nothing when tapped, but a disabled button is hard to read.
             ? FilledButton.tonalIcon(
                 onPressed: () {},
                 icon: const Icon(Icons.check),
