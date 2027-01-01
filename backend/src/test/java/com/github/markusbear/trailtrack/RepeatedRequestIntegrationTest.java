@@ -90,7 +90,7 @@ class RepeatedRequestIntegrationTest {
     @DisplayName("a report is stored once and every request gets it back")
     void reportIsStoredOnce() throws Exception {
         SubmitReportRequest report = new SubmitReportRequest(ConditionType.MUD, Severity.LOW, null,
-                UUID.randomUUID(), null);
+                UUID.randomUUID(), null, null);
 
         List<ReportService.SubmitResult> results = atOnce(() -> reportService.submit(trailId, userId, report));
 

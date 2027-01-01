@@ -197,4 +197,19 @@ void main() {
       expect(requests, 1);
     },
   );
+
+  test('fetchRoute works without a signal once the map has loaded', () async {
+    var online = true;
+    final api = TrailApi(
+      baseUrl: 'http://route-offline.test',
+      client: MockClient((_) async {
+        if (!online) throw http.ClientException('No signal');
+        return http.Response(jsonEncode(body), 200);
+      }),
+    );
+    await api.fetchTrails();
+    online = false;
+
+    expect(await api.fetchRoute(1), isNotEmpty);
+  });
 }

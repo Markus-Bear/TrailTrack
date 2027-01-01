@@ -55,8 +55,9 @@ public class ReportService {
      * @throws TrailNotFoundException if there is no such trail
      * @throws ErrorResponseException 409 if another user's report already uses
      *         the clientRef, or 401 if the user's account no longer exists
-     * @throws InvalidFieldException if an OTHER report has no note, or the
-     *         location is more than 100 m from the trail
+     * @throws InvalidFieldException if an OTHER report has no note, the
+     *         location is more than 100 m from the trail or the report was made
+     *         too long ago to matter
      */
     public SubmitResult submit(long trailId, long userId, SubmitReportRequest request) {
         if (request.conditionType() == ConditionType.OTHER && (request.note() == null || request.note().isBlank())) {
@@ -98,13 +99,30 @@ public class ReportService {
         });
         report.setNote(request.note() == null || request.note().isBlank() ? null : request.note().trim());
         report.setStatus(ReportStatus.OPEN);
-        report.setReportedAt(Instant.now());
+        report.setReportedAt(madeAt(request.reportedAt()));
         report.setClientRef(request.clientRef());
         // A CLEAR report is about the whole trail, so a location would only make it look like a hazard.
         if (request.location() != null && request.conditionType() != ConditionType.CLEAR) {
             report.setHazardLocation(snap(trailId, request.location()));
         }
         return new SubmitResult(ReportResponse.from(reportRepository.save(report)), true);
+    }
+
+    /**
+     * @param reportedAt when the phone says the report was made, or null for now
+     * @return that time, or now if the phone's clock is ahead
+     * @throws InvalidFieldException if no report that old can still be current
+     */
+    private static Instant madeAt(Instant reportedAt) {
+        Instant now = Instant.now();
+        if (reportedAt == null || reportedAt.isAfter(now)) {
+            return now;
+        }
+        if (reportedAt.isBefore(now.minus(ConditionType.LONGEST_LIFETIME))) {
+            throw new InvalidFieldException("reportedAt", "The report is more than "
+                    + ConditionType.LONGEST_LIFETIME.toDays() + " days old");
+        }
+        return reportedAt;
     }
 
     /**

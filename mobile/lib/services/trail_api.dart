@@ -27,13 +27,19 @@ class TrailApi {
 
   final ApiClient _api;
 
-  /// Fetches every trail for display on the map.
+  /// Fetches every trail for display on the map, and keeps their routes for
+  /// [fetchRoute].
   ///
   /// @return the trails, ordered by name
   /// @throws TrailApiException if the backend cannot be reached or responds
   ///         with an error
   Future<List<Trail>> fetchTrails() async {
-    return _get('/api/trails', readObject(Trail.listFromFeatureCollection));
+    final trails = await _get(
+      '/api/trails',
+      readObject(Trail.listFromFeatureCollection),
+    );
+    _routeCache[_api.baseUrl] = Future.value(trails);
+    return trails;
   }
 
   /// The route of one trail, from the same data as the map. The trails are

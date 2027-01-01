@@ -24,6 +24,7 @@ class FakeReportApi extends ReportApi {
     required String? note,
     required String clientRef,
     LatLng? location,
+    DateTime? reportedAt,
   }) async {
     sent.add({
       'trailId': trailId,
@@ -33,6 +34,7 @@ class FakeReportApi extends ReportApi {
       'note': note,
       'clientRef': clientRef,
       'location': location,
+      'reportedAt': reportedAt,
     });
     await hold?.future;
     if (errors.isNotEmpty) throw errors.removeAt(0);

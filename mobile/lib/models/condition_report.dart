@@ -84,10 +84,7 @@ class ConditionReport {
 
   /// e.g. "Fallen tree, high", "Closure" or "Clear". A closure always stops
   /// walkers, so its severity is left out.
-  String get summary =>
-      severity == null || conditionType == ConditionType.closure
-      ? conditionType.label
-      : '${conditionType.label}, ${severity!.label.toLowerCase()}';
+  String get summary => conditionSummary(conditionType, severity);
 
   /// Orders reports like the backend does: closures first, then the highest
   /// severity, then the newest.
@@ -129,6 +126,15 @@ class ConditionReport {
     );
   }
 }
+
+/// Describes a condition, e.g. "Fallen tree, high", "Closure" or "Clear".
+///
+/// @param type what was found
+/// @param severity how bad it is, left out for a closure
+String conditionSummary(ConditionType type, Severity? severity) =>
+    severity == null || type == ConditionType.closure
+    ? type.label
+    : '${type.label}, ${severity.label.toLowerCase()}';
 
 /// How long ago something happened, e.g. "just now", "3 hours ago",
 /// "yesterday" or "4 days ago".

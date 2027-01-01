@@ -22,6 +22,7 @@ class ReportApi {
   /// @param severity ignored for clear reports
   /// @param clientRef a UUID made once per report, see [newClientRef]
   /// @param location optional: where on the trail the problem is
+  /// @param reportedAt when the report was made, if it is sent later
   /// @return the stored report
   /// @throws ApiException if the report is rejected, the login has expired or
   ///         the server cannot be reached
@@ -33,6 +34,7 @@ class ReportApi {
     required String? note,
     required String clientRef,
     LatLng? location,
+    DateTime? reportedAt,
   }) async {
     try {
       return await _api.sendParsed(
@@ -51,6 +53,8 @@ class ReportApi {
               'latitude': location.latitude,
               'longitude': location.longitude,
             },
+          if (reportedAt != null)
+            'reportedAt': reportedAt.toUtc().toIso8601String(),
         },
       );
     } on ApiException catch (e) {
@@ -64,6 +68,7 @@ class ReportApi {
           ApiException(statusCode: 404) => 'This trail is no longer available.',
           _ =>
             e.fieldErrors['location'] ??
+                e.fieldErrors['reportedAt'] ??
                 'The report could not be sent. Please try again.',
         },
         statusCode: e.statusCode,

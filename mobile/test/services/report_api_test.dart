@@ -102,6 +102,24 @@ void main() {
     expect(error.loginNeeded, isFalse);
   });
 
+  test('a report sent later says when it was made, in UTC', () async {
+    final sent = <http.Request>[];
+    await _apiAnswering(201, sent: sent).submit(
+      trailId: 9,
+      token: 'signed-token',
+      conditionType: ConditionType.clear,
+      severity: null,
+      note: null,
+      clientRef: 'ref-3',
+      reportedAt: DateTime.utc(2026, 12, 22, 10, 30).toLocal(),
+    );
+
+    expect(
+      jsonDecode(sent.single.body),
+      containsPair('reportedAt', '2026-12-22T10:30:00.000Z'),
+    );
+  });
+
   test('a clear report is sent without a severity', () async {
     final sent = <http.Request>[];
     await _apiAnswering(201, sent: sent).submit(

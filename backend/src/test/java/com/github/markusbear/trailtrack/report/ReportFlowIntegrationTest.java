@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.markusbear.trailtrack.trail.Trail;
 import com.github.markusbear.trailtrack.trail.TrailRepository;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -83,5 +86,27 @@ class ReportFlowIntegrationTest {
                     assertThat(stored.getUser().getEmail()).isEqualTo("report-flow-test@example.com");
                     assertThat(stored.getStatus()).isEqualTo(ReportStatus.OPEN);
                 });
+    }
+
+    @Test
+    @DisplayName("a report sent hours after it was made keeps both times")
+    void lateReportKeepsBothTimes() {
+        UUID clientRef = UUID.randomUUID();
+        Instant madeAt = Instant.now().minus(Duration.ofHours(5)).truncatedTo(ChronoUnit.MILLIS);
+
+        MvcTestResult sent = mvc.post().uri("/api/trails/{id}/reports", trailId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"conditionType": "CLEAR", "clientRef": "%s", "reportedAt": "%s"}
+                        """.formatted(clientRef, madeAt))
+                .exchange();
+
+        assertThat(sent).hasStatus(201);
+        assertThat(sent).bodyJson().extractingPath("$.reportedAt").isEqualTo(madeAt.toString());
+        assertThat(reportRepository.findByClientRef(clientRef)).get().satisfies(stored -> {
+            assertThat(stored.getReportedAt()).isEqualTo(madeAt);
+            assertThat(stored.getReceivedAt()).isAfter(madeAt.plus(Duration.ofHours(4)));
+        });
     }
 }

@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
+import org.hibernate.annotations.CreationTimestamp;
 import org.locationtech.jts.geom.Point;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -62,8 +63,14 @@ public class ConditionReport {
     @Column(nullable = false, length = 20)
     private ReportStatus status;
 
+    /** When the hiker made the report, which can be before it was sent. */
     @Column(nullable = false)
     private Instant reportedAt;
+
+    /** When the report reached the server. */
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private Instant receivedAt;
 
     /**
      * Created by the app for each report, so a submission retried after a

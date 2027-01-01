@@ -32,7 +32,7 @@ closed (see [Closures](how-it-works.md#closures)).
 | GET | `/api/trails` | No | Every trail as GeoJSON, simplified for map display. Each has its worst condition, how many more it has, `closed` and `closureReporters` |
 | GET | `/api/trails/search?q=&lat=&lon=&radiusKm=&difficulty=` | No | Trails by name, by one or more difficulties (`Easy`, `Moderate`, `Challenging`) and/or within a radius of a position, nearest first. Each has its worst condition, how many more it has, `closed` and `closureReporters` |
 | GET | `/api/trails/{id}` | No | One trail's details, current conditions, reports that have not expired, the routes it shares path with, `closed`, `closureReporters` and `openReporters`. Reports include located reports from other routes on the same stretch of path, until the route they were made on ends them (see [Closures](how-it-works.md#closures)) |
-| POST | `/api/trails/{id}/reports` | Yes | Reports a trail's condition, optionally with a `location` within 100 m of the trail. The location is stored snapped onto the trail and ignored for `CLEAR`. Sending the same `clientRef` again returns the stored report |
+| POST | `/api/trails/{id}/reports` | Yes | Reports a trail's condition, optionally with a `location` within 100 m of the trail. The location is stored snapped onto the trail and ignored for `CLEAR`. A report sent later can say when it was made in `reportedAt`, up to 30 days ago. Its lifetime counts from then. Sending the same `clientRef` again returns the stored report |
 
 ## Walks
 

@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -15,6 +16,8 @@ import java.util.UUID;
  * @param note extra detail, up to 500 characters; required for OTHER
  * @param clientRef a UUID the app creates once per report
  * @param location optional: where on the trail the problem is; ignored for CLEAR
+ * @param reportedAt optional: when the hiker made the report, if it is sent
+ *        later, e.g. after having no signal; the time it arrives by default
  */
 public record SubmitReportRequest(
         @NotNull(message = "Condition type is required")
@@ -29,7 +32,9 @@ public record SubmitReportRequest(
         UUID clientRef,
 
         @Valid
-        ReportLocation location) {
+        ReportLocation location,
+
+        Instant reportedAt) {
 
     /** Clear reports have no severity and closures are always HIGH; every other condition needs one. */
     @AssertTrue(message = "Severity is required unless the trail is clear or closed")

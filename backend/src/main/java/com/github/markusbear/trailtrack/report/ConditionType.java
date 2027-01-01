@@ -33,7 +33,7 @@ public enum ConditionType {
     }
 
     /**
-     * @return how long after it is received a report of this type stays
+     * @return how long after it is made a report of this type stays
      *         current
      */
     public Duration lifetime() {
@@ -41,7 +41,7 @@ public enum ConditionType {
     }
 
     /**
-     * @param reportedAt when the report was received
+     * @param reportedAt when the report was made
      * @param now the time to check against
      * @return true if the report has not yet reached the end of its lifetime
      */
