@@ -76,6 +76,39 @@ class ReportApi {
       );
     }
   }
+
+  /// Says whether a reported problem is still there, in place of any earlier
+  /// answer from the same user.
+  ///
+  /// @param token the user's login token
+  /// @return whether the answer counts: false for an account under a day old
+  /// @throws ApiException if the report is no longer current (404 or 409),
+  ///         the login has expired or the server cannot be reached
+  Future<bool> vote({
+    required int reportId,
+    required String token,
+    required bool stillThere,
+  }) async {
+    try {
+      return await _api.sendParsed(
+        'PUT',
+        '/api/reports/$reportId/vote',
+        parse: readObject((json) => json['counted'] as bool),
+        token: token,
+        body: {'stillThere': stillThere},
+      );
+    } on ApiException catch (e) {
+      throw ApiException(switch (e) {
+        ApiException(noConnection: true) => 'No connection, try again.',
+        ApiException(loginNeeded: true) => e.message,
+        // Too many answers: the message says how long to wait.
+        ApiException(statusCode: 429) => e.message,
+        ApiException(statusCode: 404 || 409) =>
+          'This report is no longer current.',
+        _ => 'Your answer could not be sent. Please try again.',
+      }, statusCode: e.statusCode);
+    }
+  }
 }
 
 /// A random version 4 UUID, used as the clientRef of a report or walk.

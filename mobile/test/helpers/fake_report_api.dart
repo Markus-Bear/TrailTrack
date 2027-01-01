@@ -15,6 +15,27 @@ class FakeReportApi extends ReportApi {
   /// When set, reports are not answered until this completes.
   Completer<void>? hold;
 
+  final votes = <({int reportId, bool stillThere})>[];
+
+  /// Whether answers count.
+  bool counted = true;
+
+  /// Called when an answer has been stored.
+  void Function()? onVote;
+
+  @override
+  Future<bool> vote({
+    required int reportId,
+    required String token,
+    required bool stillThere,
+  }) async {
+    await hold?.future;
+    if (errors.isNotEmpty) throw errors.removeAt(0);
+    votes.add((reportId: reportId, stillThere: stillThere));
+    onVote?.call();
+    return counted;
+  }
+
   @override
   Future<ConditionReport> submit({
     required int trailId,
