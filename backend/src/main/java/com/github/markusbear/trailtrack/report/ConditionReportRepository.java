@@ -22,13 +22,17 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
 
     /**
      * @param trailIds the trails, must not be empty
-     * @param since only reports received at or after this time
+     * @param since only reports made, or said to be still there, at or after
+     *        this time
      * @param hidden a status whose reports are left out, e.g. REMOVED
      * @return the trails' reports, newest first
      */
     @Query("""
             SELECT r FROM ConditionReport r
-            WHERE r.trail.id IN :trailIds AND r.reportedAt >= :since AND r.status <> :hidden
+            WHERE r.trail.id IN :trailIds AND r.status <> :hidden
+              AND (r.reportedAt >= :since OR EXISTS (
+                SELECT v.id FROM ReportVote v
+                WHERE v.report = r AND v.stillThere = true AND v.votedAt >= :since))
             ORDER BY r.reportedAt DESC
             """)
     List<ConditionReport> findRecentForTrails(@Param("trailIds") Collection<Long> trailIds,
@@ -42,7 +46,8 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
      * caller, as a confirmed closure needs two.
      *
      * @param trailIds the trails, must not be empty
-     * @param since only reports received at or after this time
+     * @param since only reports made, or said to be still there, at or after
+     *        this time
      * @param hidden the name of a status whose reports are left out, e.g. REMOVED
      * @return each trail with each report that applies to it, in no particular order
      */
@@ -54,7 +59,10 @@ public interface ConditionReportRepository extends JpaRepository<ConditionReport
               ON mine.segment_id = theirs.segment_id AND mine.trail_id <> r.trail_id
             JOIN trail_segments s ON s.id = mine.segment_id
             WHERE mine.trail_id IN (:trailIds) AND r.hazard_location IS NOT NULL
-              AND r.reported_at >= :since AND r.status <> :hidden AND r.condition_type <> 'CLEAR'
+              AND r.status <> :hidden AND r.condition_type <> 'CLEAR'
+              AND (r.reported_at >= :since OR EXISTS (
+                SELECT 1 FROM report_votes v
+                WHERE v.report_id = r.id AND v.still_there AND v.voted_at >= :since))
               AND ST_DWithin(s.geom::geography, r.hazard_location::geography, 10)
             """, nativeQuery = true)
     List<SharedReportRow> findLocatedOnSharedPaths(@Param("trailIds") Collection<Long> trailIds,
