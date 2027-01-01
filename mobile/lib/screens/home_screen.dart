@@ -38,12 +38,17 @@ class _HomeScreenState extends State<HomeScreen> {
   /// current conditions each time.
   final _mapShown = ValueNotifier(0);
 
+  /// Counts the times the Search tab is opened again, so its results show the
+  /// current conditions each time.
+  final _searchShown = ValueNotifier(0);
+
   /// Counts the taps on the Search tab while it is already open.
   final _searchTappedAgain = ValueNotifier(0);
 
   @override
   void dispose() {
     _mapShown.dispose();
+    _searchShown.dispose();
     _searchTappedAgain.dispose();
     super.dispose();
   }
@@ -52,8 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (tab == _mapTab && _tab != _mapTab) {
       _mapShown.value++;
     }
-    if (tab == _searchTab && _tab == _searchTab) {
-      _searchTappedAgain.value++;
+    if (tab == _searchTab) {
+      (_tab == _searchTab ? _searchTappedAgain : _searchShown).value++;
     }
     setState(() {
       _tab = tab;
@@ -78,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
             api: _api,
             location: widget.location,
             autofocus: false,
+            shown: _searchShown,
             backToTop: _searchTappedAgain,
           ),
           if (_walksOpened)

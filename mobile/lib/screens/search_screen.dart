@@ -17,6 +17,7 @@ class SearchScreen extends StatelessWidget {
     this.location,
     this.autofocus = true,
     this.picking = false,
+    this.shown,
     this.backToTop,
   });
 
@@ -29,6 +30,9 @@ class SearchScreen extends StatelessWidget {
   /// Whether tapping a trail closes the screen with it, rather than opening
   /// its page.
   final bool picking;
+
+  /// Notifies when the screen is shown again, so it repeats its search.
+  final Listenable? shown;
 
   /// Notifies when the list should scroll back to its top.
   final Listenable? backToTop;
@@ -62,6 +66,7 @@ class SearchScreen extends StatelessWidget {
         api: api,
         autofocus: autofocus,
         picking: picking,
+        shown: shown,
         backToTop: backToTop,
       ),
     );
@@ -73,12 +78,14 @@ class _SearchView extends StatefulWidget {
     this.api,
     required this.autofocus,
     required this.picking,
+    this.shown,
     this.backToTop,
   });
 
   final TrailApi? api;
   final bool autofocus;
   final bool picking;
+  final Listenable? shown;
   final Listenable? backToTop;
 
   @override
@@ -97,12 +104,17 @@ class _SearchViewState extends State<_SearchView> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    widget.shown?.addListener(_searchAgain);
     widget.backToTop?.addListener(_toTop);
   }
 
   @override
   void didUpdateWidget(_SearchView old) {
     super.didUpdateWidget(old);
+    if (old.shown != widget.shown) {
+      old.shown?.removeListener(_searchAgain);
+      widget.shown?.addListener(_searchAgain);
+    }
     if (old.backToTop != widget.backToTop) {
       old.backToTop?.removeListener(_toTop);
       widget.backToTop?.addListener(_toTop);
@@ -111,6 +123,7 @@ class _SearchViewState extends State<_SearchView> {
 
   @override
   void dispose() {
+    widget.shown?.removeListener(_searchAgain);
     widget.backToTop?.removeListener(_toTop);
     _scroll.dispose();
     _text.dispose();
@@ -121,6 +134,9 @@ class _SearchViewState extends State<_SearchView> {
     final down = _scroll.offset > _farDown;
     if (down != _scrolledDown) setState(() => _scrolledDown = down);
   }
+
+  /// Repeats the search with the same text, filters and position.
+  void _searchAgain() => context.read<SearchViewModel>().search();
 
   void _toTop() {
     if (!_scroll.hasClients) return;

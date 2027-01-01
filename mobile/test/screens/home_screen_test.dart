@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:trailtrack/models/condition_report.dart';
 import 'package:trailtrack/models/trail.dart';
 import 'package:trailtrack/models/trail_search_result.dart';
 import 'package:trailtrack/screens/home_screen.dart';
@@ -12,9 +13,11 @@ import '../helpers/fake_auth.dart';
 import '../helpers/fake_search.dart';
 import '../helpers/fake_walks.dart';
 
-/// Counts how often the map loads its trails.
+/// Counts how often the map loads its trails and records each search.
 class _CountingTrailApi extends TrailApi {
   int mapLoads = 0;
+  final queries = <String?>[];
+  bool closed = false;
 
   @override
   Future<List<Trail>> fetchTrails() async {
@@ -38,10 +41,18 @@ class _CountingTrailApi extends TrailApi {
     Set<Difficulty> difficulties = const {},
     LatLng? near,
     double? radiusKm,
-  }) async => [
-    searchResult(9, 'Glenbarrow - Waterfall Loop'),
-    for (var i = 10; i < 30; i++) searchResult(i, 'Trail $i'),
-  ];
+  }) async {
+    queries.add(query);
+    return [
+      searchResult(
+        9,
+        'Glenbarrow - Waterfall Loop',
+        worst: ConditionType.closure,
+        closed: closed,
+      ),
+      for (var i = 10; i < 30; i++) searchResult(i, 'Trail $i'),
+    ];
+  }
 }
 
 Future<_CountingTrailApi> _open(
@@ -146,6 +157,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Search by name'), findsOneWidget);
+  });
+
+  testWidgets('coming back to Search repeats the same search with the '
+      'current conditions', (tester) async {
+    final api = await _open(tester);
+    await tester.tap(_tab('Search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'glen');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Closure not confirmed'), findsOneWidget);
+
+    await tester.tap(_tab('Map'));
+    await tester.pumpAndSettle();
+    final searches = api.queries.length;
+    api.closed = true;
+    await tester.tap(_tab('Search'));
+    await tester.pumpAndSettle();
+
+    expect(api.queries.length, searches + 1);
+    expect(api.queries.last, 'glen');
+    expect(find.text('Reported closed'), findsOneWidget);
+    expect(find.text('Closure not confirmed'), findsNothing);
   });
 
   testWidgets('tapping the open Search tab again returns to the top, but '
