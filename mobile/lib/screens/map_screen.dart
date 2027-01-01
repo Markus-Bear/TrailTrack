@@ -127,9 +127,9 @@ class _MapScreenState extends State<MapScreen> {
     super.dispose();
   }
 
-  void _setTrails(List<Trail> trails) {
+  void _setTrails(List<Trail> trails, DateTime updatedAt) {
     final sites = TrailSite.group(trails);
-    _updatedAt = widget.now();
+    _updatedAt = updatedAt;
     _refreshFailed = false;
     _trails = trails;
     _sites = sites;
@@ -137,16 +137,27 @@ class _MapScreenState extends State<MapScreen> {
     _halfway = {for (final t in trails) t.id: ?t.halfway};
   }
 
+  /// Shows the trails saved on the phone, if any, until the current ones
+  /// arrive. Without a signal the saved ones stay, with their age.
   Future<void> _loadTrails() async {
     setState(() {
       _loading = true;
       _error = null;
     });
+    final saved = await _api.savedTrails();
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() => _setTrails(saved.trails, saved.savedAt));
+      _fitTo(_allPoints());
+      await _fetchUpdate();
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     try {
       final trails = await _api.fetchTrails();
       if (!mounted) return;
       setState(() {
-        _setTrails(trails);
+        _setTrails(trails, widget.now());
         _selectedSite = null;
         _selectedTrail = null;
         _loading = false;
@@ -164,14 +175,17 @@ class _MapScreenState extends State<MapScreen> {
   /// Fetches the trails again for their current conditions, keeping the
   /// selection and the view. Only the latest refresh can change the map.
   Future<void> _refreshTrails() async {
-    if (_loading || _updatedAt == null) return;
+    if (!_loading && _updatedAt != null) await _fetchUpdate();
+  }
+
+  Future<void> _fetchUpdate() async {
     final request = ++_refreshRequest;
     try {
       final trails = await _api.fetchTrails();
       if (!mounted || request != _refreshRequest) return;
       final byId = {for (final t in trails) t.id: t};
       setState(() {
-        _setTrails(trails);
+        _setTrails(trails, widget.now());
         _selectedTrail = byId[_selectedTrail?.id];
         _selectedSite = _selectedTrail != null
             ? _siteOf(_selectedTrail!)
@@ -559,6 +573,9 @@ class _MapScreenState extends State<MapScreen> {
                     child: ErrorBanner(
                       message: _error ?? _refreshMessage(),
                       onRetry: _refreshFailed ? _refreshTrails : _loadTrails,
+                      onHide: _refreshFailed
+                          ? () => setState(() => _refreshFailed = false)
+                          : null,
                     ),
                   ),
               ],
@@ -610,7 +627,10 @@ class _MapScreenState extends State<MapScreen> {
               ],
             ),
           ),
-          if (_loading) const Center(child: CircularProgressIndicator()),
+          if (_loading)
+            const IgnorePointer(
+              child: Center(child: CircularProgressIndicator()),
+            ),
           if (_selectedSite != null)
             Align(
               alignment: Alignment.bottomCenter,

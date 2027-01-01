@@ -11,6 +11,7 @@ import 'package:trailtrack/view_models/report_view_model.dart';
 import '../helpers/fake_auth.dart';
 import '../helpers/fake_report_api.dart';
 import '../helpers/fake_search.dart';
+import '../helpers/fake_waiting_reports.dart';
 
 Future<AuthViewModel> _loggedIn([InMemorySessionStore? store]) async {
   final auth = AuthViewModel(
@@ -19,6 +20,24 @@ Future<AuthViewModel> _loggedIn([InMemorySessionStore? store]) async {
   );
   await auth.restore();
   return auth;
+}
+
+/// The form for one trail, opened by the test hiker unless [auth] is given.
+Future<ReportViewModel> _model({
+  required FakeReportApi api,
+  AuthViewModel? auth,
+  LocationService? location,
+  InMemoryReportQueue? queue,
+}) async {
+  final login = auth ?? await _loggedIn();
+  return ReportViewModel(
+    api: api,
+    auth: login,
+    waiting: waitingReports(login, queue: queue),
+    trailId: 9,
+    trailName: 'Glenbarrow - Waterfall Loop',
+    location: location,
+  );
 }
 
 /// Fills in everything a report of a problem needs.
@@ -32,12 +51,8 @@ void main() {
   test('a location exception restores manual choices and retry', () async {
     final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
       ..hold = Completer();
-    final model = ReportViewModel(
-      api: FakeReportApi(),
-      auth: await _loggedIn(),
-      trailId: 9,
-      location: location,
-    )..selectCondition(ConditionType.closure);
+    final model = await _model(api: FakeReportApi(), location: location)
+      ..selectCondition(ConditionType.closure);
     final request = model.useMyLocation();
     expect(model.waitingForLocation, isTrue);
     location.hold!.completeError(Exception('permission check failed'));
@@ -56,11 +71,7 @@ void main() {
   test('nothing is chosen for the user, and a report waits for each '
       'answer', () async {
     final api = FakeReportApi();
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
-    );
+    final model = await _model(api: api);
 
     expect(model.isEmpty, isTrue);
     expect(model.missing, ['what you found', 'where it is']);
@@ -80,11 +91,7 @@ void main() {
   });
 
   test('only Other needs a note', () async {
-    final model = ReportViewModel(
-      api: FakeReportApi(),
-      auth: await _loggedIn(),
-      trailId: 9,
-    );
+    final model = await _model(api: FakeReportApi());
     _fillIn(model, type: ConditionType.other);
 
     expect(model.missing, ['a note']);
@@ -102,9 +109,14 @@ void main() {
   test('the location is left out for Clear and comes back with a '
       'problem', () async {
     final api = FakeReportApi(
-      errors: [const ApiException('No connection, try again.')],
+      errors: [
+        const ApiException(
+          'The report could not be sent. Please try again.',
+          statusCode: 503,
+        ),
+      ],
     );
-    final model = ReportViewModel(api: api, auth: await _loggedIn(), trailId: 9)
+    final model = await _model(api: api)
       ..selectCondition(ConditionType.mud)
       ..selectSeverity(Severity.high)
       ..setLocation(glenbarrowCarPark)
@@ -123,15 +135,16 @@ void main() {
   });
 
   test('a report that got no clear answer may exist', () async {
-    final model = ReportViewModel(
+    final model = await _model(
       api: FakeReportApi(
         errors: [
           const ApiException('Too many reports', statusCode: 429),
-          const ApiException('No connection, try again.'),
+          const ApiException(
+            'The report could not be sent. Please try again.',
+            statusCode: 503,
+          ),
         ],
       ),
-      auth: await _loggedIn(),
-      trailId: 9,
     );
     _fillIn(model);
 
@@ -145,11 +158,7 @@ void main() {
     'sends the chosen condition, severity and note with the token',
     () async {
       final api = FakeReportApi();
-      final model = ReportViewModel(
-        api: api,
-        auth: await _loggedIn(),
-        trailId: 9,
-      );
+      final model = await _model(api: api);
       model
         ..selectCondition(ConditionType.fallenTree)
         ..selectSeverity(Severity.high)
@@ -170,11 +179,7 @@ void main() {
   test('clear and closure reports are not asked how bad it is and send no '
       'severity', () async {
     final api = FakeReportApi();
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
-    );
+    final model = await _model(api: api);
 
     model.selectCondition(ConditionType.clear);
     expect(model.needsSeverity, isFalse);
@@ -186,27 +191,25 @@ void main() {
     expect(model.needsLocation, isTrue);
   });
 
-  test(
-    'a retry after a dropped connection reuses the same clientRef',
-    () async {
-      final api = FakeReportApi(
-        errors: [const ApiException('No connection, try again.')],
-      );
-      final model = ReportViewModel(
-        api: api,
-        auth: await _loggedIn(),
-        trailId: 9,
-      );
-      _fillIn(model);
+  test('a retry after a server error reuses the same clientRef', () async {
+    final api = FakeReportApi(
+      errors: [
+        const ApiException(
+          'The report could not be sent. Please try again.',
+          statusCode: 503,
+        ),
+      ],
+    );
+    final model = await _model(api: api);
+    _fillIn(model);
 
-      expect(await model.submit(), isNull);
-      expect(model.error, 'No connection, try again.');
-      expect(await model.submit(), isNotNull);
+    expect(await model.submit(), isNull);
+    expect(model.error, 'The report could not be sent. Please try again.');
+    expect(await model.submit(), isNotNull);
 
-      expect(api.sent, hasLength(2));
-      expect(api.sent[0]['clientRef'], api.sent[1]['clientRef']);
-    },
-  );
+    expect(api.sent, hasLength(2));
+    expect(api.sent[0]['clientRef'], api.sent[1]['clientRef']);
+  });
 
   test('Use my location finds a fresh, precise position, which is sent only '
       'once confirmed', () async {
@@ -214,12 +217,7 @@ void main() {
     final location = FakeLocationService(
       const LocationFound(glenbarrowCarPark),
     );
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
-      location: location,
-    );
+    final model = await _model(api: api, location: location);
 
     model
       ..selectCondition(ConditionType.fallenTree)
@@ -240,10 +238,8 @@ void main() {
 
   test('when the position is unavailable the reason is shown and the other '
       'answers work', () async {
-    final model = ReportViewModel(
+    final model = await _model(
       api: FakeReportApi(),
-      auth: await _loggedIn(),
-      trailId: 9,
       location: FakeLocationService(
         const LocationUnavailable('Location permission was not given.'),
       ),
@@ -269,13 +265,12 @@ void main() {
   });
 
   test('a report changed after a lost reply is sent as a new one', () async {
-    const lost = ApiException('No connection, try again.');
-    final api = FakeReportApi(errors: [lost, lost, lost, lost, lost]);
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
+    const lost = ApiException(
+      'The report could not be sent. Please try again.',
+      statusCode: 503,
     );
+    final api = FakeReportApi(errors: [lost, lost, lost, lost, lost]);
+    final model = await _model(api: api);
     _fillIn(model);
 
     model.setNote('By the bridge');
@@ -294,13 +289,12 @@ void main() {
 
   test('changing a report back, or only its spaces, keeps the first '
       'clientRef', () async {
-    const lost = ApiException('No connection, try again.');
-    final api = FakeReportApi(errors: [lost, lost]);
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
+    const lost = ApiException(
+      'The report could not be sent. Please try again.',
+      statusCode: 503,
     );
+    final api = FakeReportApi(errors: [lost, lost]);
+    final model = await _model(api: api);
     _fillIn(model);
 
     model.setNote('By the bridge');
@@ -332,7 +326,7 @@ void main() {
       final api = FakeReportApi(
         errors: [const ApiException('expired', statusCode: 401)],
       )..hold = Completer();
-      final model = ReportViewModel(api: api, auth: auth, trailId: 9);
+      final model = await _model(api: api, auth: auth);
       _fillIn(model);
 
       final sending = model.submit();
@@ -349,12 +343,7 @@ void main() {
     final api = FakeReportApi()..hold = Completer();
     final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
       ..hold = Completer();
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
-      location: location,
-    );
+    final model = await _model(api: api, location: location);
     _fillIn(model);
 
     final sending = model.submit();
@@ -371,12 +360,7 @@ void main() {
     final api = FakeReportApi();
     final location = FakeLocationService(const LocationFound(glenbarrowCarPark))
       ..hold = Completer();
-    final model = ReportViewModel(
-      api: api,
-      auth: await _loggedIn(),
-      trailId: 9,
-      location: location,
-    );
+    final model = await _model(api: api, location: location);
     model
       ..selectCondition(ConditionType.mud)
       ..selectSeverity(Severity.low);
@@ -399,5 +383,45 @@ void main() {
     // A position found once the report is clear is not needed.
     model.selectCondition(ConditionType.clear);
     expect(await model.useMyLocation(), isNull);
+  });
+
+  test('without a connection the report is saved with what was filled in and '
+      'when it was made', () async {
+    final api = FakeReportApi(errors: [const ApiException('No connection')]);
+    final queue = InMemoryReportQueue();
+    final model = await _model(api: api, queue: queue);
+    _fillIn(model);
+    model
+      ..setLocation(glenbarrowCarPark)
+      ..setNote(' By the bridge ');
+    final before = DateTime.now();
+
+    expect(await model.submit(), isNull);
+
+    expect(model.savedForLater, isTrue);
+    expect(model.error, isNull);
+    final saved = queue.saved.values.single;
+    expect(saved.clientRef, api.sent.single['clientRef']);
+    expect(saved.userId, 5);
+    expect(saved.trailId, 9);
+    expect(saved.trailName, 'Glenbarrow - Waterfall Loop');
+    expect(saved.summary, 'Mud, moderate');
+    expect(saved.note, 'By the bridge');
+    expect(saved.location, glenbarrowCarPark);
+    expect(saved.madeAt.isBefore(before), isFalse);
+  });
+
+  test('a report the phone cannot save stays on the form', () async {
+    final model = await _model(
+      api: FakeReportApi(errors: [const ApiException('No connection')]),
+      queue: InMemoryReportQueue()..broken = true,
+    );
+    _fillIn(model);
+
+    await model.submit();
+
+    expect(model.savedForLater, isFalse);
+    expect(model.error, 'No connection');
+    expect(model.canSubmit, isTrue);
   });
 }

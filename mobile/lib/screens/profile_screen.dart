@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../view_models/auth_view_model.dart';
+import '../widgets/waiting_reports_list.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 
-/// The Profile tab: the account's name and email with Log out, or, for
-/// guests, buttons to log in or create an account.
+/// The Profile tab: reports that have not been sent yet, then the account's
+/// name and email with Log out, or, for guests, buttons to log in or create an
+/// account.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, this.onLoggedOut});
 
@@ -32,6 +34,7 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
           ],
+          const WaitingReportsList(),
           if (user == null) ...[
             Text('You are browsing as a guest', style: text.titleMedium),
             const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import '../services/report_api.dart';
 import '../services/trail_api.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/report_view_model.dart';
+import '../view_models/waiting_reports.dart';
 import '../widgets/condition_style.dart';
 import '../widgets/confirm.dart';
 import '../widgets/icon_circle.dart';
@@ -15,7 +16,8 @@ import 'login_screen.dart';
 import 'pick_location_screen.dart';
 
 /// The report form: choose what was found, how bad it is and where, add a note
-/// and submit. Closes with the stored report once it is sent.
+/// and submit. Closes with the stored report once it is sent, or with nothing if
+/// it was saved to be sent later.
 class ReportScreen extends StatelessWidget {
   const ReportScreen({
     super.key,
@@ -40,7 +42,9 @@ class ReportScreen extends StatelessWidget {
       create: (context) => ReportViewModel(
         api: api ?? ReportApi(),
         auth: context.read<AuthViewModel>(),
+        waiting: context.read<WaitingReports>(),
         trailId: trailId,
+        trailName: trailName,
         location: locationService,
       ),
       child: _ReportForm(
@@ -79,8 +83,24 @@ class _ReportFormState extends State<_ReportForm> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    final report = await context.read<ReportViewModel>().submit();
-    if (report != null && mounted) Navigator.of(context).pop(report);
+    final model = context.read<ReportViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    final report = await model.submit();
+    if (!mounted) return;
+    if (model.savedForLater) {
+      messenger.showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 8),
+          content: Text(
+            'No connection. Your report is saved on this phone and will be '
+            'sent when you have a signal and the app is open.',
+          ),
+        ),
+      );
+    }
+    if (report != null || model.savedForLater) {
+      Navigator.of(context).pop(report);
+    }
   }
 
   /// Keeps what was filled in, unless somebody else logs in.
