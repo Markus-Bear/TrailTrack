@@ -12,14 +12,14 @@ import java.util.List;
  * @param recent every report that has not expired, newest first
  * @param closureReporters the most different users who have reported a
  *        closure at one spot on the trail, counting only accounts that were a
- *        day old when they reported
+ *        day old at the time
  * @param openReporters how many different users have said the trail is open
  *        again since it was confirmed closed: 0 or 1, as two open it
  */
 public record TrailConditions(List<ReportResponse> current, List<ReportResponse> recent, int closureReporters,
                               int openReporters) {
 
-    /** One user's report could be wrong or made up, so closing and opening a trail needs two. */
+    /** One user could be wrong or making it up, so confirming a problem and ending a confirmed one needs two. */
     static final int REPORTERS_TO_CLOSE = 2;
 
     /**
